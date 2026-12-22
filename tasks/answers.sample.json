@@ -9,7 +9,7 @@
     "breakout-score-300": 10,
     "answer-breakout-lives-left": 1,
     "answer-sokoban-moves": 12,
-    "answer-boxes-pushed": 2,
+    "answer-boxes-pushed": 4,
     "answer-demo-events-200": 8,
     "render-pixel-breakout": "paddle",
     "session-what-at-paddle": [
@@ -23,13 +23,13 @@
     ],
     "session-breakout-score": [
       { "method": "debug/start", "params": { "gameId": "niantu.games.breakout", "seed": 0 }, "result": { "ok": true, "tick": 0 } },
-      { "method": "debug/state", "result": { "tick": 0, "entityCount": 35 } },
+      { "method": "debug/state", "result": { "tick": 0, "entityCount": 34 } },
       { "method": "debug/continue", "params": { "untilTick": 300 }, "result": { "tick": 300 } },
       { "method": "debug/query", "params": { "path": "score" }, "result": { "path": "score", "value": 10 } }
     ],
     "session-debug-ghost": [
       { "method": "debug/start", "params": { "seed": 42 }, "result": { "ok": true, "tick": 0 } },
-      { "method": "debug/state", "result": { "tick": 0, "playerHp": 10, "entityCount": 9 } },
+      { "method": "debug/state", "result": { "tick": 0, "playerHp": 10, "entityCount": 5 } },
       {
         "method": "debug/why-not-visible",
         "params": { "entity": "ghost" },

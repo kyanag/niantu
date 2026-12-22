@@ -1125,6 +1125,8 @@ public static class Program
     {
         string? tasksPath = null;
         string? answersPath = null;
+        string? emitBlind = null;
+        string? workDir = null;
         var diagnose = false;
         var runs = 3;
         var json = false;
@@ -1136,6 +1138,12 @@ public static class Program
             {
                 case "--answers":
                     answersPath = Value(args, ref i, option);
+                    break;
+                case "--emit-blind":
+                    emitBlind = Value(args, ref i, option);
+                    break;
+                case "--work-dir":
+                    workDir = Value(args, ref i, option);
                     break;
                 case "--diagnose":
                     diagnose = true;
@@ -1162,6 +1170,36 @@ public static class Program
 
         if (tasksPath is null)
             throw new CliUsageException("eval needs a task file or directory (e.g. niantu eval tasks)");
+
+        if (emitBlind is not null)
+        {
+            try
+            {
+                TaskSpec.EmitBlind(tasksPath, emitBlind);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                throw new CliFailure("io_error", exception.Message);
+            }
+
+            var outDir = Path.GetFullPath(emitBlind);
+            if (json)
+            {
+                Console.WriteLine(JsonOutput.WriteValue(new Dictionary<string, object?>
+                {
+                    ["ok"] = true,
+                    ["outDir"] = outDir
+                }));
+            }
+            else
+            {
+                Console.WriteLine($"blind bank written to {outDir}");
+                Console.WriteLine("checks stripped of expect values, JSON ASCII-escaped; grade against the original bank with --work-dir");
+            }
+            return 0;
+        }
+
+        if (workDir is not null) TaskSpec.WorkRoot = Path.GetFullPath(workDir);
 
         IReadOnlyList<TaskSpec> tasks;
         Dictionary<string, JsonElement?>? answers = null;
@@ -1383,7 +1421,7 @@ public static class Program
 
     private static void PrintEvalHelp()
     {
-        Console.WriteLine("usage: niantu eval <tasks.json | tasks-dir> [--answers FILE] [--diagnose] [--runs N] [--json]");
+        Console.WriteLine("usage: niantu eval <tasks.json | tasks-dir> [--answers FILE] [--emit-blind DIR] [--work-dir DIR] [--diagnose] [--runs N] [--json]");
         Console.WriteLine();
         Console.WriteLine("  Grades agent evaluation tasks against the current build.");
         Console.WriteLine("  Answer tasks compare submitted answers with the expected value;");
@@ -1392,6 +1430,11 @@ public static class Program
         Console.WriteLine("  call order, call budget, final result fields).");
         Console.WriteLine();
         Console.WriteLine("  --answers FILE        answers JSON: { \"answers\": { \"task-id\": value } }");
+        Console.WriteLine("  --emit-blind DIR      write an agent-facing bank copy: checks stripped of");
+        Console.WriteLine("                        expect values, prompts ASCII-escaped; the answer key");
+        Console.WriteLine("                        and sample answers are not exported");
+        Console.WriteLine("  --work-dir DIR        grade against the original bank but resolve scenarios/");
+        Console.WriteLine("                        fixtures from DIR first (the agent's edited work files)");
         Console.WriteLine("  --diagnose            bank health report instead of grading: stability");
         Console.WriteLine("                        (per-task pass rate over --runs grading runs),");
         Console.WriteLine("                        dead checks and near-duplicate tasks");

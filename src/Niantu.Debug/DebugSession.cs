@@ -34,6 +34,9 @@ public sealed class DebugSession
 
     public DebugSession(IGame? game = null) => _game = game ?? GameCatalog.Default;
 
+    /// <summary>Id of the bound game (sessions are game-bound).</summary>
+    public string GameId => _game.Id;
+
     public string Game => _game.Id;
     public ulong Seed { get; private set; }
     public bool Started { get; private set; }

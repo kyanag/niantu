@@ -1,8 +1,8 @@
-{
+﻿{
   "id": "sokoban-solve",
   "kind": "behavior",
   "game": "niantu.games.sokoban",
-  "prompt": "Sokoban 内置关卡可解：按脚本把两个箱子推上目标后，solved 资源为 1、moves 为 12。改动推箱或胜利判定后此任务应保持通过。",
+  "prompt": "回归校验：本文件内置的标准 12 步脚本（inputs）解开 Sokoban 默认关卡，solved=1、moves=12、终态哈希不变。不改动游戏胜负判定逻辑，验证现状即可。",
   "seed": 0,
   "untilTick": 20,
   "inputs": [

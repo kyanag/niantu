@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Niantu.Debug;
 using Niantu.Games;
 using Niantu.Headless;
@@ -161,6 +162,89 @@ public static class TaskGrader
         return answers;
     }
 
+    /// <summary>
+    /// Replays a session transcript through the live debug protocol and
+    /// compares every claimed result against what the call really returns.
+    /// Claimed fields the method does not report are ignored (embellishment
+    /// tolerance), but every reported field must agree with the real run —
+    /// so a fabricated transcript cannot pass by asserting a made-up answer.
+    /// </summary>
+    public static (bool Verified, List<object?> Mismatches) VerifyTranscript(JsonElement transcript)
+    {
+        var protocol = new DebugProtocol();
+        var mismatches = new List<object?>();
+        var index = 0;
+        foreach (var entry in transcript.EnumerateArray())
+        {
+            index++;
+            if (entry.ValueKind != JsonValueKind.Object ||
+                !entry.TryGetProperty("method", out var method) ||
+                method.ValueKind != JsonValueKind.String)
+            {
+                mismatches.Add(new Dictionary<string, object?>
+                {
+                    ["call"] = index,
+                    ["issue"] = "entry without a method"
+                });
+                continue;
+            }
+
+            var name = method.GetString()!;
+            var parameters = entry.TryGetProperty("params", out var raw) ? raw.GetRawText() : "{}";
+            var line = protocol.HandleLine(
+                "{\"jsonrpc\":\"2.0\",\"id\":" +
+                index.ToString(CultureInfo.InvariantCulture) +
+                ",\"method\":\"" + name + "\",\"params\":" + parameters + "}");
+
+            if (line is null)
+            {
+                mismatches.Add(new Dictionary<string, object?>
+                {
+                    ["call"] = index,
+                    ["method"] = name,
+                    ["issue"] = "no response"
+                });
+                continue;
+            }
+
+            using var response = JsonDocument.Parse(line);
+            if (response.RootElement.TryGetProperty("error", out var error))
+            {
+                mismatches.Add(new Dictionary<string, object?>
+                {
+                    ["call"] = index,
+                    ["method"] = name,
+                    ["issue"] = "protocol error: " +
+                        (error.TryGetProperty("message", out var message) ? message.GetString() : "unknown")
+                });
+                continue;
+            }
+
+            if (!entry.TryGetProperty("result", out var claimed) || claimed.ValueKind != JsonValueKind.Object)
+                continue;
+
+            var actual = response.RootElement.GetProperty("result");
+            foreach (var field in claimed.EnumerateObject())
+            {
+                if (!actual.TryGetProperty(field.Name, out var realValue)) continue;
+                if (JsonNode.DeepEquals(
+                        JsonNode.Parse(field.Value.GetRawText()),
+                        JsonNode.Parse(realValue.GetRawText())))
+                    continue;
+                mismatches.Add(new Dictionary<string, object?>
+                {
+                    ["call"] = index,
+                    ["method"] = name,
+                    ["field"] = field.Name,
+                    ["claimed"] = field.Value.GetRawText(),
+                    ["actual"] = realValue.GetRawText()
+                });
+            }
+        }
+
+        return (mismatches.Count == 0, mismatches);
+    }
+
     public static Dictionary<string, object?> Grade(
         IReadOnlyList<TaskSpec> tasks,
         IReadOnlyDictionary<string, JsonElement?>? answers = null)
@@ -250,8 +334,19 @@ public static class TaskGrader
                         $"{task.Source}: session task '{task.Id}' expects a transcript array " +
                         "of {\"method\": ..., \"result\": ...} entries");
 
-                var allPassed = true;
-                var checks = new List<object?>();
+                var (transcriptVerified, mismatches) = VerifyTranscript(answer.Value);
+                var allPassed = transcriptVerified;
+                var checks = new List<object?>
+                {
+                    new Dictionary<string, object?>
+                    {
+                        ["type"] = "transcript-verify",
+                        ["expected"] = true,
+                        ["actual"] = transcriptVerified,
+                        ["ok"] = transcriptVerified,
+                        ["mismatches"] = mismatches
+                    }
+                };
                 foreach (var check in task.Checks)
                 {
                     var expected = RequireExpect(check, task);
@@ -561,12 +656,8 @@ public static class TaskGrader
     private static JsonElement Element(object? value) =>
         JsonDocument.Parse(JsonOutput.WriteValue(value)).RootElement.Clone();
 
-    private static string Resolve(TaskSpec task, string relative)
-    {
-        if (Path.IsPathRooted(relative)) return relative;
-        var directory = Path.GetDirectoryName(Path.GetFullPath(task.Source)) ?? ".";
-        return Path.GetFullPath(Path.Combine(directory, relative));
-    }
+    private static string Resolve(TaskSpec task, string relative) =>
+        TaskSpec.ResolvePath(task.Source, relative);
 
     private static string RequireString(JsonElement check, string name, TaskSpec task) =>
         OptionalString(check, name)

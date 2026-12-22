@@ -1,4 +1,4 @@
-{
+﻿{
   "id": "answer-boxes-pushed",
   "kind": "answer",
   "game": "niantu.games.sokoban",
@@ -32,6 +32,6 @@
     { "tick": 13, "action": "move.up", "down": false }
   ],
   "checks": [
-    { "type": "events", "eventType": "box.pushed", "expect": 2 }
+    { "type": "events", "eventType": "box.pushed", "expect": 4 }
   ]
 }

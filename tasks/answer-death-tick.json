@@ -1,7 +1,7 @@
 ﻿{
   "id": "answer-death-tick",
   "kind": "answer",
-  "prompt": "无输入、seed 42 时，玩家死于哪个绝对 tick？只提交 tick 数字（例如 416）。",
+  "prompt": "无输入、seed 42 时，玩家死于哪个绝对 tick？只提交一个整数。",
   "seed": 42,
   "untilTick": 1200,
   "stopWhen": "player.Health.Hp<=0",

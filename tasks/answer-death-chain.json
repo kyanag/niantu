@@ -1,7 +1,7 @@
 ﻿{
   "id": "answer-death-chain",
   "kind": "answer",
-  "prompt": "无输入、seed 42 时玩家死亡。死亡的因果事件类型序列是什么（根因在前）？提交字符串数组（例如 [\"contact\",\"damage\",\"died\"]）。",
+  "prompt": "无输入、seed 42 时，玩家死亡的因果链（按发生顺序）是什么？提交一个 JSON 字符串数组。",
   "seed": 42,
   "untilTick": 1200,
   "stopWhen": "player.Health.Hp<=0",

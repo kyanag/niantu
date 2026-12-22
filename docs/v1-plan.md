@@ -1,4 +1,4 @@
-# Niantu v1 规划
+﻿# Niantu v1 规划
 
 > 状态：草案（2026-12-22，基于 v0.1.0 / commit `f418ee9`）
 > 定位：v0 证明了"确定性 + AI 可调试"的垂直切片（M0–M4）；v1 把引擎推到**"值得用它写完整游戏"**。
@@ -32,7 +32,7 @@
 | 跨平台构建验证（macOS/Linux） | 1d | P0 | **已完成（2026-12-22）**：GitHub Actions 矩阵（build + 47 测试 + eval 题面断言）落地并推送 `kyanag/niantu`；首跑暴露并修复 audio 缺失资产记录依赖设备的 bug + CI eval 脚本缺陷；**跨平台冻结哈希逐位一致**（Windows x64 / Linux x64 / macOS arm64，见 M8 备注）；macOS 因免费 arm64 容量持续取消（15 分钟抢不到 runner）已**暂时移出矩阵**（恢复时加回即可，验证数据已在案） |
 | 真机补验：模拟轴/多点触控（挂账 A2） | 0.5d | P0 | 待设备在侧，`niantu-play --input-check` 一条命令 + 签字 |
 | 事件日志落盘/回灌 | 1d | P0 | **已完成（2026-12-22）**：`run --events-out/--events-in`（规范 JSON + FNV-1a 日志哈希 + byType/bySource 聚合，回灌校验报首个分歧、exit 3 `events_mismatch`）+ `niantu events` 离线聚合/过滤（`--type`/`--source`/`--tick-*`/`--limit`）；10 万条上限丢弃数（`droppedCount`）如实进文件 |
-| NU1903 审计标记消除 | 0 | P0 | 升级 .NET SDK 后去掉发布命令的 `-p:WarningsNotAsErrors=NU1903`（钉版本方案已验证不可行） |
+| NU1903 审计标记消除 | 0 | P0 | **已完成（2026-12-22）**：升级 .NET SDK 10.0.201 → 10.0.405（ILCompiler 10.0.5 → 10.0.16，修复 GHSA-p3jp-9v83-76w9）后，发布命令已去掉 `-p:WarningsNotAsErrors=NU1903`，三入口 AOT 发布全绿零警告（钉版本方案已验证不可行） |
 
 **验收**：三平台 build + 测试全绿（macOS/Linux 得有机器才能签字，见 §5-1）；两个真机项签字；
 事件日志"落盘→回灌→同哈希"roundtrip 测试；AOT 发布命令不再带例外开关。
@@ -79,6 +79,7 @@ macOS arm64 验证数据已在案（矩阵恢复后复验）；`--input-check` �
 | v0.3.0 | M6 | 内容与评测 |
 | v0.4.0 | M7 | 运行时表现 |
 | **v1.0.0** | M8 + 稳定期 | 跨平台哈希互认签字 + 文档/API 稳定声明 |
+| **v1.1.0** | 评测有效性收口 | 轨迹实证复核（transcript-verify）、盲测导出（--emit-blind/--work-dir）、debug/start 游戏绑定修复、题库去答案泄漏——详见 docs/eval-discrimination.md |
 
 ## 4. 总优先级表
 
@@ -87,7 +88,7 @@ macOS arm64 验证数据已在案（矩阵恢复后复验）；`--input-check` �
 | 1 | 跨平台构建验证 | M5 | P0 | 1d | 需 macOS/Linux 机器或 CI（CI 需远端仓库） |
 | 2 | 真机补验（模拟轴/多点触控） | M5 | P0 | 0.5d | 待手柄/触摸屏在侧 |
 | 3 | 事件日志落盘/回灌 | M5 | P0 | 1d | — |
-| 4 | NU1903 消除 | M5 | P0 | 0 | 等 .NET SDK 升级 |
+| 4 | NU1903 消除 | M5 | P0 | 0 | 已完成（2026-12-22）：SDK 10.0.405 |
 | 5 | 示例项目 ×2 | M6 | P0 | 2–3d | — |
 | 6 | 题库 11 → 30+ | M6 | P0 | 2d | 可随里程碑摊 |
 | 7 | 音乐流/混音 | M7 | P1 | 1d | — |
@@ -113,3 +114,10 @@ macOS arm64 验证数据已在案（矩阵恢复后复验）；`--input-check` �
 
 v1 结束后 §7 预期销账：渲染（遮挡剔除、GPU 耗时）、音频（音乐流）、纹理压缩格式、事件日志落盘、
 数学（跨平台同哈希）。wasm/浏览器维持"明确未做"（v2，见 §2）。
+
+## 追加：v1.1.0 评测有效性收口（2026-12-22）
+
+v1.0.0 后用 fresh-context 真 agent 实测了题库区分力（4 agent x 2 工具条件）：as-shipped 口径零区分度，
+且答案印在题面/keys 上、错钥匙惩罚正确答案、参考钥匙轨迹是幻觉。修复：session 轨迹逐字段实证复核、
+盲测导出与工作目录判分、debug/start gameId 静默忽略、题面去泄漏。测试 52 个，基线 27/30 不变。
+后续（v2 候选）：填空/创作式任务、难度标定、answer 判分实测化。

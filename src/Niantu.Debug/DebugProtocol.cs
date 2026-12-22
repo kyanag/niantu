@@ -148,19 +148,31 @@ public sealed class DebugProtocol
 
     private DebugSession GetOrCreateSession(JsonElement? parameters, out string id)
     {
+        var game = ReadGame(parameters);
         if (TryGetSessionId(parameters, out id))
         {
-            if (!_sessions.TryGetValue(id, out var session))
+            if (!_sessions.TryGetValue(id, out var session) || IsGameMismatch(session, game))
             {
-                session = new DebugSession(ReadGame(parameters));
+                session = new DebugSession(game);
                 _sessions[id] = session;
             }
             return session;
         }
 
-        id = _current ?? NewSession();
-        return _sessions[id];
+        id = _current ?? NewSession(game);
+        var current = _sessions[id];
+        if (IsGameMismatch(current, game))
+        {
+            // A game binding on start/restore rebinds an existing session:
+            // silently keeping the old game would run the wrong simulation.
+            current = new DebugSession(game);
+            _sessions[id] = current;
+        }
+        return current;
     }
+
+    private static bool IsGameMismatch(DebugSession session, IGame? game) =>
+        game is not null && session.GameId != game.Id;
 
     /// <summary>Optional per-session game binding ("gameId"); null selects the default.</summary>
     private static IGame? ReadGame(JsonElement? parameters)
@@ -186,10 +198,10 @@ public sealed class DebugProtocol
         return id.Length > 0;
     }
 
-    private string NewSession()
+    private string NewSession(IGame? game = null)
     {
         var id = "s" + _nextId++;
-        _sessions[id] = new DebugSession();
+        _sessions[id] = new DebugSession(game);
         return id;
     }
 

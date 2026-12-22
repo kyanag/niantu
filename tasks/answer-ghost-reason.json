@@ -1,7 +1,7 @@
 ﻿{
   "id": "answer-ghost-reason",
   "kind": "answer",
-  "prompt": "跑到 tick 120（无输入），ghost 没有被画出来。原因码是什么？提交字符串（例如 Invisible）。",
+  "prompt": "无输入跑到 tick 120：ghost 实体没有被画出来，原因是什么？提交一个原因码字符串。",
   "seed": 42,
   "untilTick": 120,
   "checks": [

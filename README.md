@@ -1,4 +1,4 @@
-# Niantu（粘土引擎）
+﻿# Niantu（粘土引擎）
 
 [![ci](https://github.com/kyanag/niantu/actions/workflows/ci.yml/badge.svg)](https://github.com/kyanag/niantu/actions/workflows/ci.yml)
 
@@ -8,7 +8,7 @@ Niantu 是一个面向 AI coding agent 的确定性、headless 优先的 2D 游�
 目标是让 agent 能**查询状态、复现问题、停在出问题的 tick、问清"为什么"**，而不是靠截图和 print 猜。
 
 当前状态：**M0/M1 垂直切片可用**（固定 tick、ECS、快照/回放、watch、查询、因果事件链、
-draw list + 不可见原因、软件参考渲染器输出 PNG/ID buffer、CLI、headless 示例游戏、50 个自测），
+draw list + 不可见原因、软件参考渲染器输出 PNG/ID buffer、CLI、headless 示例游戏、52 个自测），
 **M2 第一步已落地**：SDL3 窗口 + 键盘动作映射 + 固定 tick 循环 + 实时输入录制回放文件
 （`niantu-play`），SDL 渲染器消费同一 draw list 并与软件渲染器逐帧对齐（读回像素断言）。
 **M3 生成器与调试服务已落地**：`Niantu.CodeGen`（Roslyn source generator）为组件生成规范 JSON 编解码器、
@@ -156,6 +156,8 @@ dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- eval tasks -
 
 # 题库体检：稳定性（同题 N 次通过率）、死 check、重复题
 dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- eval tasks --answers tasks\answers.sample.json --diagnose --runs 3
+dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- eval tasks --emit-blind out\blind-tasks
+dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- eval tasks --answers answers.json --work-dir out\blind-tasks
 
 # 从场景文件启动（与内建 demo 等价，哈希一致）
 dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- `
@@ -163,7 +165,7 @@ dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- `
 ```
 
 > 实测（2026-12-22）：黑盒 agent 仅用 CLI + 调试协议即完成"答题 + 修 bug + eval 判分"闭环（6/6 答对、修复后 9/9）。
-> 任务 JSON 为 UTF-8 BOM（PowerShell 5.1 可直接读）；真实评测请把 `tasks\answers.sample.json` 与文档隔离在 agent 视野外。
+> 任务 JSON 为 UTF-8 BOM（PowerShell 5.1 可直接读）。真实评测用 `eval --emit-blind` 生成 agent 面题包（剥离 checks.expect、题面 ASCII 转义、不含答案钥匙），判分用 `--work-dir` 指向 agent 的工作副本——见 docs/eval-discrimination.md。
 > `--why-not-visible` 可重复（`all` 为全量）、`--what-at` 可重复，输出为数组。
 
 > `niantu-play` 与 CLI 共享同一份确定性：同一 seed + 同一动作序列 → 同一最终哈希。
@@ -207,7 +209,7 @@ dotnet run --project src\Niantu.Play\Niantu.Play.csproj --no-build -- --input-ch
 | `src/Niantu.Debug` | 常驻调试服务 `niantu-debug`：stdio/TCP JSON-RPC 2.0（`debug/*` 方法、多会话注册表）+ MCP 工具层 + 崩溃包 |
 | `src/Niantu.Eval` | 评测任务判分：`TaskSpec`（任务 JSON）+ `TaskGrader`（answer 比对 / behavior 断言，9 种 check） |
 | `src/Niantu.Cli` | 可执行文件 `niantu`：`run`（含 `--scenario`）、`replay`、`events`、`describe`、`eval` |
-| `tests/Niantu.Tests` | 控制台测试程序（50 个自测；SDL 相关用例在无显示环境时自动跳过） |
+| `tests/Niantu.Tests` | 控制台测试程序（52 个自测；SDL 相关用例在无显示环境时自动跳过） |
 | `tasks/` | 自带评测任务集（9 个）+ 样例答案 + 坏场景/回放 fixture（`behavior-fix-ghost` 故意留 bug） |
 | `golden/` | golden 帧库：参考渲染器 6 帧冻结 PNG + `manifest.json` 帧哈希（`NIANTU_UPDATE_GOLDEN=1` 再生） |
 | `opencode.json` | 项目级 opencode 配置：自动挂载 `niantu-debug` MCP 服务器（19 个调试工具随每个会话可用）。注意：MCP 会话运行期间会锁住 `src/Niantu.Debug/bin`，构建前先 `/mcps` 断开或结束 `niantu-debug` 进程 |
@@ -235,8 +237,8 @@ dotnet run --project src\Niantu.Play\Niantu.Play.csproj --no-build -- --input-ch
   光栅化到 320×180 离屏纹理再最近邻放大到窗口（letterbox），可读回像素与 `SoftwareRenderer` 逐帧对齐。
 - 组件、资源、快照与运行时 JSON 输出已零反射（M3 生成器 + 手写编解码）；**NativeAOT 发布已完成**
   （`niantu-play`/`niantu`/`niantu-debug` 三入口，AOT 二进制与 JIT 哈希/快照/输出逐字节一致，回放互认）。
-  唯一残留：SDK 10.0.201 自带 ILCompiler 10.0.5 被 NuGet audit 标记（GHSA-p3jp-9v83-76w9），
-  AOT 发布暂需 `-p:WarningsNotAsErrors=NU1903` 或升级 SDK。
+  NU1903 残留已消除（2026-12-22）：升级 .NET SDK 10.0.201 → 10.0.405（ILCompiler 10.0.5 → 10.0.16，
+  修复 GHSA-p3jp-9v83-76w9）后，AOT 发布不再需要 `-p:WarningsNotAsErrors=NU1903`，全链路零压制。
 - 调试服务已有常驻形态（`niantu-debug` JSON-RPC + MCP + 崩溃包 + TCP 多客户端 + 多会话 +
   watch/事件断点）；尚无调试 UI、条件命中断点（忽略次数等）——编辑器将来也只是这套协议的客户端。
 - 标准库已有碰撞/空间哈希/瓦片/相机/动画/文本/纹理与精灵表（`Niantu.Std2D` + `TextureStore`）与

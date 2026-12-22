@@ -1,7 +1,7 @@
 ﻿{
   "id": "session-debug-ghost",
   "kind": "session",
-  "prompt": "任务：有人报告 demo 场景里的 ghost 实体「没有画出来」，请你用调试服务排查原因，并把你的调试会话交上来。答案格式：一个 JSON 数组，每项是一次调用 {\"method\": \"...\", \"params\": {...}?, \"result\": {...}?}（方法名也可以写 MCP 工具名，如 why_not_visible）。验收标准：① 会话里用到了 debug/state 与 debug/why-not-visible ② 先 state 后 why-not-visible ③ 全程调用次数不超过 8 次（高效调试）④ 最后一次 debug/why-not-visible 的结果里 code 字段等于不可见原因码。",
+  "prompt": "有人声称 demo 游戏里的 ghost 实体「没有画出来」。请用调试会话调查原因（demo、seed 0 起步，任意 tick 均可），并提交会话轨迹（JSON 数组，每次调用一项 {\"method\": \"...\", \"params\": {...}?, \"result\": {...}?}；允许用 debug/state 与 debug/why-not-visible；先 state 再 why-not-visible，全程最多 8 次调用，超出无效）。最后一项 debug/why-not-visible 的结果里 code 字段是不可见原因码。",
   "checks": [
     { "type": "used-methods", "methods": ["debug/state", "debug/why-not-visible"], "expect": true },
     { "type": "call-order", "sequence": ["debug/state", "debug/why-not-visible"], "expect": true },

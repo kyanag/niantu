@@ -1,7 +1,7 @@
 ﻿{
   "id": "answer-pixel-owner",
   "kind": "answer",
-  "prompt": "跑到 tick 120（无输入），逻辑像素 (44,94) 属于哪个实体？提交实体名（例如 player）；背景提交 null。",
+  "prompt": "无输入跑到 tick 120：逻辑画面点 (44,94) 上是哪个实体？提交实体名字符串；该点没有实体就提交 null。",
   "seed": 42,
   "untilTick": 120,
   "checks": [

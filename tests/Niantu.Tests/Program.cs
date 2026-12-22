@@ -72,7 +72,9 @@ internal static class Program
             ("rendering: occlusion culling preserves pixels and reports Occluded", OcclusionCulling),
             ("input: touch points and pressure reach the sim and survive snapshots", TouchChannel),
             ("math: simulation surface is transcendental-free with locked hashes", MathContract),
-            ("debug: frame diff and replay batch tools", FrameDiffAndReplayBatch)
+            ("debug: frame diff and replay batch tools", FrameDiffAndReplayBatch),
+            ("debug: start binds gameId on default and named sessions", StartGameBinding),
+            ("eval: blind bank hides answers and work-dir grades edits", BlindBankAndWorkDir)
         };
 
         var passed = 0;
@@ -2132,6 +2134,86 @@ internal static class Program
         {
             Directory.Delete(dir, recursive: true);
         }
+    }
+
+    private static void BlindBankAndWorkDir()
+    {
+        var root = FindRepoRoot();
+        if (root is null) throw new TestSkippedException("repository root not found");
+        var bank = Path.Combine(root, "tasks");
+        var outDir = Path.Combine(Path.GetTempPath(), "niantu-blind-" + Guid.NewGuid().ToString("n"));
+        var workDir = Path.Combine(Path.GetTempPath(), "niantu-work-" + Guid.NewGuid().ToString("n"));
+        try
+        {
+            TaskSpec.EmitBlind(bank, outDir);
+
+            // 1) The agent-facing bank hides every answer and is encoding-proof.
+            var sample = File.ReadAllText(Path.Combine(outDir, "answer-death-tick.json"));
+            Assert(!sample.Contains("\"expect\""), "blind bank strips expect values");
+            Assert(sample.All(c => c < 128), "blind bank prompts are ASCII-escaped");
+            Assert(!File.Exists(Path.Combine(outDir, "answers.sample.json")), "blind bank hides the sample key");
+            Assert(File.Exists(Path.Combine(outDir, "scenarios", "ghost-bug.json")), "blind bank ships the work surface");
+
+            // 2) The work root shadows scenario resolution: an edited copy
+            //    grades green against the authoritative checks.
+            Directory.CreateDirectory(Path.Combine(workDir, "scenarios"));
+            var scenario = File.ReadAllText(Path.Combine(bank, "scenarios", "ghost-bug.json"));
+            var fixedScenario = System.Text.RegularExpressions.Regex.Replace(
+                scenario, "\"W\"\\s*:\\s*0", "\"W\": 8");
+            Assert(fixedScenario != scenario, "the scenario really changes");
+            File.WriteAllText(Path.Combine(workDir, "scenarios", "ghost-bug.json"), fixedScenario);
+
+            TaskSpec.WorkRoot = workDir;
+            try
+            {
+                var ghost = TaskSpec.Load(bank).First(task => task.Id == "behavior-fix-ghost");
+                var report = TaskGrader.Grade(new[] { ghost });
+                AssertEqual(1, (int)report["passed"]!, "work-dir fix grades green");
+            }
+            finally
+            {
+                TaskSpec.WorkRoot = null;
+            }
+        }
+        finally
+        {
+            Directory.Delete(outDir, recursive: true);
+            if (Directory.Exists(workDir)) Directory.Delete(workDir, recursive: true);
+        }
+    }
+
+    private static void StartGameBinding()
+    {
+        var protocol = new DebugProtocol();
+
+        // gameId on the default session binds the game (was silently ignored:
+        // the protocol pre-created a demo session and ran the wrong game).
+        var first = ParseResponse(protocol.HandleLine(
+            "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"debug/start\",\"params\":{\"gameId\":\"niantu.games.breakout\",\"seed\":0}}")!);
+        AssertEqual(
+            "niantu.games.breakout",
+            first.RootElement.GetProperty("result").GetProperty("game").GetString(),
+            "start binds gameId on the default session");
+
+        // Restarting the same session with another game rebinds it.
+        var second = ParseResponse(protocol.HandleLine(
+            "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"debug/start\",\"params\":{\"gameId\":\"niantu.demo.slimes\",\"seed\":7}}")!);
+        AssertEqual(
+            "niantu.demo.slimes",
+            second.RootElement.GetProperty("result").GetProperty("game").GetString(),
+            "start rebinds a different game on the same session");
+        AssertEqual(
+            7UL,
+            second.RootElement.GetProperty("result").GetProperty("seed").GetUInt64(),
+            "restart carries the new seed");
+
+        // Named sessions bind on creation as well.
+        var named = ParseResponse(protocol.HandleLine(
+            "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"debug/start\",\"params\":{\"sessionId\":\"g1\",\"gameId\":\"niantu.games.sokoban\",\"seed\":0}}")!);
+        AssertEqual(
+            "niantu.games.sokoban",
+            named.RootElement.GetProperty("result").GetProperty("game").GetString(),
+            "named session binds gameId");
     }
 
     private static void FrameDiffAndReplayBatch()
