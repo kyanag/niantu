@@ -1,6 +1,15 @@
 namespace Niantu.Core;
 
 /// <summary>
+/// One active touch point (finger or pen) in logical viewport pixels.
+/// Pressure is quantized to 0..255 like analog channels (255 = firm contact
+/// when the device reports no pressure). Touch points are input state, not
+/// simulation state: they are deterministic per input stream but never
+/// gameplay state on their own.
+/// </summary>
+public readonly record struct TouchSample(int Id, int X, int Y, byte Pressure);
+
+/// <summary>
 /// Action-level input for one tick. A platform adapter (or replay log)
 /// converts raw keyboard/gamepad events into these named actions.
 /// </summary>
@@ -51,6 +60,27 @@ public sealed class InputState
     public IReadOnlyList<string> AnalogChannels =>
         _analogs.Keys.OrderBy(key => key, StringComparer.Ordinal).ToArray();
 
+    private readonly Dictionary<int, TouchSample> _touches = new();
+
+    /// <summary>
+    /// Active touch points in ascending id order. Ids are device finger/pen
+    /// ids (or script-assigned ids); the ordering makes enumeration
+    /// deterministic regardless of arrival order.
+    /// </summary>
+    public IReadOnlyList<TouchSample> Touches =>
+        _touches.Values.OrderBy(touch => touch.Id).ToArray();
+
+    /// <summary>Places or updates one touch point (press or motion).</summary>
+    public void SetTouch(int id, int x, int y, byte pressure)
+    {
+        if (id < 0)
+            throw new ArgumentOutOfRangeException(nameof(id), "touch id must be >= 0");
+        _touches[id] = new TouchSample(id, x, y, pressure);
+    }
+
+    /// <summary>Lifts one touch point.</summary>
+    public void ClearTouch(int id) => _touches.Remove(id);
+
     public void Restore(IEnumerable<string> actions)
     {
         _held.Clear();
@@ -64,6 +94,7 @@ public sealed class InputState
     {
         _held.Clear();
         _analogs.Clear();
+        _touches.Clear();
         PointerX = 0;
         PointerY = 0;
         PointerDown = false;

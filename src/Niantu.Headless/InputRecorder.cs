@@ -47,4 +47,18 @@ public sealed class InputRecorder
 
         Script.AnalogEvents.Add(new InputAnalogEvent { Tick = tick, Channel = channel, Value = value });
     }
+
+    /// <summary>Records one touch point change (press/motion/lift) for the given tick.</summary>
+    public void RecordTouch(int tick, int id, int x, int y, byte pressure, bool down)
+    {
+        if (tick < 1)
+            throw new ArgumentOutOfRangeException(nameof(tick), "recorded tick must be >= 1");
+        if (id < 0)
+            throw new ArgumentOutOfRangeException(nameof(id), "touch id must be >= 0");
+
+        Script.TouchEvents.Add(new InputTouchEvent
+        {
+            Tick = tick, Id = id, X = x, Y = y, Pressure = pressure, Down = down
+        });
+    }
 }

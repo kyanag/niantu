@@ -450,6 +450,8 @@ internal static class Program
                 recorder.Record(session.Tick + 1, transition.Action, transition.Down);
             if (frame.Pointer is { } pointer)
                 recorder.RecordPointer(session.Tick + 1, pointer.X, pointer.Y, pointer.Down);
+            foreach (var touch in frame.TouchChanges)
+                recorder.RecordTouch(session.Tick + 1, touch.Id, touch.X, touch.Y, touch.Pressure, touch.Down);
 
             // Swipe gestures become one-tick action pulses: pressed at the
             // effective tick, released at the next one.

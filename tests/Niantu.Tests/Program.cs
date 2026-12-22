@@ -69,7 +69,8 @@ internal static class Program
             ("games: registry, deterministic runs and the sokoban solve", GameCatalogAndGames),
             ("eval: bank diagnose finds flaky tasks, dead checks and duplicates", EvalBankDiagnose),
             ("textures: dds and ktx compressed containers decode", CompressedTextureDecode),
-            ("rendering: occlusion culling preserves pixels and reports Occluded", OcclusionCulling)
+            ("rendering: occlusion culling preserves pixels and reports Occluded", OcclusionCulling),
+            ("input: touch points and pressure reach the sim and survive snapshots", TouchChannel)
         };
 
         var passed = 0;
@@ -2128,6 +2129,90 @@ internal static class Program
         finally
         {
             Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    private static void TouchChannel()
+    {
+        // InputState: active points enumerate in ascending id order with
+        // quantized pressure; lifting removes one point.
+        var state = new InputState();
+        state.SetTouch(2, 10, 20, 200);
+        state.SetTouch(1, 30, 40, 50);
+        AssertEqual(2, state.Touches.Count, "two touch points");
+        AssertEqual(1, state.Touches[0].Id, "touches enumerate by id");
+        AssertEqual(50, (int)state.Touches[0].Pressure, "first pressure");
+        AssertEqual(200, (int)state.Touches[1].Pressure, "second pressure");
+        state.ClearTouch(1);
+        AssertEqual(1, state.Touches.Count, "lift removes the point");
+
+        // Script stream: touch events roundtrip through JSON and validate.
+        var script = new InputScript();
+        script.TouchEvents.Add(new InputTouchEvent { Tick = 1, Id = 2, X = 10, Y = 20, Pressure = 200, Down = true });
+        script.TouchEvents.Add(new InputTouchEvent { Tick = 1, Id = 1, X = 30, Y = 40, Pressure = 50, Down = true });
+        script.TouchEvents.Add(new InputTouchEvent { Tick = 3, Id = 2, X = 12, Y = 22, Pressure = 210, Down = true });
+        script.TouchEvents.Add(new InputTouchEvent { Tick = 5, Id = 2, Down = false });
+        script.Validate("<memory>");
+        var reloaded = InputScript.FromJson(script.ToJson());
+        AssertEqual(4, reloaded.TouchEvents.Count, "touch events roundtrip");
+        AssertEqual(200, (int)reloaded.TouchEvents[0].Pressure, "pressure roundtrip");
+        AssertEqual(3, reloaded.UpToTick(3).TouchEvents.Count, "up-to-tick keeps the prefix");
+
+        // The sim sees the points at their effective ticks (the probe sums
+        // every point every tick, so the hash covers the dependency).
+        var catalog = new ComponentCatalog();
+        catalog.Register(new PositionCodec());
+        var world = new World(catalog);
+        world.DeclareResource<int>("touchSum", 0);
+        var full = new HeadlessSession(
+            world, new Schedule().Add(new TouchProbeSystem()), script, startTick: 0, seed: 7);
+        full.Run(new RunOptions { UntilTick = 4 });
+        // ticks 1-2: (10+20+200+2) + (30+40+50+1); ticks 3-4: (12+22+210+2) + (30+40+50+1)
+        AssertEqual(2 * 353 + 2 * 367, world.GetResource<int>("touchSum"), "touches reach the sim per tick");
+
+        var mid = full.ExportSnapshot();
+        AssertEqual(2, mid.Touches.Count, "snapshot carries the active touches");
+        AssertEqual(1, mid.Touches[0].Id, "snapshot touches are ordered by id");
+        AssertEqual(12, mid.Touches[1].X, "snapshot carries the moved position");
+        AssertEqual(210, (int)mid.Touches[1].Pressure, "snapshot carries pressure");
+
+        // Canonical bytes roundtrip and stay hash-stable.
+        var roundtrip = SnapshotSerializer.FromJson(SnapshotSerializer.ToJson(mid));
+        AssertEqual(
+            SnapshotSerializer.HashHex(mid),
+            SnapshotSerializer.HashHex(roundtrip),
+            "touch snapshot bytes are canonical");
+
+        // A mid-run snapshot with active touches continues to the same hash
+        // as the uninterrupted run.
+        var restoredWorld = new World(catalog);
+        restoredWorld.DeclareResource<int>("touchSum", 0);
+        var continued = HeadlessSession.FromSnapshot(
+            restoredWorld, new Schedule().Add(new TouchProbeSystem()), mid, script);
+        var continuedResult = continued.Run(new RunOptions { UntilTick = 8 });
+
+        var freshWorld = new World(catalog);
+        freshWorld.DeclareResource<int>("touchSum", 0);
+        var fresh = new HeadlessSession(
+            freshWorld, new Schedule().Add(new TouchProbeSystem()), script, startTick: 0, seed: 7);
+        var freshResult = fresh.Run(new RunOptions { UntilTick = 8 });
+        AssertEqual(freshResult.FinalHash, continuedResult.FinalHash, "touch restore continues to the same hash");
+
+        // Touch-less scripts keep working (historical formats stay valid).
+        var plain = InputScript.FromJson("{\"events\":[{\"tick\":1,\"action\":\"a\",\"down\":true}]}");
+        AssertEqual(0, plain.TouchEvents.Count, "touch events are optional");
+    }
+
+    private sealed class TouchProbeSystem : ISystem
+    {
+        public string Name => "touch.probe";
+
+        public void Tick(World world, TickContext ctx)
+        {
+            var sum = world.GetResource<int>("touchSum");
+            foreach (var touch in ctx.Input.Touches)
+                sum += touch.X + touch.Y + touch.Pressure + touch.Id;
+            world.SetResource("touchSum", sum);
         }
     }
 

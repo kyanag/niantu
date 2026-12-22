@@ -68,7 +68,8 @@ public sealed class HeadlessSession
         int pointerX = 0,
         int pointerY = 0,
         bool pointerDown = false,
-        IReadOnlyDictionary<string, byte>? analogs = null)
+        IReadOnlyDictionary<string, byte>? analogs = null,
+        IReadOnlyList<TouchSample>? touches = null)
     {
         if (startTick < 0) throw new ArgumentOutOfRangeException(nameof(startTick));
         World = world;
@@ -81,6 +82,10 @@ public sealed class HeadlessSession
         if (analogs is not null)
         {
             foreach (var pair in analogs) _inputState.SetAnalog(pair.Key, pair.Value);
+        }
+        if (touches is not null)
+        {
+            foreach (var touch in touches) _inputState.SetTouch(touch.Id, touch.X, touch.Y, touch.Pressure);
         }
     }
 
@@ -107,7 +112,8 @@ public sealed class HeadlessSession
             snapshot.PointerX,
             snapshot.PointerY,
             snapshot.PointerDown,
-            snapshot.Analogs);
+            snapshot.Analogs,
+            snapshot.Touches);
     }
 
     public void Step()
@@ -232,6 +238,7 @@ public sealed class HeadlessSession
         snapshot.PointerDown = _inputState.PointerDown;
         foreach (var channel in _inputState.AnalogChannels)
             snapshot.Analogs[channel] = _inputState.GetAnalog(channel);
+        snapshot.Touches = _inputState.Touches.ToList();
         return snapshot;
     }
 }

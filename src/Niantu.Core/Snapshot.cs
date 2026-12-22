@@ -17,6 +17,8 @@ public sealed class WorldSnapshot
     public bool PointerDown { get; set; }
     /// <summary>Quantized analog channels (0..255). Serialized only when non-empty.</summary>
     public Dictionary<string, byte> Analogs { get; set; } = new(StringComparer.Ordinal);
+    /// <summary>Active touch points (finger or pen). Serialized only when non-empty.</summary>
+    public List<TouchSample> Touches { get; set; } = new();
     public List<int> Generations { get; set; } = new();
     public List<EntitySnapshot> Entities { get; set; } = new();
     public List<ResourceSnapshot> Resources { get; set; } = new();
@@ -83,6 +85,24 @@ public static class SnapshotSerializer
                     writer.WriteNumber(pair.Key, pair.Value);
                 }
                 writer.WriteEndObject();
+            }
+
+            // Touch points are input state too (slice C); omitted when there
+            // are none so touch-less games keep their historical bytes.
+            if (snapshot.Touches.Count > 0)
+            {
+                writer.WritePropertyName("Touches");
+                writer.WriteStartArray();
+                foreach (var touch in snapshot.Touches.OrderBy(touch => touch.Id))
+                {
+                    writer.WriteStartObject();
+                    writer.WriteNumber("Id", touch.Id);
+                    writer.WriteNumber("X", touch.X);
+                    writer.WriteNumber("Y", touch.Y);
+                    writer.WriteNumber("Pressure", touch.Pressure);
+                    writer.WriteEndObject();
+                }
+                writer.WriteEndArray();
             }
 
             writer.WritePropertyName("Generations");
@@ -159,6 +179,18 @@ public static class SnapshotSerializer
             {
                 foreach (var pair in analogs.EnumerateObject())
                     snapshot.Analogs[pair.Name] = pair.Value.GetByte();
+            }
+
+            if (root.TryGetProperty("Touches", out var touches) && touches.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var touch in touches.EnumerateArray())
+                {
+                    snapshot.Touches.Add(new TouchSample(
+                        touch.GetProperty("Id").GetInt32(),
+                        touch.GetProperty("X").GetInt32(),
+                        touch.GetProperty("Y").GetInt32(),
+                        touch.GetProperty("Pressure").GetByte()));
+                }
             }
 
             if (root.TryGetProperty("Generations", out var generations) && generations.ValueKind == JsonValueKind.Array)

@@ -27,6 +27,18 @@ public sealed class InputAnalogEvent
     public byte Value { get; set; }
 }
 
+/// <summary>One touch point change (press/motion/lift), logical viewport pixels.</summary>
+public sealed class InputTouchEvent
+{
+    public int Tick { get; set; }
+    public int Id { get; set; }
+    public int X { get; set; }
+    public int Y { get; set; }
+    public byte Pressure { get; set; }
+    /// <summary>False lifts the point (X/Y/Pressure are ignored).</summary>
+    public bool Down { get; set; }
+}
+
 /// <summary>
 /// Action-level inputs keyed by absolute tick. This is both the replay log
 /// and the hand-written script format used to drive tests.
@@ -42,6 +54,7 @@ public sealed class InputScript
     public List<InputEvent> Events { get; set; } = new();
     public List<InputPointerEvent> PointerEvents { get; set; } = new();
     public List<InputAnalogEvent> AnalogEvents { get; set; } = new();
+    public List<InputTouchEvent> TouchEvents { get; set; } = new();
 
     public static InputScript Load(string path) =>
         FromJson(File.ReadAllText(path), path);
@@ -85,10 +98,20 @@ public sealed class InputScript
                 copy.AnalogEvents.Add(new InputAnalogEvent { Tick = item.Tick, Channel = item.Channel, Value = item.Value });
             }
         }
+        foreach (var item in TouchEvents)
+        {
+            if (item.Tick <= tick)
+            {
+                copy.TouchEvents.Add(new InputTouchEvent
+                {
+                    Tick = item.Tick, Id = item.Id, X = item.X, Y = item.Y, Pressure = item.Pressure, Down = item.Down
+                });
+            }
+        }
         return copy;
     }
 
-    /// <summary>Applies events of one tick in file order (actions, pointer, analogs).</summary>
+    /// <summary>Applies events of one tick in file order (actions, pointer, analogs, touches).</summary>
     public void Apply(InputState state, int tick)
     {
         foreach (var item in Events)
@@ -102,6 +125,12 @@ public sealed class InputScript
         foreach (var item in AnalogEvents)
         {
             if (item.Tick == tick) state.SetAnalog(item.Channel, item.Value);
+        }
+        foreach (var item in TouchEvents)
+        {
+            if (item.Tick != tick) continue;
+            if (item.Down) state.SetTouch(item.Id, item.X, item.Y, item.Pressure);
+            else state.ClearTouch(item.Id);
         }
     }
 
@@ -134,6 +163,16 @@ public sealed class InputScript
                 throw new InvalidDataException($"{source}: analogEvents[{i}].tick must be >= 1 (got {item.Tick})");
             if (string.IsNullOrWhiteSpace(item.Channel))
                 throw new InvalidDataException($"{source}: analogEvents[{i}].channel is required");
+        }
+        for (var i = 0; i < TouchEvents.Count; i++)
+        {
+            var item = TouchEvents[i];
+            if (item is null)
+                throw new InvalidDataException($"{source}: touchEvents[{i}] is null");
+            if (item.Tick < 1)
+                throw new InvalidDataException($"{source}: touchEvents[{i}].tick must be >= 1 (got {item.Tick})");
+            if (item.Id < 0)
+                throw new InvalidDataException($"{source}: touchEvents[{i}].id must be >= 0 (got {item.Id})");
         }
     }
 }

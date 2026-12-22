@@ -11,6 +11,7 @@ using SdlGamepad = global::SDL.SDL_Gamepad;
 using SdlGamepadAxis = global::SDL.SDL_GamepadAxis;
 using SdlGamepadButton = global::SDL.SDL_GamepadButton;
 using SdlJoystickID = global::SDL.SDL_JoystickID;
+using SdlPenAxis = global::SDL.SDL_PenAxis;
 using SdlEventType = global::SDL.SDL_EventType;
 using SdlInitFlags = global::SDL.SDL_InitFlags;
 using SdlScancode = global::SDL.SDL_Scancode;
@@ -28,13 +29,15 @@ public sealed class FrameInput
         IReadOnlyList<InputTransition> transitions,
         PointerSample? pointer = null,
         IReadOnlyList<string>? swipePulses = null,
-        IReadOnlyList<AnalogChange>? analogChanges = null)
+        IReadOnlyList<AnalogChange>? analogChanges = null,
+        IReadOnlyList<TouchChange>? touchChanges = null)
     {
         QuitRequested = quitRequested;
         Transitions = transitions;
         Pointer = pointer;
         SwipePulses = swipePulses ?? Array.Empty<string>();
         AnalogChanges = analogChanges ?? Array.Empty<AnalogChange>();
+        TouchChanges = touchChanges ?? Array.Empty<TouchChange>();
     }
 
     public bool QuitRequested { get; }
@@ -44,6 +47,8 @@ public sealed class FrameInput
     public IReadOnlyList<string> SwipePulses { get; }
     /// <summary>Quantized analog channel changes this pump.</summary>
     public IReadOnlyList<AnalogChange> AnalogChanges { get; }
+    /// <summary>Touch point changes this pump (finger and pen, with pressure).</summary>
+    public IReadOnlyList<TouchChange> TouchChanges { get; }
 }
 
 public sealed class Sdl3PlatformOptions
@@ -150,6 +155,7 @@ public sealed unsafe class Sdl3Platform : IPlatform, IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         var transitions = new List<InputTransition>();
+        var touchChanges = new List<TouchChange>();
         PointerSample? pointer = null;
         var quit = false;
 
@@ -235,27 +241,82 @@ public sealed unsafe class Sdl3Platform : IPlatform, IDisposable
                     break;
 
                 case SdlEventType.SDL_EVENT_FINGER_DOWN:
-                    transitions.AddRange(_input.PointerDown(
-                        _options.Actions,
-                        (int)sdlEvent.tfinger.fingerID,
-                        ToLogicalTouch(sdlEvent.tfinger.x),
-                        ToLogicalTouch(sdlEvent.tfinger.y)));
+                {
+                    var fingerId = (int)sdlEvent.tfinger.fingerID;
+                    var x = ToLogicalTouch(sdlEvent.tfinger.x);
+                    var y = ToLogicalTouch(sdlEvent.tfinger.y);
+                    transitions.AddRange(_input.PointerDown(_options.Actions, fingerId, x, y));
+                    touchChanges.Add(new TouchChange(fingerId, x, y, QuantizePressure(sdlEvent.tfinger.pressure), true));
                     pointer = _input.Pointer;
                     break;
+                }
 
                 case SdlEventType.SDL_EVENT_FINGER_MOTION:
-                    transitions.AddRange(_input.PointerMove(
-                        _options.Actions,
-                        (int)sdlEvent.tfinger.fingerID,
-                        ToLogicalTouch(sdlEvent.tfinger.x),
-                        ToLogicalTouch(sdlEvent.tfinger.y)));
+                {
+                    var fingerId = (int)sdlEvent.tfinger.fingerID;
+                    var x = ToLogicalTouch(sdlEvent.tfinger.x);
+                    var y = ToLogicalTouch(sdlEvent.tfinger.y);
+                    transitions.AddRange(_input.PointerMove(_options.Actions, fingerId, x, y));
+                    touchChanges.Add(new TouchChange(fingerId, x, y, QuantizePressure(sdlEvent.tfinger.pressure), true));
                     pointer = _input.Pointer;
                     break;
+                }
 
                 case SdlEventType.SDL_EVENT_FINGER_UP:
-                    transitions.AddRange(_input.PointerUp(_options.Actions, (int)sdlEvent.tfinger.fingerID));
+                {
+                    var fingerId = (int)sdlEvent.tfinger.fingerID;
+                    transitions.AddRange(_input.PointerUp(_options.Actions, fingerId));
+                    touchChanges.Add(new TouchChange(fingerId, 0, 0, 0, false));
                     pointer = _input.Pointer;
                     break;
+                }
+
+                // A pen is a touch point with pressure: contact enters the
+                // same touch channel (slice C) and drives the pointer/regions
+                // like a finger. Position rides on down/motion events; the
+                // pressure value rides on pen-axis events (SDL_PEN_AXIS_PRESSURE).
+                case SdlEventType.SDL_EVENT_PEN_DOWN:
+                {
+                    var penId = (int)sdlEvent.ptouch.which;
+                    var x = ToLogicalX(sdlEvent.ptouch.x);
+                    var y = ToLogicalY(sdlEvent.ptouch.y);
+                    transitions.AddRange(_input.PointerDown(_options.Actions, penId, x, y));
+                    touchChanges.Add(new TouchChange(penId, x, y, PenPressure(penId), true));
+                    pointer = _input.Pointer;
+                    break;
+                }
+
+                case SdlEventType.SDL_EVENT_PEN_MOTION:
+                {
+                    var penId = (int)sdlEvent.pmotion.which;
+                    var x = ToLogicalX(sdlEvent.pmotion.x);
+                    var y = ToLogicalY(sdlEvent.pmotion.y);
+                    transitions.AddRange(_input.PointerMove(_options.Actions, penId, x, y));
+                    touchChanges.Add(new TouchChange(penId, x, y, PenPressure(penId), true));
+                    pointer = _input.Pointer;
+                    break;
+                }
+
+                case SdlEventType.SDL_EVENT_PEN_AXIS:
+                {
+                    if (sdlEvent.paxis.axis != SdlPenAxis.SDL_PEN_AXIS_PRESSURE) break;
+                    var penId = (int)sdlEvent.paxis.which;
+                    var pressure = QuantizePressure(sdlEvent.paxis.value);
+                    _penPressure[penId] = pressure;
+                    touchChanges.Add(new TouchChange(
+                        penId, ToLogicalX(sdlEvent.paxis.x), ToLogicalY(sdlEvent.paxis.y), pressure, true));
+                    break;
+                }
+
+                case SdlEventType.SDL_EVENT_PEN_UP:
+                {
+                    var penId = (int)sdlEvent.ptouch.which;
+                    transitions.AddRange(_input.PointerUp(_options.Actions, penId));
+                    touchChanges.Add(new TouchChange(penId, 0, 0, 0, false));
+                    _penPressure.Remove(penId);
+                    pointer = _input.Pointer;
+                    break;
+                }
             }
         }
 
@@ -264,8 +325,18 @@ public sealed unsafe class Sdl3Platform : IPlatform, IDisposable
             transitions,
             pointer,
             _input.TakeSwipePulses(),
-            _input.TakeAnalogChanges());
+            _input.TakeAnalogChanges(),
+            touchChanges);
     }
+
+    private readonly Dictionary<int, byte> _penPressure = new();
+
+    /// <summary>Last pressure seen for a pen (255 = firm contact until told otherwise).</summary>
+    private byte PenPressure(int penId) =>
+        _penPressure.TryGetValue(penId, out var pressure) ? pressure : (byte)255;
+
+    private static byte QuantizePressure(float pressure) =>
+        (byte)Math.Clamp((int)(pressure * 255f + 0.5f), 0, 255);
 
     private const byte MouseButtonLeft = 1;
 
