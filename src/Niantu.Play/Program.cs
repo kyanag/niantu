@@ -198,7 +198,7 @@ internal static class Program
             if (snapshotPath is not null)
                 WriteTextFile(snapshotPath, SnapshotSerializer.ToJson(snapshot));
 
-            WriteSummary(jsonRequested, session, world, seed, finalHash, stopReason, renderer?.Name, recordPath, snapshotPath);
+            WriteSummary(jsonRequested, session, world, seed, finalHash, stopReason, renderer, recordPath, snapshotPath);
             return 0;
         }
         finally
@@ -228,6 +228,18 @@ internal static class Program
             Thread.Sleep(900);
         }
 
+        Console.WriteLine("music mixing: looping 'die' as a bed while 'hit' cues play over it.");
+        Console.WriteLine("  expect: both voices audible at the same time, then the bed stops cleanly.");
+        platform.Audio.PlayMusic("die", volume: 0.5f, loop: true);
+        for (var i = 0; i < 3; i++)
+        {
+            Thread.Sleep(700);
+            platform.Audio.Pump();
+            platform.Audio.Play("hit", volume: 0.9f);
+        }
+        Thread.Sleep(700);
+        platform.Audio.StopMusic();
+
         if (platform.Audio is Sdl3Audio sdlAudio && sdlAudio.Misses.Count > 0)
         {
             Console.Error.WriteLine(
@@ -236,7 +248,7 @@ internal static class Program
             return 1;
         }
 
-        Console.WriteLine("audio check done: confirm you heard all three cues in order.");
+        Console.WriteLine("audio check done: confirm you heard all three cues in order and the music mix.");
         return 0;
     }
 
@@ -468,6 +480,12 @@ internal static class Program
                 }
                 foreach (var cue in session.DrainCues())
                     platform.Audio.Play(cue.Cue, cue.Volume);
+                foreach (var command in session.DrainMusic())
+                {
+                    if (command.Stop) platform.Audio.StopMusic();
+                    else platform.Audio.PlayMusic(command.Track, command.Volume, command.Loop);
+                }
+                platform.Audio.Pump();
                 if (untilTick is not null && session.Tick >= untilTick) return "tick-limit";
             }
 
@@ -486,7 +504,7 @@ internal static class Program
         ulong seed,
         string finalHash,
         string stopReason,
-        string? rendererName,
+        Sdl3Renderer? renderer,
         string? recordPath,
         string? snapshotPath)
     {
@@ -502,8 +520,22 @@ internal static class Program
             ["score"] = world.GetResource<int>("score"),
             ["entityCount"] = world.EntityCount,
             ["eventCount"] = session.Events.Events.Count,
-            ["renderer"] = rendererName ?? "none"
+            ["renderer"] = renderer?.Name ?? "none"
         };
+        if (renderer is not null)
+        {
+            var stats = renderer.LastStats;
+            output["renderStats"] = new Dictionary<string, object?>
+            {
+                ["submitMs"] = Math.Round(stats.SubmitMilliseconds, 3),
+                ["gpuMs"] = Math.Round(stats.GpuMilliseconds, 3),
+                ["commands"] = stats.Commands,
+                ["texturedQuads"] = stats.TexturedQuads,
+                ["textRuns"] = stats.TextRuns,
+                ["glyphRects"] = stats.GlyphRects,
+                ["drawCalls"] = stats.DrawCalls
+            };
+        }
         if (recordPath is not null) output["record"] = recordPath;
         if (snapshotPath is not null) output["snapshot"] = snapshotPath;
 
@@ -609,6 +641,7 @@ internal static class Program
               --hidden            create the window hidden
               --headless          no window and no renderer (SDL dummy video driver)
               --audio-check       hardware check: play the three cue assets in order
+                                  and mix looped music under live cues
                                   (listening verification; expects audio/<cue>.wav)
               --gamepad-check     hardware check: visualise pad/stick/keyboard action
                                   transitions (feel + hysteresis verification)

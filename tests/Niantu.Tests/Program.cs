@@ -67,7 +67,9 @@ internal static class Program
             ("replay: mid-run start, checkpoint verification and full input streams", ReplayMidRunAndCheckpoints),
             ("events: export, import verification and offline aggregate", EventsLogRoundtrip),
             ("games: registry, deterministic runs and the sokoban solve", GameCatalogAndGames),
-            ("eval: bank diagnose finds flaky tasks, dead checks and duplicates", EvalBankDiagnose)
+            ("eval: bank diagnose finds flaky tasks, dead checks and duplicates", EvalBankDiagnose),
+            ("textures: dds and ktx compressed containers decode", CompressedTextureDecode),
+            ("rendering: occlusion culling preserves pixels and reports Occluded", OcclusionCulling)
         };
 
         var passed = 0;
@@ -2129,6 +2131,201 @@ internal static class Program
         }
     }
 
+    private static void OcclusionCulling()
+    {
+        var catalog = new ComponentCatalog();
+        catalog.Register(new PositionCodec());
+        catalog.Register(new SizeCodec());
+        catalog.Register(new SpriteCodec());
+        var world = new World(catalog);
+
+        // A small sprite (layer 0) fully hidden under a later opaque one
+        // (layer 1) plus a translucent overlay that must not occlude.
+        void Spawn(string name, float x, float y, float w, float h, uint color, int layer, float alpha)
+        {
+            var entity = world.Create();
+            world.Set(entity, new Name { Value = name });
+            world.Set(entity, new Position { X = x, Y = y });
+            world.Set(entity, new Size { W = w, H = h });
+            world.Set(entity, new Sprite { Color = color, Layer = layer, Visible = true, Alpha = alpha });
+        }
+        Spawn("hidden", 10, 10, 4, 4, 0xFF0000FF, 0, 1f);
+        Spawn("cover", 8, 8, 8, 8, 0x00FF00FF, 1, 1f);
+        Spawn("glass", 20, 10, 10, 10, 0x0000FFFF, 1, 0.5f);
+        Spawn("under-glass", 22, 12, 4, 4, 0xFFFFFFFF, 0, 1f);
+
+        var frame = FrameExtractor.Extract(world, 64, 64, default);
+        AssertEqual(3, frame.Commands.Count, "the covered sprite is culled");
+        AssertEqual(1, frame.NotDrawn.Count, "one occlusion report");
+        AssertEqual("Occluded", frame.NotDrawn[0].Code, "occlusion reason code");
+        AssertEqual("hidden", frame.NotDrawn[0].EntityName, "occluded entity name");
+
+        // Pixels are identical with and without the culling: the covering
+        // sprite paints over the hidden one anyway.
+        var culledRenderer = new SoftwareRenderer(64, 64);
+        culledRenderer.Submit(frame);
+        var culledPixels = culledRenderer.Pixels;
+
+        var manual = new DrawList(64, 64, new List<DrawCommand>
+        {
+            new(0, "hidden", 0, new RectF(10, 10, 4, 4), 0xFF0000FF, 1f, null, default),
+            new(0, "under-glass", 0, new RectF(22, 12, 4, 4), 0xFFFFFFFF, 1f, null, default),
+            new(0, "cover", 1, new RectF(8, 8, 8, 8), 0x00FF00FF, 1f, null, default),
+            new(0, "glass", 1, new RectF(20, 10, 10, 10), 0x0000FFFF, 0.5f, null, default)
+        }, new List<NotDrawn>());
+        var manualRenderer = new SoftwareRenderer(64, 64);
+        manualRenderer.Submit(manual);
+        var manualPixels = manualRenderer.Pixels;
+
+        for (var i = 0; i < culledPixels.Length; i++)
+            AssertEqual(manualPixels[i], culledPixels[i], $"pixel {i} preserved by culling");
+
+        // The diagnostics agree: the covered entity reports Occluded.
+        var report = FrameExtractor.Diagnose(world, frame, "hidden");
+        AssertEqual("Occluded", report.Code, "diagnose reports the occlusion");
+    }
+
+    private static void CompressedTextureDecode()
+    {
+        // DDS BC1: solid white block, interpolated block, transparent block.
+        var bc1 = BuildDds(12, 4, fourCc: "DXT1", new byte[]
+        {
+            0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // c0>c1, all index 0 -> white
+            0xFF, 0xFF, 0x00, 0x00, 0xAA, 0xAA, 0xAA, 0xAA, // all index 2 -> (2c0+c1)/3
+            0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF  // c0<=c1, all index 3 -> transparent
+        });
+        var bc1Texture = TextureLoader.Decode(bc1, "bc1");
+        AssertEqual(12, bc1Texture.Width, "bc1 width");
+        AssertEqual(4, bc1Texture.Height, "bc1 height");
+        AssertEqual(0xFFFFFFFFu, bc1Texture.Pixels[0], "bc1 white");
+        AssertEqual(0xAAAAAAFFu, bc1Texture.Pixels[4], "bc1 interpolated");
+        AssertEqual(0xAAAAAAFFu, bc1Texture.Pixels[7], "bc1 interpolated block last");
+        AssertEqual(0x00000000u, bc1Texture.Pixels[8], "bc1 transparent slot");
+        AssertEqual(0x00000000u, bc1Texture.Pixels[11], "bc1 transparent block last");
+
+        // DDS BC3: interpolated alpha block drives the alpha channel.
+        var bc3 = BuildDds(8, 4, fourCc: "DXT5", new byte[]
+        {
+            0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // alpha index 0 -> 255
+            0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // colour block: all white
+            0xFF, 0x00, 0x33, 0x33, 0x33, 0x33, 0x33, 0x33, // alpha index 3 -> (4*255+3*0)/7 = 145
+            0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+        });
+        var bc3Texture = TextureLoader.Decode(bc3, "bc3");
+        AssertEqual(0xFFFFFFFFu, bc3Texture.Pixels[0], "bc3 opaque");
+        AssertEqual(0xFFFFFFB6u, bc3Texture.Pixels[4], "bc3 interpolated alpha");
+
+        // DDS uncompressed BGRA with channel masks.
+        var bgra = BuildDds(2, 1, fourCc: null, new byte[]
+        {
+            0x10, 0x20, 0x30, 0x40, // B,G,R,A
+            0x00, 0x00, 0xFF, 0xFF
+        });
+        var bgraTexture = TextureLoader.Decode(bgra, "bgra");
+        AssertEqual(0x30201040u, bgraTexture.Pixels[0], "bgra masked channels");
+        AssertEqual(0xFF0000FFu, bgraTexture.Pixels[1], "bgra red pixel");
+
+        // KTX uncompressed RGBA, both byte orders.
+        var ktxLe = BuildKtx(2, 1, glFormat: 0x1908, internalFormat: 0x1908, littleEndian: true,
+            new byte[] { 1, 2, 3, 4, 0x80, 0x81, 0x82, 0x83 });
+        var ktxLeTexture = TextureLoader.Decode(ktxLe, "ktx-le");
+        AssertEqual(0x01020304u, ktxLeTexture.Pixels[0], "ktx little-endian rgba");
+        AssertEqual(0x80818283u, ktxLeTexture.Pixels[1], "ktx little-endian second pixel");
+
+        var ktxBe = BuildKtx(2, 1, glFormat: 0x1908, internalFormat: 0x1908, littleEndian: false,
+            new byte[] { 1, 2, 3, 4, 0x80, 0x81, 0x82, 0x83 });
+        var ktxBeTexture = TextureLoader.Decode(ktxBe, "ktx-be");
+        AssertEqual(0x01020304u, ktxBeTexture.Pixels[0], "ktx big-endian rgba");
+        AssertEqual(0x80818283u, ktxBeTexture.Pixels[1], "ktx big-endian second pixel");
+
+        // KTX ETC1: split subblocks (flip=0: x<2 is subblock 1), index 0 = +2.
+        var ktxEtc1 = BuildKtx(4, 4, glFormat: 0, internalFormat: 0x8D64, littleEndian: true,
+            new byte[] { 0xE1, 0xE1, 0xE1, 0x00, 0x00, 0x00, 0x00, 0x00 });
+        var etc1 = TextureLoader.Decode(ktxEtc1, "etc1");
+        AssertEqual(0xF0F0F0FFu, etc1.Pixels[0], "etc1 subblock one");
+        AssertEqual(0xF0F0F0FFu, etc1.Pixels[2 * 4 + 1], "etc1 subblock one bottom");
+        AssertEqual(0x131313FFu, etc1.Pixels[3], "etc1 subblock two");
+        AssertEqual(0x131313FFu, etc1.Pixels[0 * 4 + 2], "etc1 column-major index");
+
+        // Unsupported payloads fail loudly instead of guessing.
+        var dx10 = BuildDds(4, 4, fourCc: "DX10", new byte[128]);
+        var dx10Error = AssertThrows<InvalidDataException>(() => TextureLoader.Decode(dx10, "dx10"));
+        Assert(dx10Error.Message.Contains("DX10"), "dds dx10 names the reason");
+
+        var ktxEtc2 = BuildKtx(4, 4, glFormat: 0, internalFormat: 0x9274, littleEndian: true, new byte[8]);
+        var etc2Error = AssertThrows<InvalidDataException>(() => TextureLoader.Decode(ktxEtc2, "etc2"));
+        Assert(etc2Error.Message.Contains("ETC1"), "ktx etc2 lists what is supported");
+    }
+
+    /// <summary>Builds a minimal DDS container (128-byte header + payload).</summary>
+    private static byte[] BuildDds(int width, int height, string? fourCc, byte[] payload)
+    {
+        var data = new byte[128 + payload.Length];
+        data[0] = (byte)'D';
+        data[1] = (byte)'D';
+        data[2] = (byte)'S';
+        data[3] = (byte)' ';
+        WriteUInt32(data, 4, 124);
+        WriteUInt32(data, 12, (uint)height);
+        WriteUInt32(data, 16, (uint)width);
+        WriteUInt32(data, 76, 32); // pixel format size
+        if (fourCc is not null)
+        {
+            WriteUInt32(data, 80, 0x4); // DDPF_FOURCC
+            for (var i = 0; i < 4; i++) data[84 + i] = (byte)fourCc[i];
+        }
+        else
+        {
+            WriteUInt32(data, 80, 0x40 | 0x1); // DDPF_RGB | DDPF_ALPHAPIXELS
+            WriteUInt32(data, 88, 32);
+            WriteUInt32(data, 92, 0x00FF0000); // R mask
+            WriteUInt32(data, 96, 0x0000FF00); // G mask
+            WriteUInt32(data, 100, 0x000000FF); // B mask
+            WriteUInt32(data, 104, 0xFF000000); // A mask
+        }
+        Array.Copy(payload, 0, data, 128, payload.Length);
+        return data;
+    }
+
+    /// <summary>Builds a minimal KTX 1 container around one mip level.</summary>
+    private static byte[] BuildKtx(
+        int width, int height, uint glFormat, uint internalFormat, bool littleEndian, byte[] payload)
+    {
+        var header = new List<byte>
+        {
+            0xAB, 0x4B, 0x54, 0x58, 0x20, 0x31, 0x31, 0xBB, 0x0D, 0x0A, 0x1A, 0x0A
+        };
+        void Field(uint value)
+        {
+            var bytes = BitConverter.GetBytes(value);
+            if (!littleEndian) Array.Reverse(bytes);
+            header.AddRange(bytes);
+        }
+        Field(glFormat == 0 ? 0u : 0x1401u); // glType: 0 for compressed, UNSIGNED_BYTE otherwise
+        Field(1); // glTypeSize
+        Field(glFormat);
+        Field(internalFormat);
+        Field(glFormat == 0 ? 0x1907u : glFormat); // glBaseInternalFormat
+        Field((uint)width);
+        Field((uint)height);
+        Field(0); // depth
+        Field(0); // array elements
+        Field(1); // faces
+        Field(1); // mip levels
+        Field(0); // key/value bytes
+        Field((uint)payload.Length); // image size
+        header.AddRange(payload);
+        return header.ToArray();
+    }
+
+    private static void WriteUInt32(byte[] data, int offset, uint value)
+    {
+        data[offset] = (byte)value;
+        data[offset + 1] = (byte)(value >> 8);
+        data[offset + 2] = (byte)(value >> 16);
+        data[offset + 3] = (byte)(value >> 24);
+    }
+
     private static (int ExitCode, string StdOut, string StdErr) RunCli(params string[] args)
     {
         var originalOut = Console.Out;
@@ -2307,6 +2504,59 @@ internal static class Program
             shipped.Play("die");
             AssertEqual(3, shipped.Played.Count, "shipped cue assets load");
             AssertEqual(0, shipped.Misses.Count, "no shipped cue asset is missing");
+        }
+
+        // Music commands queue like cues and drain to the music channel.
+        var musicCatalog = new ComponentCatalog();
+        musicCatalog.Register(new PositionCodec());
+        var musicWorld = new World(musicCatalog);
+        var musicSession = new HeadlessSession(
+            musicWorld, new Schedule().Add(new MusicSystem()), null, startTick: 0, seed: 0);
+        musicSession.Step(); // tick 1: start
+        musicSession.Step(); // tick 2: stop
+        var music = musicSession.DrainMusic();
+        AssertEqual(2, music.Count, "music commands per tick");
+        AssertEqual("theme", music[0].Track, "music track name");
+        AssertEqual(0.5f, music[0].Volume, "music volume");
+        AssertEqual(true, music[0].Loop, "music loops by default");
+        AssertEqual(true, music[1].Stop, "stop command");
+        AssertEqual(0, musicSession.DrainMusic().Count, "music drain clears");
+
+        // Host side: the music channel records plays and stops; missing
+        // tracks are recorded like cue misses and are never fatal.
+        var host = new NullAudio();
+        host.PlayMusic("theme", 0.5f, loop: true);
+        host.StopMusic();
+        AssertEqual("theme", host.Music[0], "host music trace");
+        AssertEqual("stop", host.Music[1], "host stop trace");
+
+        var musicAssets = Path.Combine(Path.GetTempPath(), "niantu-music-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(musicAssets);
+        try
+        {
+            File.WriteAllBytes(Path.Combine(musicAssets, "theme.wav"), TestWav());
+            using var audio = new Sdl3Audio(musicAssets);
+            audio.PlayMusic("theme", 0.5f, loop: true);
+            audio.Pump();
+            audio.PlayMusic("missing.theme");
+            audio.StopMusic();
+            AssertEqual(1, audio.Misses.Count, "missing music asset is recorded, never fatal");
+            AssertEqual("theme", audio.Music[0], "sdl music trace");
+        }
+        finally
+        {
+            Directory.Delete(musicAssets, recursive: true);
+        }
+    }
+
+    private sealed class MusicSystem : ISystem
+    {
+        public string Name => "music";
+
+        public void Tick(World world, TickContext ctx)
+        {
+            if (ctx.Tick == 1) ctx.PlayMusic("theme", 0.5f);
+            if (ctx.Tick == 2) ctx.StopMusic();
         }
     }
 
@@ -2724,15 +2974,15 @@ internal static class Program
             throw new InvalidOperationException($"{what}: expected '{expected}', got '{actual}'");
     }
 
-    private static void AssertThrows<TException>(Action action) where TException : Exception
+    private static TException AssertThrows<TException>(Action action) where TException : Exception
     {
         try
         {
             action();
         }
-        catch (TException)
+        catch (TException exception)
         {
-            return;
+            return exception;
         }
         throw new InvalidOperationException($"expected {typeof(TException).Name}, but no exception was thrown");
     }

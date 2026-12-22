@@ -21,6 +21,15 @@ public interface IInputSource
 public interface IAudio
 {
     void Play(string cue, float volume = 1f);
+
+    /// <summary>Starts or restarts a music track on the music channel.</summary>
+    void PlayMusic(string track, float volume = 1f, bool loop = true);
+
+    void StopMusic();
+
+    /// <summary>Called once per frame: keeps looping music fed.</summary>
+    void Pump();
+
     void StopAll();
 }
 

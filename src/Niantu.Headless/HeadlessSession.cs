@@ -44,6 +44,7 @@ public sealed class HeadlessSession
     private readonly InputScript _script;
     private readonly InputState _inputState = new();
     private readonly List<AudioCue> _pendingCues = new();
+    private readonly List<MusicCommand> _pendingMusic = new();
 
     private const int MaxPendingCues = 4096;
 
@@ -123,6 +124,11 @@ public sealed class HeadlessSession
             if (_pendingCues.Count >= MaxPendingCues) _pendingCues.RemoveAt(0);
             _pendingCues.Add(cue);
         }
+        foreach (var command in context.Music)
+        {
+            if (_pendingMusic.Count >= MaxPendingCues) _pendingMusic.RemoveAt(0);
+            _pendingMusic.Add(command);
+        }
 
         Rng = new SimRng(context.Rng.State);
         Tick = nextTick;
@@ -137,6 +143,17 @@ public sealed class HeadlessSession
         var cues = _pendingCues.ToArray();
         _pendingCues.Clear();
         return cues;
+    }
+
+    /// <summary>
+    /// Music commands queued since the last drain (start/stop, in call
+    /// order). Transient like cues: the playhead is host state.
+    /// </summary>
+    public IReadOnlyList<MusicCommand> DrainMusic()
+    {
+        var commands = _pendingMusic.ToArray();
+        _pendingMusic.Clear();
+        return commands;
     }
 
     public RunResult Run(RunOptions options)

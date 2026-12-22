@@ -39,10 +39,24 @@ public sealed class NullInputSource : IInputSource
 public sealed class NullAudio : IAudio
 {
     public List<string> Played { get; } = new();
+    /// <summary>Music channel trace: track names and "stop" markers.</summary>
+    public List<string> Music { get; } = new();
 
     public void Play(string cue, float volume = 1f) => Played.Add(cue);
 
-    public void StopAll() => Played.Clear();
+    public void PlayMusic(string track, float volume = 1f, bool loop = true) => Music.Add(track);
+
+    public void StopMusic() => Music.Add("stop");
+
+    public void Pump()
+    {
+    }
+
+    public void StopAll()
+    {
+        Played.Clear();
+        Music.Clear();
+    }
 }
 
 /// <summary>A complete platform with no window, no sound card and no OS input.</summary>

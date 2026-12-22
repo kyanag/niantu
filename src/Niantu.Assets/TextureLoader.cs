@@ -4,12 +4,14 @@ using StbImageSharp;
 namespace Niantu.Assets;
 
 /// <summary>
-/// Image decoding for texture assets, backed by StbImageSharp (stb_image).
-/// Formats are detected by content, not extension: PNG (all bit depths,
-/// colour types and interlacing), JPEG, BMP, TGA, GIF (first frame), PSD,
-/// HDR and PNM. Everything decodes to the engine's straight-alpha
-/// 0xRRGGBBAA words. Decoding is deterministic for a fixed input and library
-/// version; textures stay host content and never enter snapshots or hashes.
+/// Image decoding for texture assets. Formats are detected by content, not
+/// extension: PNG (all bit depths, colour types and interlacing), JPEG, BMP,
+/// TGA, GIF (first frame), PSD, HDR and PNM via StbImageSharp (stb_image),
+/// plus compressed texture containers -- DDS (BC1/DXT1, BC2/DXT2-3,
+/// BC3/DXT4-5 and uncompressed masks) and KTX 1 (uncompressed and ETC1).
+/// Everything decodes to the engine's straight-alpha 0xRRGGBBAA words.
+/// Decoding is deterministic for a fixed input and library version; textures
+/// stay host content and never enter snapshots or hashes.
 /// </summary>
 public static class TextureLoader
 {
@@ -18,6 +20,11 @@ public static class TextureLoader
     {
         if (data is null || data.Length == 0)
             throw new InvalidDataException($"{name}: image data is empty");
+
+        if (DdsDecoder.IsDds(data))
+            return DdsDecoder.Decode(data, name);
+        if (KtxDecoder.IsKtx(data))
+            return KtxDecoder.Decode(data, name);
 
         ImageResult image;
         try
@@ -28,7 +35,7 @@ public static class TextureLoader
         {
             throw new InvalidDataException(
                 $"{name}: image data cannot be decoded ({exception.Message}); " +
-                "supported formats: PNG, JPEG, BMP, TGA, GIF, PSD, HDR, PNM");
+                "supported formats: PNG, JPEG, BMP, TGA, GIF, PSD, HDR, PNM, DDS (BC1-BC3), KTX (uncompressed, ETC1)");
         }
 
         if (image.Width <= 0 || image.Height <= 0)

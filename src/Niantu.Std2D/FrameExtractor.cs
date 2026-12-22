@@ -129,11 +129,44 @@ public static class FrameExtractor
             return layer != 0 ? layer : left.EntityId.CompareTo(right.EntityId);
         });
 
+        // Occlusion culling: when a later opaque solid command fully covers an
+        // earlier one, the earlier one can never show -- the later one paints
+        // over every pixel it would touch. Dropping it changes no pixels (frame
+        // hashes and golden frames stay valid) and costs less to render.
+        // Textured commands never occlude: their texels may carry transparency.
+        for (var i = 0; i < commands.Count; i++)
+        {
+            var covered = commands[i];
+            for (var j = i + 1; j < commands.Count; j++)
+            {
+                var cover = commands[j];
+                if (cover.Textured || cover.Alpha < 1f) continue;
+                if (Covers(cover.Bounds, covered.Bounds))
+                {
+                    skipped.Add(new NotDrawn(
+                        covered.EntityId,
+                        covered.EntityName,
+                        "Occluded",
+                        $"fully covered by '{cover.EntityName}' (drawn later on top)"));
+                    commands.RemoveAt(i);
+                    i--;
+                    break;
+                }
+            }
+        }
+
         // Labels draw after the quads (on top), in deterministic id order.
         texts.Sort(static (left, right) => left.EntityId.CompareTo(right.EntityId));
 
         return new DrawList(viewportWidth, viewportHeight, commands, skipped, texts);
     }
+
+    /// <summary>True when the outer rect fully contains the inner one.</summary>
+    private static bool Covers(in RectF outer, in RectF inner) =>
+        outer.X <= inner.X &&
+        outer.Y <= inner.Y &&
+        outer.X + outer.Width >= inner.X + inner.Width &&
+        outer.Y + outer.Height >= inner.Y + inner.Height;
 
     private static void ExtractText(
         Entity entity,

@@ -429,6 +429,9 @@ public sealed unsafe class Sdl3Audio : IAudio, IDisposable
     private readonly string _assetRoot;
     private SdlAudioStream* _stream;
     private SdlAudioSpec _streamFormat;
+    private SdlAudioStream* _musicStream;
+    private byte[]? _musicData;
+    private bool _musicLoop;
     private bool _subsystemHeld;
     private bool _disposed;
 
@@ -437,6 +440,9 @@ public sealed unsafe class Sdl3Audio : IAudio, IDisposable
 
     public List<string> Played { get; } = new();
     public List<string> Misses { get; } = new();
+
+    /// <summary>Music channel trace: track names and "stop" markers.</summary>
+    public List<string> Music { get; } = new();
 
     public void Play(string cue, float volume = 1f)
     {
@@ -471,14 +477,93 @@ public sealed unsafe class Sdl3Audio : IAudio, IDisposable
 
     public void StopAll()
     {
-        if (_disposed || _stream is null) return;
-        SdlApi.SDL_ClearAudioStream(_stream);
+        if (_disposed) return;
+        StopMusic();
+        if (_stream is not null) SdlApi.SDL_ClearAudioStream(_stream);
+    }
+
+    /// <summary>
+    /// Starts or restarts a music track on its own device stream. SDL mixes
+    /// streams bound to the same device, so music and sound cues blend. The
+    /// whole track is loaded once and fed stream-wise; looping is topped up
+    /// from <see cref="Pump"/>. Missing tracks are recorded in
+    /// <see cref="Misses"/> like cues and never break anything.
+    /// </summary>
+    public void PlayMusic(string track, float volume = 1f, bool loop = true)
+    {
+        if (string.IsNullOrWhiteSpace(track))
+            throw new ArgumentException("music track is required", nameof(track));
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        var sample = LoadSample(track);
+        if (sample is null) return;
+        if (!EnsureMusicStream()) return;
+
+        SdlApi.SDL_ClearAudioStream(_musicStream);
+        SdlApi.SDL_SetAudioStreamGain(_musicStream, volume);
+        var input = sample.Format;
+        SdlApi.SDL_SetAudioStreamFormat(_musicStream, &input, null);
+        PutMusic(sample.Data);
+        _musicData = sample.Data;
+        _musicLoop = loop;
+        Music.Add(track);
+    }
+
+    public void StopMusic()
+    {
+        _musicData = null;
+        _musicLoop = false;
+        Music.Add("stop");
+        if (_disposed || _musicStream is null) return;
+        SdlApi.SDL_ClearAudioStream(_musicStream);
+    }
+
+    /// <summary>Keeps looping music fed; hosts call this once per frame.</summary>
+    public void Pump()
+    {
+        if (_musicData is null || !_musicLoop || _musicStream is null || _disposed) return;
+        if (SdlApi.SDL_GetAudioStreamQueued(_musicStream) < _musicData.Length)
+            PutMusic(_musicData);
+    }
+
+    private void PutMusic(byte[] data)
+    {
+        fixed (byte* buffer = data)
+        {
+            SdlApi.SDL_PutAudioStreamData(_musicStream, (IntPtr)buffer, data.Length);
+        }
+    }
+
+    private bool EnsureMusicStream()
+    {
+        if (_musicStream is not null) return true;
+        if (!EnsureStream()) return false;
+
+        SdlAudioSpec spec = new()
+        {
+            format = SdlAudioFormat.SDL_AUDIO_S16LE,
+            channels = 2,
+            freq = 44100
+        };
+        _musicStream = SdlApi.SDL_OpenAudioDeviceStream(
+            SdlAudioDeviceDefaultPlayback, &spec, null, IntPtr.Zero);
+        if (_musicStream is null) return false;
+        SdlApi.SDL_ResumeAudioStreamDevice(_musicStream);
+        return true;
     }
 
     public void Dispose()
     {
         if (_disposed) return;
         _disposed = true;
+        _musicData = null;
+        if (_musicStream is not null)
+        {
+            var musicDevice = SdlApi.SDL_GetAudioStreamDevice(_musicStream);
+            SdlApi.SDL_DestroyAudioStream(_musicStream);
+            SdlApi.SDL_CloseAudioDevice(musicDevice);
+            _musicStream = null;
+        }
         if (_stream is not null)
         {
             var device = SdlApi.SDL_GetAudioStreamDevice(_stream);

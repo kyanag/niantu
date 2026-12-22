@@ -119,9 +119,26 @@ public sealed unsafe class Sdl3Renderer : IRenderer, IDisposable
             textured,
             frame.Texts.Count,
             glyphRects,
-            drawCalls);
+            drawCalls,
+            MeasureGpuDrain());
 
         SetTarget(null);
+    }
+
+    /// <summary>
+    /// GPU drain proxy (SDL's 2D renderer has no timer query): read back one
+    /// pixel so the queued frame must finish on the GPU before the readback
+    /// returns. Includes readback/sync overhead; good for before/after
+    /// comparisons, not absolute GPU occupancy.
+    /// </summary>
+    private double MeasureGpuDrain()
+    {
+        var startedAt = System.Diagnostics.Stopwatch.GetTimestamp();
+        SetTarget(_target);
+        var probe = SdlApi.SDL_RenderReadPixels(_renderer, null);
+        SetTarget(null);
+        if (probe is not null) SdlApi.SDL_DestroySurface(probe);
+        return System.Diagnostics.Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds;
     }
 
     /// <summary>Blits the last submitted frame into the window (letterboxed) and presents it.</summary>

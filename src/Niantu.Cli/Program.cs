@@ -912,6 +912,7 @@ public static class Program
     private static Dictionary<string, object?> RenderStatsToDictionary(RenderStats stats) => new()
     {
         ["submitMs"] = Math.Round(stats.SubmitMilliseconds, 3),
+        ["gpuMs"] = Math.Round(stats.GpuMilliseconds, 3),
         ["commands"] = stats.Commands,
         ["texturedQuads"] = stats.TexturedQuads,
         ["textRuns"] = stats.TextRuns,

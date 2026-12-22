@@ -52,10 +52,10 @@
 
 | 任务 | 工作量 | 优先级 | 说明 |
 | --- | --- | --- | --- |
-| 音乐流/混音 | 1d | P1 | `PlayMusic`/`StopMusic` 命令 + 音量通道；SDL3 流式解码；`--audio-check` 扩展混音面 |
-| 纹理压缩格式（DDS/KTX） | 1d | P1 | 解码进 `TextureStore`（`Niantu.Assets` 扩展）；GPU 压缩纹理解码到 RGBA 即可，上传格式后话 |
-| GPU 耗时统计 | 0.5d | P1 | timer query 进 `RenderStats`（`gpuMs`），`--json` 与 `frame-stats` 同步 |
-| 遮挡剔除 | 1d | P2 | draw list 确定性排序/裁剪；demo 场景 draw call 前后对比数字 |
+| 音乐流/混音 | 1d | P1 | **已完成（2026-12-22）**：`PlayMusic`/`StopMusic` 命令（瞬态同 cue、不进快照）→ `DrainMusic` → `IAudio` 音乐通道；SDL3 双设备流混音（音乐+音效同设备混合）、循环由 `Pump` 续流；`--audio-check` 扩展混音段；缺失音轨同 cue 语义（记 Misses 永不致命） |
+| 纹理压缩格式（DDS/KTX） | 1d | P1 | **已完成（2026-12-22）**：`Niantu.Assets` 扩展——DDS（BC1/DXT1、BC2/DXT2-3、BC3/DXT4-5 块解码 + 掩码未压缩）+ KTX 1（未压缩 RGB/RGBA/BGR/BGRA + ETC1，双端序识别）；DX10/BC4-7/ETC2/ASTC 明确报不支持；逐像素测试锚定 |
+| GPU 耗时统计 | 0.5d | P1 | **已完成（2026-12-22）**：`RenderStats.GpuMilliseconds`——readback 排空代理（SDL 2D 渲染器无 timer query，1px/整帧读回强制 GPU 排空，含同步开销，宜做前后对比）；`--json`/`frame-stats`/`niantu-play` 摘要同步 `gpuMs` |
+| 遮挡剔除 | 1d | P2 | **已完成（2026-12-22）**：FrameExtractor 裁剪（后令不透明全覆盖则弃前者——后者盖在上面像素以它为准；半透明/纹理不作遮挡体）；`NotDrawn` 新原因码 `Occluded`；像素逐位等价测试 + golden/帧哈希原样通过 |
 
 **验收**：demo 场景 `RenderStats` 前后对比（drawCalls、gpuMs）；`--audio-check` 含混音；
 **渲染输出不得变**——golden 帧库 + 帧哈希原样通过（剔除是优化，不改像素）。

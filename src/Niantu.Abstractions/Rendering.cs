@@ -34,7 +34,9 @@ public readonly record struct DrawCommand(
 /// Diagnostics for one Submit pass. Counts are deterministic (they derive from
 /// the draw list); the timing is not and is excluded from any frozen output.
 /// "DrawCalls" counts the primitive fill/blit operations actually issued,
-/// including per-glyph pixel runs.
+/// including per-glyph pixel runs. "GpuMilliseconds" is a drain proxy: a
+/// one-pixel readback forces the queued frame through the GPU (SDL's 2D
+/// renderer exposes no timer query), so it includes sync overhead.
 /// </summary>
 public readonly record struct RenderStats(
     double SubmitMilliseconds,
@@ -42,7 +44,8 @@ public readonly record struct RenderStats(
     int TexturedQuads,
     int TextRuns,
     int GlyphRects,
-    int DrawCalls);
+    int DrawCalls,
+    double GpuMilliseconds = 0);
 
 /// <summary>Why an entity was not put into the draw list. This powers `why-not-visible`.</summary>
 public readonly record struct NotDrawn(

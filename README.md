@@ -8,7 +8,7 @@ Niantu 是一个面向 AI coding agent 的确定性、headless 优先的 2D 游�
 目标是让 agent 能**查询状态、复现问题、停在出问题的 tick、问清"为什么"**，而不是靠截图和 print 猜。
 
 当前状态：**M0/M1 垂直切片可用**（固定 tick、ECS、快照/回放、watch、查询、因果事件链、
-draw list + 不可见原因、软件参考渲染器输出 PNG/ID buffer、CLI、headless 示例游戏、45 个自测），
+draw list + 不可见原因、软件参考渲染器输出 PNG/ID buffer、CLI、headless 示例游戏、47 个自测），
 **M2 第一步已落地**：SDL3 窗口 + 键盘动作映射 + 固定 tick 循环 + 实时输入录制回放文件
 （`niantu-play`），SDL 渲染器消费同一 draw list 并与软件渲染器逐帧对齐（读回像素断言）。
 **M3 生成器与调试服务已落地**：`Niantu.CodeGen`（Roslyn source generator）为组件生成规范 JSON 编解码器、
@@ -194,7 +194,7 @@ dotnet run --project src\Niantu.Play\Niantu.Play.csproj --no-build -- --input-ch
 | `src/Niantu.Debug` | 常驻调试服务 `niantu-debug`：stdio/TCP JSON-RPC 2.0（`debug/*` 方法、多会话注册表）+ MCP 工具层 + 崩溃包 |
 | `src/Niantu.Eval` | 评测任务判分：`TaskSpec`（任务 JSON）+ `TaskGrader`（answer 比对 / behavior 断言，9 种 check） |
 | `src/Niantu.Cli` | 可执行文件 `niantu`：`run`（含 `--scenario`）、`replay`、`events`、`describe`、`eval` |
-| `tests/Niantu.Tests` | 控制台测试程序（45 个自测；SDL 相关用例在无显示环境时自动跳过） |
+| `tests/Niantu.Tests` | 控制台测试程序（47 个自测；SDL 相关用例在无显示环境时自动跳过） |
 | `tasks/` | 自带评测任务集（9 个）+ 样例答案 + 坏场景/回放 fixture（`behavior-fix-ghost` 故意留 bug） |
 | `golden/` | golden 帧库：参考渲染器 6 帧冻结 PNG + `manifest.json` 帧哈希（`NIANTU_UPDATE_GOLDEN=1` 再生） |
 | `opencode.json` | 项目级 opencode 配置：自动挂载 `niantu-debug` MCP 服务器（19 个调试工具随每个会话可用）。注意：MCP 会话运行期间会锁住 `src/Niantu.Debug/bin`，构建前先 `/mcps` 断开或结束 `niantu-debug` 进程 |
@@ -227,14 +227,15 @@ dotnet run --project src\Niantu.Play\Niantu.Play.csproj --no-build -- --input-ch
 - 调试服务已有常驻形态（`niantu-debug` JSON-RPC + MCP + 崩溃包 + TCP 多客户端 + 多会话 +
   watch/事件断点）；尚无调试 UI、条件命中断点（忽略次数等）——编辑器将来也只是这套协议的客户端。
 - 标准库已有碰撞/空间哈希/瓦片/相机/动画/文本/纹理与精灵表（`Niantu.Std2D` + `TextureStore`）与
-  音频命令（`TickContext.PlayCue`）；**尚无**：纹理压缩格式（DDS/KTX 等 GPU 压缩纹理；
-  常规位图格式已由 StbImageSharp 全覆盖）。
+  音频命令（`TickContext.PlayCue` 音效 + `PlayMusic`/`StopMusic` 音乐通道，SDL 双流混音、循环由宿主 `Pump` 续流）。
+  图像/纹理解码：常规位图由 StbImageSharp 全覆盖，压缩容器 DDS（BC1/DXT1-BC3/DXT5 + 掩码未压缩）与
+  KTX 1（未压缩 + ETC1；ETC2/ASTC 明确报不支持）。
   示例视口仍固定 320×180（相机可移动但视口大小由场景给定；SDL 窗口支持整数缩放，--shot-scale 输出整数倍放大 PNG）。
   渲染诊断随 --json 输出（`renderStats` + `frameHash`）；golden/ 帧库冻结参考渲染器输出，渲染行为回归必被测试抓住。
-  音频后端播放 `audio/<cue>.wav`，无声环境只能验证管道与失败模式；听感已真机验证通过（2026-12-22 自检）。
+  音频后端播放 `audio/<cue>.wav`，无声环境只能验证管道与失败模式；听感/混音面已含在 `--audio-check` 自检（2026-12-22 听感真机验证通过，混音段待复验）。
   手柄输入已支持（按钮/摇杆轴 → 动作，阈值迟滞；--map 的 `buttons`/`axes` 段配置），真机手感待体验。
 - 评测任务集覆盖查询/因果/可见性/哈希回归/修 bug 六类；场景尚不支持随机生成器（RNG 状态随快照给定），
   复杂玩法编排仍需 C# 系统。
-- `--record` 暂不支持与 `--from-snapshot` 组合；回放文件目前只描述从 tick 0 开始的运行。
-  （`niantu-play` 的录制同样只描述从 tick 0 开始的窗口会话。）
+- 回放文件支持从中段快照起步（`StartSnapshot`）与中途检查点（`--checkpoints N`，逐点校验哈希），
+  动作/指针/模拟三类输入流全量入文件；`--record` 可与 `--from-snapshot`/`--scenario` 组合。
 - wasm/浏览器后端延期，v0 不含任何 web 代码；未来通过新的适配器实现同一组端口。

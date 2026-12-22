@@ -305,6 +305,7 @@ public sealed class DebugSession
             ["glyphRects"] = stats.GlyphRects,
             ["drawCalls"] = stats.DrawCalls,
             ["submitMs"] = Math.Round(stats.SubmitMilliseconds, 3),
+            ["gpuMs"] = Math.Round(stats.GpuMilliseconds, 3),
             ["frameHash"] = renderer.ComputeFrameHash()
         };
     }
