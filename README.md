@@ -28,7 +28,7 @@ SDL3 后端播放 `audio/<cue>.wav`。
 `TextureStore` 资产（主机侧内容，不进快照）、`TextureRef` 组件（精灵表源矩形）、
 双渲染器最近邻采样同式——纹理帧级**逐像素一致**（含 GPU 后端）。
 **M4 评测任务集已落地**：可配置场景（`Scenario` = 规范快照 + 系统列表）、`niantu eval` 任务判分器
-（answer/behavior/session 三类、17 种机器可判分 check，含会话轨迹与性能预算类）、`tasks/` 自带 15 个任务（含故意留 bug 的修复任务），
+（answer/behavior/session 三类、17 种机器可判分 check，含会话轨迹与性能预算类）、`tasks/` 自带 30 个任务（含 3 个故意留 bug 的修复题），
 "修完 bug 重跑 eval 变绿"即为完整工作流。
 
 完整设计和路线图见 [`docs/design.md`](docs/design.md)。

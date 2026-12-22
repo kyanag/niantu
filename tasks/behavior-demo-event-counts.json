@@ -1,0 +1,12 @@
+{
+  "id": "behavior-demo-event-counts",
+  "kind": "behavior",
+  "game": "niantu.demo.slimes",
+  "prompt": "事件回归：demo 在 seed 42、无输入下跑到 tick 10000，事件日志应恰好 5 条 gem.spawned、总数不超过 30。事件发射语义改动后此任务应保持通过。",
+  "seed": 42,
+  "untilTick": 10000,
+  "checks": [
+    { "type": "events", "eventType": "gem.spawned", "expect": 5 },
+    { "type": "event-budget", "op": "<=", "value": 30, "expect": true }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": "render-visibility-cleared",
+  "kind": "behavior",
+  "game": "niantu.games.breakout",
+  "prompt": "渲染诊断回归：跑到 tick 300 时，被清掉的砖 brick.3.5 不可见（原因码 Invisible），未被击中的 brick.0.0 仍然 drawn。",
+  "seed": 0,
+  "untilTick": 300,
+  "checks": [
+    { "type": "visibility", "entity": "brick.3.5", "expect": "Invisible" },
+    { "type": "visibility", "entity": "brick.0.0", "expect": "drawn" }
+  ]
+}

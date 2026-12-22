@@ -1,0 +1,12 @@
+{
+  "id": "session-breakout-score",
+  "kind": "session",
+  "game": "niantu.games.breakout",
+  "prompt": "请用调试服务确认 Breakout（gameId 为 niantu.games.breakout）在 seed 0 跑到 tick 300 的 score 值，提交调试会话轨迹（JSON 数组，同 session-debug-ghost 格式）。评分看：用了 debug/state 与 debug/query、state 在 query 之前、调用不超过 6 次、最后一次 debug/query 的结果字段 value 是正确答案。",
+  "checks": [
+    { "type": "used-methods", "methods": ["debug/state", "debug/query"], "expect": true },
+    { "type": "call-order", "sequence": ["debug/state", "debug/query"], "expect": true },
+    { "type": "call-budget", "op": "<=", "value": 6, "expect": true },
+    { "type": "last-result", "method": "debug/query", "field": "value", "expect": 10 }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "id": "render-pixel-breakout",
+  "kind": "answer",
+  "game": "niantu.games.breakout",
+  "prompt": "Breakout 在 seed 0、无输入下跑到 tick 300，用参考渲染器探测像素 (160,166) 的属主实体叫什么？只提交实体名。",
+  "seed": 0,
+  "untilTick": 300,
+  "checks": [
+    { "type": "pixel", "x": 160, "y": 166, "expect": "paddle" }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "id": "replay-breakout-300",
+  "kind": "behavior",
+  "game": "niantu.games.breakout",
+  "prompt": "回放回归：tasks/fixtures/breakout-300.replay.json 是 Breakout 从 seed 0 跑到 tick 300 的录制（含最终哈希）。改动球/砖/碰撞逻辑后回放校验必须继续通过。",
+  "checks": [
+    { "type": "replay", "path": "fixtures/breakout-300.replay.json", "expect": true }
+  ]
+}

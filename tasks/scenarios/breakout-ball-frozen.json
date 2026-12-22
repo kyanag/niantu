@@ -1,0 +1,957 @@
+{
+    "systems":  [
+                    "paddle.move",
+                    "ball.move",
+                    "ball.bounce"
+                ],
+    "snapshot":  {
+                     "Version":  1,
+                     "Tick":  0,
+                     "RngState":  0,
+                     "HeldActions":  [
+
+                                     ],
+                     "Generations":  [
+                                         0,
+                                         1,
+                                         1,
+                                         1,
+                                         1,
+                                         1,
+                                         1,
+                                         1,
+                                         1,
+                                         1,
+                                         1,
+                                         1,
+                                         1,
+                                         1,
+                                         1,
+                                         1,
+                                         1,
+                                         1,
+                                         1,
+                                         1,
+                                         1,
+                                         1,
+                                         1,
+                                         1,
+                                         1,
+                                         1,
+                                         1,
+                                         1,
+                                         1,
+                                         1,
+                                         1,
+                                         1,
+                                         1,
+                                         1,
+                                         1
+                                     ],
+                     "Entities":  [
+                                      {
+                                          "Id":  1,
+                                          "Generation":  1,
+                                          "Components":  {
+                                                             "Name":  {
+                                                                          "Value":  "paddle"
+                                                                      },
+                                                             "Position":  {
+                                                                              "X":  140,
+                                                                              "Y":  164
+                                                                          },
+                                                             "Size":  {
+                                                                          "W":  40,
+                                                                          "H":  6
+                                                                      },
+                                                             "Sprite":  {
+                                                                            "Color":  1338243071,
+                                                                            "Layer":  2,
+                                                                            "Visible":  true,
+                                                                            "Alpha":  1
+                                                                        },
+                                                             "Paddle":  {
+
+                                                                        }
+                                                         }
+                                      },
+                                      {
+                                          "Id":  2,
+                                          "Generation":  1,
+                                          "Components":  {
+                                                             "Name":  {
+                                                                          "Value":  "ball"
+                                                                      },
+                                                             "Position":  {
+                                                                              "X":  157,
+                                                                              "Y":  120
+                                                                          },
+                                                             "Size":  {
+                                                                          "W":  6,
+                                                                          "H":  6
+                                                                      },
+                                                             "Sprite":  {
+                                                                            "Color":  4291971839,
+                                                                            "Layer":  3,
+                                                                            "Visible":  true,
+                                                                            "Alpha":  1
+                                                                        },
+                                                             "Velocity":  {
+                                                                              "X":  0,
+                                                                              "Y":  0
+                                                                          },
+                                                             "Ball":  {
+
+                                                                      }
+                                                         }
+                                      },
+                                      {
+                                          "Id":  3,
+                                          "Generation":  1,
+                                          "Components":  {
+                                                             "Name":  {
+                                                                          "Value":  "brick.0.0"
+                                                                      },
+                                                             "Position":  {
+                                                                              "X":  14,
+                                                                              "Y":  24
+                                                                          },
+                                                             "Size":  {
+                                                                          "W":  36,
+                                                                          "H":  10
+                                                                      },
+                                                             "Sprite":  {
+                                                                            "Color":  3849548799,
+                                                                            "Layer":  1,
+                                                                            "Visible":  true,
+                                                                            "Alpha":  1
+                                                                        },
+                                                             "Brick":  {
+                                                                           "Hp":  2
+                                                                       }
+                                                         }
+                                      },
+                                      {
+                                          "Id":  4,
+                                          "Generation":  1,
+                                          "Components":  {
+                                                             "Name":  {
+                                                                          "Value":  "brick.0.1"
+                                                                      },
+                                                             "Position":  {
+                                                                              "X":  52,
+                                                                              "Y":  24
+                                                                          },
+                                                             "Size":  {
+                                                                          "W":  36,
+                                                                          "H":  10
+                                                                      },
+                                                             "Sprite":  {
+                                                                            "Color":  3849548799,
+                                                                            "Layer":  1,
+                                                                            "Visible":  true,
+                                                                            "Alpha":  1
+                                                                        },
+                                                             "Brick":  {
+                                                                           "Hp":  2
+                                                                       }
+                                                         }
+                                      },
+                                      {
+                                          "Id":  5,
+                                          "Generation":  1,
+                                          "Components":  {
+                                                             "Name":  {
+                                                                          "Value":  "brick.0.2"
+                                                                      },
+                                                             "Position":  {
+                                                                              "X":  90,
+                                                                              "Y":  24
+                                                                          },
+                                                             "Size":  {
+                                                                          "W":  36,
+                                                                          "H":  10
+                                                                      },
+                                                             "Sprite":  {
+                                                                            "Color":  3849548799,
+                                                                            "Layer":  1,
+                                                                            "Visible":  true,
+                                                                            "Alpha":  1
+                                                                        },
+                                                             "Brick":  {
+                                                                           "Hp":  2
+                                                                       }
+                                                         }
+                                      },
+                                      {
+                                          "Id":  6,
+                                          "Generation":  1,
+                                          "Components":  {
+                                                             "Name":  {
+                                                                          "Value":  "brick.0.3"
+                                                                      },
+                                                             "Position":  {
+                                                                              "X":  128,
+                                                                              "Y":  24
+                                                                          },
+                                                             "Size":  {
+                                                                          "W":  36,
+                                                                          "H":  10
+                                                                      },
+                                                             "Sprite":  {
+                                                                            "Color":  3849548799,
+                                                                            "Layer":  1,
+                                                                            "Visible":  true,
+                                                                            "Alpha":  1
+                                                                        },
+                                                             "Brick":  {
+                                                                           "Hp":  2
+                                                                       }
+                                                         }
+                                      },
+                                      {
+                                          "Id":  7,
+                                          "Generation":  1,
+                                          "Components":  {
+                                                             "Name":  {
+                                                                          "Value":  "brick.0.4"
+                                                                      },
+                                                             "Position":  {
+                                                                              "X":  166,
+                                                                              "Y":  24
+                                                                          },
+                                                             "Size":  {
+                                                                          "W":  36,
+                                                                          "H":  10
+                                                                      },
+                                                             "Sprite":  {
+                                                                            "Color":  3849548799,
+                                                                            "Layer":  1,
+                                                                            "Visible":  true,
+                                                                            "Alpha":  1
+                                                                        },
+                                                             "Brick":  {
+                                                                           "Hp":  2
+                                                                       }
+                                                         }
+                                      },
+                                      {
+                                          "Id":  8,
+                                          "Generation":  1,
+                                          "Components":  {
+                                                             "Name":  {
+                                                                          "Value":  "brick.0.5"
+                                                                      },
+                                                             "Position":  {
+                                                                              "X":  204,
+                                                                              "Y":  24
+                                                                          },
+                                                             "Size":  {
+                                                                          "W":  36,
+                                                                          "H":  10
+                                                                      },
+                                                             "Sprite":  {
+                                                                            "Color":  3849548799,
+                                                                            "Layer":  1,
+                                                                            "Visible":  true,
+                                                                            "Alpha":  1
+                                                                        },
+                                                             "Brick":  {
+                                                                           "Hp":  2
+                                                                       }
+                                                         }
+                                      },
+                                      {
+                                          "Id":  9,
+                                          "Generation":  1,
+                                          "Components":  {
+                                                             "Name":  {
+                                                                          "Value":  "brick.0.6"
+                                                                      },
+                                                             "Position":  {
+                                                                              "X":  242,
+                                                                              "Y":  24
+                                                                          },
+                                                             "Size":  {
+                                                                          "W":  36,
+                                                                          "H":  10
+                                                                      },
+                                                             "Sprite":  {
+                                                                            "Color":  3849548799,
+                                                                            "Layer":  1,
+                                                                            "Visible":  true,
+                                                                            "Alpha":  1
+                                                                        },
+                                                             "Brick":  {
+                                                                           "Hp":  2
+                                                                       }
+                                                         }
+                                      },
+                                      {
+                                          "Id":  10,
+                                          "Generation":  1,
+                                          "Components":  {
+                                                             "Name":  {
+                                                                          "Value":  "brick.0.7"
+                                                                      },
+                                                             "Position":  {
+                                                                              "X":  280,
+                                                                              "Y":  24
+                                                                          },
+                                                             "Size":  {
+                                                                          "W":  36,
+                                                                          "H":  10
+                                                                      },
+                                                             "Sprite":  {
+                                                                            "Color":  3849548799,
+                                                                            "Layer":  1,
+                                                                            "Visible":  true,
+                                                                            "Alpha":  1
+                                                                        },
+                                                             "Brick":  {
+                                                                           "Hp":  2
+                                                                       }
+                                                         }
+                                      },
+                                      {
+                                          "Id":  11,
+                                          "Generation":  1,
+                                          "Components":  {
+                                                             "Name":  {
+                                                                          "Value":  "brick.1.0"
+                                                                      },
+                                                             "Position":  {
+                                                                              "X":  14,
+                                                                              "Y":  36
+                                                                          },
+                                                             "Size":  {
+                                                                          "W":  36,
+                                                                          "H":  10
+                                                                      },
+                                                             "Sprite":  {
+                                                                            "Color":  4290203135,
+                                                                            "Layer":  1,
+                                                                            "Visible":  true,
+                                                                            "Alpha":  1
+                                                                        },
+                                                             "Brick":  {
+                                                                           "Hp":  1
+                                                                       }
+                                                         }
+                                      },
+                                      {
+                                          "Id":  12,
+                                          "Generation":  1,
+                                          "Components":  {
+                                                             "Name":  {
+                                                                          "Value":  "brick.1.1"
+                                                                      },
+                                                             "Position":  {
+                                                                              "X":  52,
+                                                                              "Y":  36
+                                                                          },
+                                                             "Size":  {
+                                                                          "W":  36,
+                                                                          "H":  10
+                                                                      },
+                                                             "Sprite":  {
+                                                                            "Color":  4290203135,
+                                                                            "Layer":  1,
+                                                                            "Visible":  true,
+                                                                            "Alpha":  1
+                                                                        },
+                                                             "Brick":  {
+                                                                           "Hp":  1
+                                                                       }
+                                                         }
+                                      },
+                                      {
+                                          "Id":  13,
+                                          "Generation":  1,
+                                          "Components":  {
+                                                             "Name":  {
+                                                                          "Value":  "brick.1.2"
+                                                                      },
+                                                             "Position":  {
+                                                                              "X":  90,
+                                                                              "Y":  36
+                                                                          },
+                                                             "Size":  {
+                                                                          "W":  36,
+                                                                          "H":  10
+                                                                      },
+                                                             "Sprite":  {
+                                                                            "Color":  4290203135,
+                                                                            "Layer":  1,
+                                                                            "Visible":  true,
+                                                                            "Alpha":  1
+                                                                        },
+                                                             "Brick":  {
+                                                                           "Hp":  1
+                                                                       }
+                                                         }
+                                      },
+                                      {
+                                          "Id":  14,
+                                          "Generation":  1,
+                                          "Components":  {
+                                                             "Name":  {
+                                                                          "Value":  "brick.1.3"
+                                                                      },
+                                                             "Position":  {
+                                                                              "X":  128,
+                                                                              "Y":  36
+                                                                          },
+                                                             "Size":  {
+                                                                          "W":  36,
+                                                                          "H":  10
+                                                                      },
+                                                             "Sprite":  {
+                                                                            "Color":  4290203135,
+                                                                            "Layer":  1,
+                                                                            "Visible":  true,
+                                                                            "Alpha":  1
+                                                                        },
+                                                             "Brick":  {
+                                                                           "Hp":  1
+                                                                       }
+                                                         }
+                                      },
+                                      {
+                                          "Id":  15,
+                                          "Generation":  1,
+                                          "Components":  {
+                                                             "Name":  {
+                                                                          "Value":  "brick.1.4"
+                                                                      },
+                                                             "Position":  {
+                                                                              "X":  166,
+                                                                              "Y":  36
+                                                                          },
+                                                             "Size":  {
+                                                                          "W":  36,
+                                                                          "H":  10
+                                                                      },
+                                                             "Sprite":  {
+                                                                            "Color":  4290203135,
+                                                                            "Layer":  1,
+                                                                            "Visible":  true,
+                                                                            "Alpha":  1
+                                                                        },
+                                                             "Brick":  {
+                                                                           "Hp":  1
+                                                                       }
+                                                         }
+                                      },
+                                      {
+                                          "Id":  16,
+                                          "Generation":  1,
+                                          "Components":  {
+                                                             "Name":  {
+                                                                          "Value":  "brick.1.5"
+                                                                      },
+                                                             "Position":  {
+                                                                              "X":  204,
+                                                                              "Y":  36
+                                                                          },
+                                                             "Size":  {
+                                                                          "W":  36,
+                                                                          "H":  10
+                                                                      },
+                                                             "Sprite":  {
+                                                                            "Color":  4290203135,
+                                                                            "Layer":  1,
+                                                                            "Visible":  true,
+                                                                            "Alpha":  1
+                                                                        },
+                                                             "Brick":  {
+                                                                           "Hp":  1
+                                                                       }
+                                                         }
+                                      },
+                                      {
+                                          "Id":  17,
+                                          "Generation":  1,
+                                          "Components":  {
+                                                             "Name":  {
+                                                                          "Value":  "brick.1.6"
+                                                                      },
+                                                             "Position":  {
+                                                                              "X":  242,
+                                                                              "Y":  36
+                                                                          },
+                                                             "Size":  {
+                                                                          "W":  36,
+                                                                          "H":  10
+                                                                      },
+                                                             "Sprite":  {
+                                                                            "Color":  4290203135,
+                                                                            "Layer":  1,
+                                                                            "Visible":  true,
+                                                                            "Alpha":  1
+                                                                        },
+                                                             "Brick":  {
+                                                                           "Hp":  1
+                                                                       }
+                                                         }
+                                      },
+                                      {
+                                          "Id":  18,
+                                          "Generation":  1,
+                                          "Components":  {
+                                                             "Name":  {
+                                                                          "Value":  "brick.1.7"
+                                                                      },
+                                                             "Position":  {
+                                                                              "X":  280,
+                                                                              "Y":  36
+                                                                          },
+                                                             "Size":  {
+                                                                          "W":  36,
+                                                                          "H":  10
+                                                                      },
+                                                             "Sprite":  {
+                                                                            "Color":  4290203135,
+                                                                            "Layer":  1,
+                                                                            "Visible":  true,
+                                                                            "Alpha":  1
+                                                                        },
+                                                             "Brick":  {
+                                                                           "Hp":  1
+                                                                       }
+                                                         }
+                                      },
+                                      {
+                                          "Id":  19,
+                                          "Generation":  1,
+                                          "Components":  {
+                                                             "Name":  {
+                                                                          "Value":  "brick.2.0"
+                                                                      },
+                                                             "Position":  {
+                                                                              "X":  14,
+                                                                              "Y":  48
+                                                                          },
+                                                             "Size":  {
+                                                                          "W":  36,
+                                                                          "H":  10
+                                                                      },
+                                                             "Sprite":  {
+                                                                            "Color":  4294014719,
+                                                                            "Layer":  1,
+                                                                            "Visible":  true,
+                                                                            "Alpha":  1
+                                                                        },
+                                                             "Brick":  {
+                                                                           "Hp":  1
+                                                                       }
+                                                         }
+                                      },
+                                      {
+                                          "Id":  20,
+                                          "Generation":  1,
+                                          "Components":  {
+                                                             "Name":  {
+                                                                          "Value":  "brick.2.1"
+                                                                      },
+                                                             "Position":  {
+                                                                              "X":  52,
+                                                                              "Y":  48
+                                                                          },
+                                                             "Size":  {
+                                                                          "W":  36,
+                                                                          "H":  10
+                                                                      },
+                                                             "Sprite":  {
+                                                                            "Color":  4294014719,
+                                                                            "Layer":  1,
+                                                                            "Visible":  true,
+                                                                            "Alpha":  1
+                                                                        },
+                                                             "Brick":  {
+                                                                           "Hp":  1
+                                                                       }
+                                                         }
+                                      },
+                                      {
+                                          "Id":  21,
+                                          "Generation":  1,
+                                          "Components":  {
+                                                             "Name":  {
+                                                                          "Value":  "brick.2.2"
+                                                                      },
+                                                             "Position":  {
+                                                                              "X":  90,
+                                                                              "Y":  48
+                                                                          },
+                                                             "Size":  {
+                                                                          "W":  36,
+                                                                          "H":  10
+                                                                      },
+                                                             "Sprite":  {
+                                                                            "Color":  4294014719,
+                                                                            "Layer":  1,
+                                                                            "Visible":  true,
+                                                                            "Alpha":  1
+                                                                        },
+                                                             "Brick":  {
+                                                                           "Hp":  1
+                                                                       }
+                                                         }
+                                      },
+                                      {
+                                          "Id":  22,
+                                          "Generation":  1,
+                                          "Components":  {
+                                                             "Name":  {
+                                                                          "Value":  "brick.2.3"
+                                                                      },
+                                                             "Position":  {
+                                                                              "X":  128,
+                                                                              "Y":  48
+                                                                          },
+                                                             "Size":  {
+                                                                          "W":  36,
+                                                                          "H":  10
+                                                                      },
+                                                             "Sprite":  {
+                                                                            "Color":  4294014719,
+                                                                            "Layer":  1,
+                                                                            "Visible":  true,
+                                                                            "Alpha":  1
+                                                                        },
+                                                             "Brick":  {
+                                                                           "Hp":  1
+                                                                       }
+                                                         }
+                                      },
+                                      {
+                                          "Id":  23,
+                                          "Generation":  1,
+                                          "Components":  {
+                                                             "Name":  {
+                                                                          "Value":  "brick.2.4"
+                                                                      },
+                                                             "Position":  {
+                                                                              "X":  166,
+                                                                              "Y":  48
+                                                                          },
+                                                             "Size":  {
+                                                                          "W":  36,
+                                                                          "H":  10
+                                                                      },
+                                                             "Sprite":  {
+                                                                            "Color":  4294014719,
+                                                                            "Layer":  1,
+                                                                            "Visible":  true,
+                                                                            "Alpha":  1
+                                                                        },
+                                                             "Brick":  {
+                                                                           "Hp":  1
+                                                                       }
+                                                         }
+                                      },
+                                      {
+                                          "Id":  24,
+                                          "Generation":  1,
+                                          "Components":  {
+                                                             "Name":  {
+                                                                          "Value":  "brick.2.5"
+                                                                      },
+                                                             "Position":  {
+                                                                              "X":  204,
+                                                                              "Y":  48
+                                                                          },
+                                                             "Size":  {
+                                                                          "W":  36,
+                                                                          "H":  10
+                                                                      },
+                                                             "Sprite":  {
+                                                                            "Color":  4294014719,
+                                                                            "Layer":  1,
+                                                                            "Visible":  true,
+                                                                            "Alpha":  1
+                                                                        },
+                                                             "Brick":  {
+                                                                           "Hp":  1
+                                                                       }
+                                                         }
+                                      },
+                                      {
+                                          "Id":  25,
+                                          "Generation":  1,
+                                          "Components":  {
+                                                             "Name":  {
+                                                                          "Value":  "brick.2.6"
+                                                                      },
+                                                             "Position":  {
+                                                                              "X":  242,
+                                                                              "Y":  48
+                                                                          },
+                                                             "Size":  {
+                                                                          "W":  36,
+                                                                          "H":  10
+                                                                      },
+                                                             "Sprite":  {
+                                                                            "Color":  4294014719,
+                                                                            "Layer":  1,
+                                                                            "Visible":  true,
+                                                                            "Alpha":  1
+                                                                        },
+                                                             "Brick":  {
+                                                                           "Hp":  1
+                                                                       }
+                                                         }
+                                      },
+                                      {
+                                          "Id":  26,
+                                          "Generation":  1,
+                                          "Components":  {
+                                                             "Name":  {
+                                                                          "Value":  "brick.2.7"
+                                                                      },
+                                                             "Position":  {
+                                                                              "X":  280,
+                                                                              "Y":  48
+                                                                          },
+                                                             "Size":  {
+                                                                          "W":  36,
+                                                                          "H":  10
+                                                                      },
+                                                             "Sprite":  {
+                                                                            "Color":  4294014719,
+                                                                            "Layer":  1,
+                                                                            "Visible":  true,
+                                                                            "Alpha":  1
+                                                                        },
+                                                             "Brick":  {
+                                                                           "Hp":  1
+                                                                       }
+                                                         }
+                                      },
+                                      {
+                                          "Id":  27,
+                                          "Generation":  1,
+                                          "Components":  {
+                                                             "Name":  {
+                                                                          "Value":  "brick.3.0"
+                                                                      },
+                                                             "Position":  {
+                                                                              "X":  14,
+                                                                              "Y":  60
+                                                                          },
+                                                             "Size":  {
+                                                                          "W":  36,
+                                                                          "H":  10
+                                                                      },
+                                                             "Sprite":  {
+                                                                            "Color":  2177336575,
+                                                                            "Layer":  1,
+                                                                            "Visible":  true,
+                                                                            "Alpha":  1
+                                                                        },
+                                                             "Brick":  {
+                                                                           "Hp":  1
+                                                                       }
+                                                         }
+                                      },
+                                      {
+                                          "Id":  28,
+                                          "Generation":  1,
+                                          "Components":  {
+                                                             "Name":  {
+                                                                          "Value":  "brick.3.1"
+                                                                      },
+                                                             "Position":  {
+                                                                              "X":  52,
+                                                                              "Y":  60
+                                                                          },
+                                                             "Size":  {
+                                                                          "W":  36,
+                                                                          "H":  10
+                                                                      },
+                                                             "Sprite":  {
+                                                                            "Color":  2177336575,
+                                                                            "Layer":  1,
+                                                                            "Visible":  true,
+                                                                            "Alpha":  1
+                                                                        },
+                                                             "Brick":  {
+                                                                           "Hp":  1
+                                                                       }
+                                                         }
+                                      },
+                                      {
+                                          "Id":  29,
+                                          "Generation":  1,
+                                          "Components":  {
+                                                             "Name":  {
+                                                                          "Value":  "brick.3.2"
+                                                                      },
+                                                             "Position":  {
+                                                                              "X":  90,
+                                                                              "Y":  60
+                                                                          },
+                                                             "Size":  {
+                                                                          "W":  36,
+                                                                          "H":  10
+                                                                      },
+                                                             "Sprite":  {
+                                                                            "Color":  2177336575,
+                                                                            "Layer":  1,
+                                                                            "Visible":  true,
+                                                                            "Alpha":  1
+                                                                        },
+                                                             "Brick":  {
+                                                                           "Hp":  1
+                                                                       }
+                                                         }
+                                      },
+                                      {
+                                          "Id":  30,
+                                          "Generation":  1,
+                                          "Components":  {
+                                                             "Name":  {
+                                                                          "Value":  "brick.3.3"
+                                                                      },
+                                                             "Position":  {
+                                                                              "X":  128,
+                                                                              "Y":  60
+                                                                          },
+                                                             "Size":  {
+                                                                          "W":  36,
+                                                                          "H":  10
+                                                                      },
+                                                             "Sprite":  {
+                                                                            "Color":  2177336575,
+                                                                            "Layer":  1,
+                                                                            "Visible":  true,
+                                                                            "Alpha":  1
+                                                                        },
+                                                             "Brick":  {
+                                                                           "Hp":  1
+                                                                       }
+                                                         }
+                                      },
+                                      {
+                                          "Id":  31,
+                                          "Generation":  1,
+                                          "Components":  {
+                                                             "Name":  {
+                                                                          "Value":  "brick.3.4"
+                                                                      },
+                                                             "Position":  {
+                                                                              "X":  166,
+                                                                              "Y":  60
+                                                                          },
+                                                             "Size":  {
+                                                                          "W":  36,
+                                                                          "H":  10
+                                                                      },
+                                                             "Sprite":  {
+                                                                            "Color":  2177336575,
+                                                                            "Layer":  1,
+                                                                            "Visible":  true,
+                                                                            "Alpha":  1
+                                                                        },
+                                                             "Brick":  {
+                                                                           "Hp":  1
+                                                                       }
+                                                         }
+                                      },
+                                      {
+                                          "Id":  32,
+                                          "Generation":  1,
+                                          "Components":  {
+                                                             "Name":  {
+                                                                          "Value":  "brick.3.5"
+                                                                      },
+                                                             "Position":  {
+                                                                              "X":  204,
+                                                                              "Y":  60
+                                                                          },
+                                                             "Size":  {
+                                                                          "W":  36,
+                                                                          "H":  10
+                                                                      },
+                                                             "Sprite":  {
+                                                                            "Color":  2177336575,
+                                                                            "Layer":  1,
+                                                                            "Visible":  true,
+                                                                            "Alpha":  1
+                                                                        },
+                                                             "Brick":  {
+                                                                           "Hp":  1
+                                                                       }
+                                                         }
+                                      },
+                                      {
+                                          "Id":  33,
+                                          "Generation":  1,
+                                          "Components":  {
+                                                             "Name":  {
+                                                                          "Value":  "brick.3.6"
+                                                                      },
+                                                             "Position":  {
+                                                                              "X":  242,
+                                                                              "Y":  60
+                                                                          },
+                                                             "Size":  {
+                                                                          "W":  36,
+                                                                          "H":  10
+                                                                      },
+                                                             "Sprite":  {
+                                                                            "Color":  2177336575,
+                                                                            "Layer":  1,
+                                                                            "Visible":  true,
+                                                                            "Alpha":  1
+                                                                        },
+                                                             "Brick":  {
+                                                                           "Hp":  1
+                                                                       }
+                                                         }
+                                      },
+                                      {
+                                          "Id":  34,
+                                          "Generation":  1,
+                                          "Components":  {
+                                                             "Name":  {
+                                                                          "Value":  "brick.3.7"
+                                                                      },
+                                                             "Position":  {
+                                                                              "X":  280,
+                                                                              "Y":  60
+                                                                          },
+                                                             "Size":  {
+                                                                          "W":  36,
+                                                                          "H":  10
+                                                                      },
+                                                             "Sprite":  {
+                                                                            "Color":  2177336575,
+                                                                            "Layer":  1,
+                                                                            "Visible":  true,
+                                                                            "Alpha":  1
+                                                                        },
+                                                             "Brick":  {
+                                                                           "Hp":  1
+                                                                       }
+                                                         }
+                                      }
+                                  ],
+                     "Resources":  [
+                                       {
+                                           "Name":  "cleared",
+                                           "Value":  0
+                                       },
+                                       {
+                                           "Name":  "lives",
+                                           "Value":  3
+                                       },
+                                       {
+                                           "Name":  "score",
+                                           "Value":  0
+                                       }
+                                   ]
+                 },
+    "game":  "niantu.games.breakout"
+}

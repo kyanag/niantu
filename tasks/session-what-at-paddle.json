@@ -1,0 +1,11 @@
+{
+  "id": "session-what-at-paddle",
+  "kind": "session",
+  "game": "niantu.games.breakout",
+  "prompt": "有人报告\"像素 (160,166) 看起来是空的\"。请用调试服务排查（start 指定 gameId 为 niantu.games.breakout、跑到 tick 300 后做 what-at 探测），提交调试会话轨迹：JSON 数组，每次调用一个对象 {\"method\": \"...\", \"params\": {...}?, \"result\": {...}?}，方法名可用 debug/* 或 MCP 工具名。评分看：用了 debug/what-at、调用不超过 6 次、最后一次 what-at 的结果字段 entityName 是正确答案。",
+  "checks": [
+    { "type": "used-methods", "methods": ["debug/what-at"], "expect": true },
+    { "type": "call-budget", "op": "<=", "value": 6, "expect": true },
+    { "type": "last-result", "method": "debug/what-at", "field": "entityName", "expect": "paddle" }
+  ]
+}

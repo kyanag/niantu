@@ -1,0 +1,19 @@
+{
+  "id": "answer-demo-events-200",
+  "kind": "answer",
+  "game": "niantu.demo.slimes",
+  "prompt": "demo 在 seed 42、下面这份输入脚本下跑到 tick 200，事件日志里共有多少条事件？只提交数字。",
+  "seed": 42,
+  "untilTick": 200,
+  "inputs": [
+    { "tick": 1, "action": "move.right", "down": true },
+    { "tick": 10, "action": "move.right", "down": false },
+    { "tick": 10, "action": "move.up", "down": true },
+    { "tick": 30, "action": "move.up", "down": false },
+    { "tick": 30, "action": "move.left", "down": true },
+    { "tick": 60, "action": "move.left", "down": false }
+  ],
+  "checks": [
+    { "type": "events", "expect": 8 }
+  ]
+}

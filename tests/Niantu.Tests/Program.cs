@@ -1059,39 +1059,39 @@ internal static class Program
         var tasksDir = Path.Combine(root, "tasks");
 
         var tasks = TaskSpec.Load(tasksDir);
-        AssertEqual(15, tasks.Count, "task count");
-        AssertEqual(7, tasks.Count(task => task.Kind == "answer"), "answer task count");
-        AssertEqual(1, tasks.Count(task => task.Kind == "session"), "session task count");
-        AssertEqual(4, tasks.Count(task => task.Game == "niantu.games.breakout" || task.Game == "niantu.games.sokoban"),
+        AssertEqual(30, tasks.Count, "task count");
+        AssertEqual(12, tasks.Count(task => task.Kind == "answer"), "answer task count");
+        AssertEqual(3, tasks.Count(task => task.Kind == "session"), "session task count");
+        AssertEqual(16, tasks.Count(task => task.Game == "niantu.games.breakout" || task.Game == "niantu.games.sokoban"),
             "game-bound task count");
 
         var answers = TaskGrader.LoadAnswers(Path.Combine(tasksDir, "answers.sample.json"));
         var report = TaskGrader.Grade(tasks, answers);
-        AssertEqual(14, (int)report["passed"]!, "passed with sample answers");
-        AssertEqual(1, (int)report["failed"]!, "the seeded bug task fails until fixed (by design)");
+        AssertEqual(27, (int)report["passed"]!, "passed with sample answers");
+        AssertEqual(3, (int)report["failed"]!, "the seeded bug tasks fail until fixed (by design)");
         AssertEqual(0, (int)report["unanswered"]!, "unanswered");
-        Assert(!(bool)report["ok"]!, "suite is not ok while the bug task fails");
-        AssertEqual("passed", TaskStatus(report, 12), "session task grades the sample transcript");
+        Assert(!(bool)report["ok"]!, "suite is not ok while the bug tasks fail");
+        AssertEqual("passed", TaskStatusById(report, "session-debug-ghost"), "session task grades the sample transcript");
 
         var blank = TaskGrader.Grade(tasks);
-        AssertEqual(8, (int)blank["unanswered"]!, "answer and session tasks are unanswered without answers");
-        AssertEqual(6, (int)blank["passed"]!, "behaviour tasks are graded without answers");
-        AssertEqual(1, (int)blank["failed"]!, "the bug task still fails");
+        AssertEqual(15, (int)blank["unanswered"]!, "answer and session tasks are unanswered without answers");
+        AssertEqual(12, (int)blank["passed"]!, "behaviour tasks are graded without answers");
+        AssertEqual(3, (int)blank["failed"]!, "the bug tasks still fail");
 
         var wrong = new Dictionary<string, JsonElement?>
         {
             ["answer-death-tick"] = JsonDocument.Parse("1").RootElement.Clone()
         };
         var wrongReport = TaskGrader.Grade(tasks, wrong);
-        AssertEqual(2, (int)wrongReport["failed"]!, "wrong answer fails on top of the bug task");
-        AssertEqual(7, (int)wrongReport["unanswered"]!, "the rest stay unanswered");
+        AssertEqual(4, (int)wrongReport["failed"]!, "wrong answer fails on top of the bug tasks");
+        AssertEqual(14, (int)wrongReport["unanswered"]!, "the rest stay unanswered");
 
         var badTranscript = new Dictionary<string, JsonElement?>
         {
             ["session-debug-ghost"] = JsonDocument.Parse("[{\"method\":\"debug/query\"}]").RootElement.Clone()
         };
         var transcriptReport = TaskGrader.Grade(tasks, badTranscript);
-        AssertEqual(2, (int)transcriptReport["failed"]!, "a transcript missing the required calls fails");
+        AssertEqual(4, (int)transcriptReport["failed"]!, "a transcript missing the required calls fails");
 
         // The fix loop: repairing the seeded bug in a copy of the scenario
         // turns its task green.
@@ -2112,6 +2112,17 @@ internal static class Program
         var results = (List<object?>)report["results"]!;
         var entry = (Dictionary<string, object?>)results[index]!;
         return (string)entry["status"]!;
+    }
+
+    private static string TaskStatusById(Dictionary<string, object?> report, string id)
+    {
+        var results = (List<object?>)report["results"]!;
+        foreach (var entry in results)
+        {
+            var dict = (Dictionary<string, object?>)entry!;
+            if ((string)dict["id"]! == id) return (string)dict["status"]!;
+        }
+        throw new InvalidOperationException($"no task '{id}' in the report");
     }
 
     private static string? FindRepoRoot()

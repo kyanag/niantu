@@ -1,0 +1,11 @@
+{
+  "id": "answer-breakout-lives-left",
+  "kind": "answer",
+  "game": "niantu.games.breakout",
+  "prompt": "Breakout 在 seed 0、无输入下跑到 tick 300，还剩几条命（lives 资源）？只提交数字。",
+  "seed": 0,
+  "untilTick": 300,
+  "checks": [
+    { "type": "query", "path": "lives", "expect": 1 }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": "behavior-fix-breakout-velocity",
+  "kind": "behavior",
+  "game": "niantu.games.breakout",
+  "prompt": "修复题：tasks/scenarios/breakout-ball-frozen.json 里球的速度是零，球永远停着。请修正场景文件让球恢复运动；跑到 tick 300 时 score 应至少为 1。",
+  "scenario": "scenarios/breakout-ball-frozen.json",
+  "seed": 0,
+  "untilTick": 300,
+  "checks": [
+    { "type": "state", "path": "score", "op": ">=", "value": 1, "expect": true }
+  ]
+}

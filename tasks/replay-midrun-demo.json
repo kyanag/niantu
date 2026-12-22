@@ -1,0 +1,9 @@
+{
+  "id": "replay-midrun-demo",
+  "kind": "behavior",
+  "game": "niantu.demo.slimes",
+  "prompt": "回放回归：tasks/fixtures/demo-midrun.replay.json 是从 tick 20 快照起步的中段录制（带中途检查点）。快照续跑与回放校验语义改动后此任务应保持通过。",
+  "checks": [
+    { "type": "replay", "path": "fixtures/demo-midrun.replay.json", "expect": true }
+  ]
+}

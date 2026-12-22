@@ -1,0 +1,12 @@
+{
+  "id": "perf-breakout-frame",
+  "kind": "behavior",
+  "game": "niantu.games.breakout",
+  "prompt": "渲染预算：跑到 tick 300 时（24 块砖存活、10 块已清），参考渲染器的 drawCalls 不超过 24、commands 不超过 120。剔除/合批优化只许更少，不许更多。",
+  "seed": 0,
+  "untilTick": 300,
+  "checks": [
+    { "type": "frame-stats", "field": "drawCalls", "op": "<=", "value": 24, "expect": true },
+    { "type": "frame-stats", "field": "commands", "op": "<=", "value": 120, "expect": true }
+  ]
+}

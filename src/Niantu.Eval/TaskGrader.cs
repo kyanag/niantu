@@ -220,7 +220,7 @@ public static class TaskGrader
 
             case "events":
             {
-                var filter = OptionalString(check, "type");
+                var filter = OptionalString(check, "eventType");
                 var source = OptionalString(check, "source");
                 return Element(session.Events(limit: null, filter, source).Count);
             }
@@ -271,7 +271,7 @@ public static class TaskGrader
 
             case "event-budget":
             {
-                var filter = OptionalString(check, "type");
+                var filter = OptionalString(check, "eventType");
                 var source = OptionalString(check, "source");
                 var count = session.Events(limit: null, filter, source).Count;
                 return Element(CompareOp(

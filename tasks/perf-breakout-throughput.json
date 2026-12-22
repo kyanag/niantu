@@ -1,0 +1,13 @@
+{
+  "id": "perf-breakout-throughput",
+  "kind": "behavior",
+  "game": "niantu.games.breakout",
+  "prompt": "性能预算：Breakout 从 seed 0 跑到 tick 300，吞吐不低于 2000 tick/s、总耗时不超过 5000ms、事件总数不超过 20（确定性预算）。墙钟类 check 是宽松容错，机器负载高导致的抖动请重试。",
+  "seed": 0,
+  "untilTick": 300,
+  "checks": [
+    { "type": "throughput", "op": ">=", "value": 2000, "expect": true },
+    { "type": "duration", "op": "<=", "value": 5000, "expect": true },
+    { "type": "event-budget", "op": "<=", "value": 20, "expect": true }
+  ]
+}

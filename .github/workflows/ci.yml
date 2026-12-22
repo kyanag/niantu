@@ -30,15 +30,16 @@ jobs:
       - name: Test (44 self-tests; SDL cases skip without a display)
         run: dotnet run --project tests/Niantu.Tests/Niantu.Tests.csproj --no-build
 
-      # behavior-fix-ghost deliberately keeps its bug (it is a fix-the-bug task),
-      # so exactly one task is expected to fail until an agent fixes it. `eval`
-      # exits 1 on that expected failure, so the exit code must not abort the
-      # step (set -e) -- the jq assertion is the real check. The assertion is
-      # task-count agnostic: every task except the intentional one must pass.
-      - name: Eval smoke (only the intentional fix-me task fails)
+      # behavior-fix-* deliberately keep their bugs (they are fix-the-bug
+      # tasks), so exactly those three are expected to fail until an agent
+      # fixes them. `eval` exits 1 on expected failures, so the exit code must
+      # not abort the step (set -e) -- the jq assertion is the real check. The
+      # assertion is task-count agnostic: every task except the fix-me set
+      # must pass.
+      - name: Eval smoke (only the intentional fix-me tasks fail)
         shell: bash
         run: |
           set -uo pipefail
           out=$(dotnet run --project src/Niantu.Cli/Niantu.Cli.csproj --no-build -- eval tasks --answers tasks/answers.sample.json --json) || true
           echo "$out"
-          echo "$out" | jq -e '.failed == 1 and .passed == (.total - 1) and .errors == 0' >/dev/null
+          echo "$out" | jq -e '.failed == 3 and .passed == (.total - 3) and .errors == 0 and .unanswered == 0' >/dev/null
