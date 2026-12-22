@@ -11,12 +11,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
-    # macOS arm64 free-tier capacity: queued jobs get cancelled after ~15m
-    # ("not acquired by Runner"). The macOS results are real and visible, but a
-    # capacity cancellation must not turn the whole run red.
-    continue-on-error: ${{ matrix.os == 'macos-latest' }}
+    # macOS is temporarily out of the matrix (2026-12-22): free-tier arm64
+    # capacity cancels queued jobs after ~15m ("not acquired by Runner") and
+    # the run list stayed permanently red. Cross-platform hashes were already
+    # verified on macOS arm64 before removal (see design.md §7); add
+    # macos-latest back to the matrix to resume testing there.
     steps:
       - uses: actions/checkout@v4
 
