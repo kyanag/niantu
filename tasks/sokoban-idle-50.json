@@ -1,0 +1,12 @@
+{
+  "id": "sokoban-idle-50",
+  "kind": "behavior",
+  "game": "niantu.games.sokoban",
+  "prompt": "回归锁：Sokoban 在 seed 0、无输入下跑到 tick 50 的最终哈希必须保持不变（整数网格、零 RNG）。改动网格移动或胜利判定后此任务应保持通过。",
+  "seed": 0,
+  "untilTick": 50,
+  "checks": [
+    { "type": "final-hash", "expect": "e07efd6e2abc0f75" },
+    { "type": "query", "path": "moves", "expect": 0 }
+  ]
+}

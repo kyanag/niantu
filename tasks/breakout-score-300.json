@@ -1,0 +1,11 @@
+{
+  "id": "breakout-score-300",
+  "kind": "answer",
+  "game": "niantu.games.breakout",
+  "prompt": "Breakout 在 seed 0、无输入的情况下跑到 tick 300，score 资源是多少？只提交数字。",
+  "seed": 0,
+  "untilTick": 300,
+  "checks": [
+    { "type": "query", "path": "score", "expect": 10 }
+  ]
+}

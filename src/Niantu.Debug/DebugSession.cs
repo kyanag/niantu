@@ -1,5 +1,5 @@
 using Niantu.Core;
-using Niantu.Demo;
+using Niantu.Games;
 using Niantu.Headless;
 
 namespace Niantu.Debug;
@@ -25,12 +25,15 @@ public sealed class DebugException : Exception
 public sealed class DebugSession
 {
     private readonly List<WatchExpression> _watches = new();
+    private readonly IGame _game;
 
     private World _world = null!;
     private HeadlessSession _session = null!;
     private InputScript _inputs = new();
 
-    public string Game => DemoGame.Id;
+    public DebugSession(IGame? game = null) => _game = game ?? GameCatalog.Default;
+
+    public string Game => _game.Id;
     public ulong Seed { get; private set; }
     public bool Started { get; private set; }
     public int Tick => Started ? _session.Tick : 0;
@@ -40,9 +43,9 @@ public sealed class DebugSession
     {
         Seed = seed;
         _inputs = inputs ?? new InputScript();
-        _world = DemoGame.CreateWorld();
-        DemoGame.Populate(_world);
-        _session = new HeadlessSession(_world, DemoGame.CreateSchedule(), _inputs, startTick: 0, seed: seed);
+        _world = _game.CreateWorld();
+        _game.Populate(_world);
+        _session = new HeadlessSession(_world, _game.CreateSchedule(), _inputs, startTick: 0, seed: seed);
         _watches.Clear();
         Started = true;
         return State();
@@ -52,8 +55,8 @@ public sealed class DebugSession
     public Dictionary<string, object?> Restore(WorldSnapshot snapshot, InputScript? inputs = null)
     {
         _inputs = inputs ?? new InputScript();
-        _world = DemoGame.CreateWorld();
-        _session = HeadlessSession.FromSnapshot(_world, DemoGame.CreateSchedule(), snapshot, _inputs);
+        _world = _game.CreateWorld();
+        _session = HeadlessSession.FromSnapshot(_world, _game.CreateSchedule(), snapshot, _inputs);
         Seed = 0;
         _watches.Clear();
         Started = true;
@@ -244,7 +247,7 @@ public sealed class DebugSession
     public List<Dictionary<string, object?>> WhyDied(string target = "player")
     {
         RequireStarted();
-        var chain = DemoGame.WhyDied(_session.Events, target);
+        var chain = CausalChain.WhyDied(_session.Events, target);
         if (chain is null)
             throw new DebugException("no_death", $"no 'died' event recorded for '{target}'");
         return chain.Select(EventToDictionary).ToList();
@@ -253,8 +256,8 @@ public sealed class DebugSession
     public Dictionary<string, object?> WhyNotVisible(string entityName)
     {
         RequireStarted();
-        var frame = DemoGame.ExtractFrame(_world);
-        var report = DemoGame.DiagnoseVisibility(_world, frame, entityName);
+        var frame = _game.ExtractFrame(_world);
+        var report = _game.DiagnoseVisibility(_world, frame, entityName);
         return new Dictionary<string, object?>
         {
             ["entity"] = report.EntityName,
@@ -267,7 +270,7 @@ public sealed class DebugSession
     public Dictionary<string, object?> WhatAt(int x, int y)
     {
         RequireStarted();
-        var frame = DemoGame.ExtractFrame(_world);
+        var frame = _game.ExtractFrame(_world);
         var renderer = new SoftwareRenderer(frame.Width, frame.Height);
         renderer.Submit(frame);
         var hit = renderer.HitAt(x, y);
@@ -289,7 +292,7 @@ public sealed class DebugSession
     public Dictionary<string, object?> FrameStats()
     {
         RequireStarted();
-        var frame = DemoGame.ExtractFrame(_world);
+        var frame = _game.ExtractFrame(_world);
         var renderer = new SoftwareRenderer(frame.Width, frame.Height);
         renderer.Submit(frame);
         var stats = renderer.LastStats;
@@ -321,9 +324,19 @@ public sealed class DebugSession
     /// <summary>Replays a replay file in a fresh session and verifies its final hash.</summary>
     public static Dictionary<string, object?> VerifyReplay(ReplayFile replay)
     {
-        var world = DemoGame.CreateWorld();
-        DemoGame.Populate(world);
-        var session = new HeadlessSession(world, DemoGame.CreateSchedule(), replay.ToInputScript(), startTick: replay.StartTick, seed: replay.Seed);
+        var game = GameCatalog.Find(replay.Game);
+        var world = game.CreateWorld();
+        HeadlessSession session;
+        if (replay.StartSnapshot is not null)
+        {
+            var snapshot = SnapshotSerializer.FromJson(replay.StartSnapshot);
+            session = HeadlessSession.FromSnapshot(world, game.CreateSchedule(), snapshot, replay.ToInputScript());
+        }
+        else
+        {
+            game.Populate(world);
+            session = new HeadlessSession(world, game.CreateSchedule(), replay.ToInputScript(), startTick: replay.StartTick, seed: replay.Seed);
+        }
         var result = session.Run(new RunOptions { UntilTick = replay.FinalTick });
 
         return new Dictionary<string, object?>
@@ -340,15 +353,15 @@ public sealed class DebugSession
     /// <summary>Schema discovery: what this game is made of.</summary>
     public Dictionary<string, object?> Describe()
     {
-        var world = DemoGame.CreateWorld();
+        var world = _game.CreateWorld();
         var catalog = world.Catalog;
         return new Dictionary<string, object?>
         {
-            ["game"] = DemoGame.Id,
+            ["game"] = _game.Id,
             ["viewport"] = new Dictionary<string, object?>
             {
-                ["width"] = DemoGame.ViewportWidth,
-                ["height"] = DemoGame.ViewportHeight
+                ["width"] = _game.ViewportWidth,
+                ["height"] = _game.ViewportHeight
             },
             ["components"] = catalog.Components
                 .Select(component => (object?)new Dictionary<string, object?>
@@ -376,8 +389,8 @@ public sealed class DebugSession
                     ["type"] = resource.ClrType.Name
                 })
                 .ToList(),
-            ["systems"] = DemoGame.CreateSchedule().Systems.Select(system => (object?)system.Name).ToList(),
-            ["actions"] = DemoGame.Actions.Select(action => (object?)action).ToList(),
+            ["systems"] = _game.CreateSchedule().Systems.Select(system => (object?)system.Name).ToList(),
+            ["actions"] = _game.Actions.Select(action => (object?)action).ToList(),
             ["querySyntax"] = "entity.Component.field (example: player.Health.Hp)",
             ["watchSyntax"] = "entity.Component.field <op> number (ops: < <= > >= == !=)"
         };
@@ -389,6 +402,7 @@ public sealed class DebugSession
         RequireStarted();
         return CrashBundleBuilder.Build(
             _session,
+            _game,
             Seed,
             _watches.Select(watch => watch.Text).ToList(),
             _inputs.UpToTick(_session.Tick).Events);
@@ -426,20 +440,13 @@ public sealed class DebugSession
             ["tick"] = tick,
             ["ticksExecuted"] = ticksExecuted,
             ["hash"] = hash,
-            ["playerHp"] = PlayerHp(),
-            ["score"] = _world.GetResource<int>("score"),
             ["entityCount"] = _world.EntityCount,
             ["eventCount"] = _session.Events.Events.Count
         };
+        foreach (var pair in _game.Summary(_world)) output[pair.Key] = pair.Value;
         if (stopReason is not null) output["stopReason"] = stopReason;
         if (stopDetail is not null) output["stopDetail"] = stopDetail;
         return output;
-    }
-
-    private int PlayerHp()
-    {
-        var player = _world.FindByName("player");
-        return _world.TryGet<Health>(player, out var health) ? health.Hp : 0;
     }
 
     private static Dictionary<string, object?> EventToDictionary(SimEvent simEvent) => new()

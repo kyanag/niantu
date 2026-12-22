@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Niantu.Debug;
+using Niantu.Games;
 using Niantu.Headless;
 
 namespace Niantu.Eval;
@@ -181,7 +182,7 @@ public static class TaskGrader
 
     private static SessionRun RunSession(TaskSpec task)
     {
-        var session = new DebugSession();
+        var session = new DebugSession(GameCatalog.Find(task.Game));
         if (task.Scenario is not null) session.Restore(task.Scenario.Snapshot, task.Inputs);
         else session.Start(task.Seed, task.Inputs);
         var startTick = session.Tick;

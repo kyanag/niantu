@@ -1,0 +1,14 @@
+{
+  "id": "breakout-after-300",
+  "kind": "behavior",
+  "game": "niantu.games.breakout",
+  "prompt": "回归锁：Breakout 从 seed 0、无输入跑到 tick 300，最终状态哈希与 score/lives 必须保持不变。改动球、砖或碰撞逻辑后若数值漂移，请修正实现或说明理由。",
+  "seed": 0,
+  "untilTick": 300,
+  "checks": [
+    { "type": "final-hash", "expect": "125ec3632a10b5ff" },
+    { "type": "query", "path": "score", "expect": 10 },
+    { "type": "query", "path": "lives", "expect": 1 },
+    { "type": "query", "path": "cleared", "expect": 0 }
+  ]
+}

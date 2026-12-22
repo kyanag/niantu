@@ -3,6 +3,7 @@ using System.Text.Json;
 using Niantu.Abstractions;
 using Niantu.Core;
 using Niantu.Eval;
+using Niantu.Games;
 using Niantu.Headless;
 using Niantu.Demo;
 using Niantu.Std2D;
@@ -111,6 +112,7 @@ public static class Program
     {
         var untilTick = 120;
         ulong seed = 42;
+        string? gameId = null;
         string? inputPath = null;
         string? recordPath = null;
         var checkpointEvery = 0;
@@ -141,6 +143,9 @@ public static class Program
                     break;
                 case "--seed":
                     seed = ParseUlong(Value(args, ref i, option), option);
+                    break;
+                case "--game":
+                    gameId = Value(args, ref i, option);
                     break;
                 case "--input":
                     inputPath = Value(args, ref i, option);
@@ -229,7 +234,11 @@ public static class Program
         if (scenarioPath is not null && fromSnapshotPath is not null)
             throw new CliUsageException("--scenario cannot be combined with --from-snapshot");
 
-        var world = DemoGame.CreateWorld();
+        // Game selection: explicit --game wins, then the scenario's game, then
+        // the built-in default (the demo).
+        var scenario = scenarioPath is not null ? LoadScenario(scenarioPath) : null;
+        var game = SelectGame(gameId, scenario?.Game);
+        var world = game.CreateWorld();
         var script = inputPath is null ? new InputScript() : LoadInputScript(inputPath);
 
         // Replay provenance: a seed start records nothing extra, a snapshot
@@ -240,13 +249,9 @@ public static class Program
         List<string>? systems = null;
 
         HeadlessSession session;
-        if (scenarioPath is not null)
+        if (scenario is not null)
         {
-            var scenario = LoadScenario(scenarioPath);
-            if (scenario.Game != DemoGame.Id)
-                throw new CliFailure("unsupported_game",
-                    $"scenario is for game '{scenario.Game}', this build runs '{DemoGame.Id}'");
-            var scenarioSchedule = DemoGame.CreateSchedule(scenario.Systems);
+            var scenarioSchedule = game.CreateSchedule(scenario.Systems);
             session = HeadlessSession.FromSnapshot(world, scenarioSchedule, scenario.Snapshot, script);
             startSnapshotJson = SnapshotSerializer.ToJson(scenario.Snapshot);
             startTick = scenario.Snapshot.Tick;
@@ -255,14 +260,14 @@ public static class Program
         else if (fromSnapshotPath is not null)
         {
             var snapshot = LoadSnapshot(fromSnapshotPath);
-            session = HeadlessSession.FromSnapshot(world, DemoGame.CreateSchedule(), snapshot, script);
+            session = HeadlessSession.FromSnapshot(world, game.CreateSchedule(), snapshot, script);
             startSnapshotJson = SnapshotSerializer.ToJson(snapshot);
             startTick = snapshot.Tick;
         }
         else
         {
-            DemoGame.Populate(world);
-            session = new HeadlessSession(world, DemoGame.CreateSchedule(), script, startTick: 0, seed: seed);
+            game.Populate(world);
+            session = new HeadlessSession(world, game.CreateSchedule(), script, startTick: 0, seed: seed);
         }
 
         var result = session.Run(new RunOptions
@@ -278,7 +283,7 @@ public static class Program
         SoftwareRenderer? renderer = null;
         if (shotPath is not null || whatAtList.Count > 0 || whyNotVisible.Count > 0)
         {
-            frame = DemoGame.ExtractFrame(session.World);
+            frame = game.ExtractFrame(session.World);
         }
 
         if (shotPath is not null || whatAtList.Count > 0)
@@ -316,7 +321,7 @@ public static class Program
         {
             foreach (var name in ExpandEntityNames(whyNotVisible, session.World))
             {
-                visibilityReports.Add(DemoGame.DiagnoseVisibility(session.World, frame!, name));
+                visibilityReports.Add(game.DiagnoseVisibility(session.World, frame!, name));
             }
         }
 
@@ -329,7 +334,7 @@ public static class Program
         IReadOnlyList<SimEvent>? diedChain = null;
         if (explainDied)
         {
-            diedChain = DemoGame.WhyDied(session.Events);
+            diedChain = CausalChain.WhyDied(session.Events);
         }
 
         if (snapshotOutPath is not null)
@@ -341,7 +346,7 @@ public static class Program
         {
             var replay = new ReplayFile
             {
-                Game = DemoGame.Id,
+                Game = game.Id,
                 Seed = seed,
                 StartTick = startTick,
                 StartSnapshot = startSnapshotJson,
@@ -359,7 +364,7 @@ public static class Program
 
         if (eventsOutPath is not null)
         {
-            var eventLog = EventLogFile.FromTrace(DemoGame.Id, result.FinalTick, session.Events);
+            var eventLog = EventLogFile.FromTrace(game.Id, result.FinalTick, session.Events);
             WriteTextFile(eventsOutPath, eventLog.ToJson(), "events");
         }
 
@@ -382,7 +387,7 @@ public static class Program
                     {
                         ["ok"] = false,
                         ["eventsMatch"] = false,
-                        ["game"] = DemoGame.Id,
+                        ["game"] = game.Id,
                         ["finalTick"] = result.FinalTick,
                         ["expectedEvents"] = eventsBaseline.EventCount,
                         ["actualEvents"] = session.Events.Events.Count,
@@ -411,7 +416,7 @@ public static class Program
         var output = new Dictionary<string, object?>
         {
             ["ok"] = true,
-            ["game"] = DemoGame.Id,
+            ["game"] = game.Id,
             ["seed"] = seed,
             ["ticksRequested"] = untilTick,
             ["startTick"] = result.StartTick,
@@ -420,11 +425,10 @@ public static class Program
             ["stopReason"] = result.StopReason,
             ["stopDetail"] = result.StopDetail,
             ["finalHash"] = result.FinalHash,
-            ["playerHp"] = PlayerHp(session.World),
-            ["score"] = session.World.GetResource<int>("score"),
             ["entityCount"] = session.World.EntityCount,
             ["eventCount"] = session.Events.Events.Count
         };
+        foreach (var pair in game.Summary(session.World)) output[pair.Key] = pair.Value;
 
         if (fromSnapshotPath is not null) output["fromSnapshot"] = fromSnapshotPath;
         if (snapshotOutPath is not null) output["snapshotOut"] = snapshotOutPath;
@@ -462,6 +466,7 @@ public static class Program
     private static int ReplayCommand(string[] args, bool jsonRequested)
     {
         string? replayPath = null;
+        string? gameId = null;
         string? shotPath = null;
         var shotScale = 1;
         var whyNotVisible = new List<string>();
@@ -494,6 +499,9 @@ public static class Program
                 case "--json":
                     json = true;
                     break;
+                case "--game":
+                    gameId = Value(args, ref i, option);
+                    break;
                 case "-h":
                 case "--help":
                     PrintReplayHelp();
@@ -512,17 +520,12 @@ public static class Program
             throw new CliUsageException("replay requires a replay file: niantu replay <file> [--json]");
 
         var replay = LoadReplay(replayPath);
-        if (replay.Game != DemoGame.Id)
-        {
-            throw new CliFailure(
-                "unsupported_game",
-                $"replay is for game '{replay.Game}', this build contains '{DemoGame.Id}'");
-        }
+        var game = SelectGame(gameId, replay.Game);
 
-        var world = DemoGame.CreateWorld();
+        var world = game.CreateWorld();
         var schedule = replay.Systems is null
-            ? DemoGame.CreateSchedule()
-            : DemoGame.CreateSchedule(replay.Systems);
+            ? game.CreateSchedule()
+            : game.CreateSchedule(replay.Systems);
         HeadlessSession session;
         if (replay.StartSnapshot is not null)
         {
@@ -531,7 +534,7 @@ public static class Program
         }
         else
         {
-            DemoGame.Populate(world);
+            game.Populate(world);
             session = new HeadlessSession(world, schedule, replay.ToInputScript(), startTick: 0, seed: replay.Seed);
         }
 
@@ -592,7 +595,7 @@ public static class Program
         SoftwareRenderer? renderer = null;
         if (shotPath is not null || whyNotVisible.Count > 0)
         {
-            frame = DemoGame.ExtractFrame(session.World);
+            frame = game.ExtractFrame(session.World);
         }
 
         if (shotPath is not null)
@@ -625,7 +628,7 @@ public static class Program
         var visibilityReports = new List<VisibilityReport>();
         foreach (var name in ExpandEntityNames(whyNotVisible, session.World))
         {
-            visibilityReports.Add(DemoGame.DiagnoseVisibility(session.World, frame!, name));
+            visibilityReports.Add(game.DiagnoseVisibility(session.World, frame!, name));
         }
 
         var output = new Dictionary<string, object?>
@@ -641,11 +644,10 @@ public static class Program
             ["expectedHash"] = replay.FinalHash,
             ["actualHash"] = result.FinalHash,
             ["checkpointsVerified"] = checkpointsVerified,
-            ["playerHp"] = PlayerHp(session.World),
-            ["score"] = session.World.GetResource<int>("score"),
             ["entityCount"] = session.World.EntityCount,
             ["eventCount"] = session.Events.Events.Count
         };
+        foreach (var pair in game.Summary(session.World)) output[pair.Key] = pair.Value;
         if (shotPath is not null) output["shot"] = shotPath;
         if (renderer is not null)
         {
@@ -676,6 +678,7 @@ public static class Program
     private static int DescribeCommand(string[] args, bool jsonRequested)
     {
         var json = false;
+        string? gameId = null;
         for (var i = 1; i < args.Length; i++)
         {
             switch (args[i])
@@ -683,17 +686,21 @@ public static class Program
                 case "--json":
                     json = true;
                     break;
+                case "--game":
+                    gameId = Value(args, ref i, "--game");
+                    break;
                 case "-h":
                 case "--help":
-                    Console.WriteLine("usage: niantu describe [--json]");
+                    Console.WriteLine("usage: niantu describe [--game ID] [--json]");
                     return 0;
                 default:
                     throw new CliUsageException($"unknown option '{args[i]}' for 'describe'; use 'niantu help' for usage");
             }
         }
 
-        var world = DemoGame.CreateWorld();
-        var schedule = DemoGame.CreateSchedule();
+        var game = SelectGame(gameId, null);
+        var world = game.CreateWorld();
+        var schedule = game.CreateSchedule();
 
         var components = world.Catalog.Components
             .Select(component => new Dictionary<string, object?>
@@ -726,25 +733,27 @@ public static class Program
             WriteJson(new Dictionary<string, object?>
             {
                 ["ok"] = true,
-                ["game"] = DemoGame.Id,
+                ["game"] = game.Id,
+                ["games"] = GameCatalog.All.Select(g => g.Id).ToList(),
                 ["viewport"] = new Dictionary<string, object?>
                 {
-                    ["width"] = DemoGame.ViewportWidth,
-                    ["height"] = DemoGame.ViewportHeight
+                    ["width"] = game.ViewportWidth,
+                    ["height"] = game.ViewportHeight
                 },
                 ["components"] = components,
                 ["resources"] = resources,
                 ["systems"] = systems,
-                ["actions"] = DemoGame.Actions,
-                ["commands"] = new[] { "run", "replay", "describe", "eval" },
+                ["actions"] = game.Actions,
+                ["commands"] = new[] { "run", "replay", "events", "describe", "eval" },
                 ["querySyntax"] = "entity.Component.field (example: player.Health.Hp)",
                 ["watchSyntax"] = "entity.Component.field <op> number (ops: < <= > >= == !=)"
             });
             return 0;
         }
 
-        Console.WriteLine($"game: {DemoGame.Id}");
-        Console.WriteLine($"viewport: {DemoGame.ViewportWidth}x{DemoGame.ViewportHeight}");
+        Console.WriteLine($"game: {game.Id}");
+        Console.WriteLine($"games: {string.Join(", ", GameCatalog.All.Select(g => g.Id))}");
+        Console.WriteLine($"viewport: {game.ViewportWidth}x{game.ViewportHeight}");
         Console.WriteLine("components:");
         foreach (var component in world.Catalog.Components)
         {
@@ -763,7 +772,7 @@ public static class Program
         {
             Console.WriteLine($"  {i + 1}. {schedule.Systems[i].Name}");
         }
-        Console.WriteLine($"actions: {string.Join(", ", DemoGame.Actions)}");
+        Console.WriteLine($"actions: {string.Join(", ", game.Actions)}");
         Console.WriteLine("query path: entity.Component.field (example: player.Health.Hp)");
         Console.WriteLine("watch: entity.Component.field <op> number (ops: < <= > >= == !=)");
         return 0;
@@ -928,10 +937,20 @@ public static class Program
         }
     }
 
-    private static int PlayerHp(World world)
+    /// <summary>Explicit --game wins, then the file's game, then the built-in default.</summary>
+    private static IGame SelectGame(string? explicitId, string? impliedId)
     {
-        var player = world.FindByName("player");
-        return !player.IsNone && world.TryGet<Health>(player, out var health) ? health.Hp : 0;
+        if (explicitId is not null && impliedId is not null &&
+            !string.Equals(explicitId, impliedId, StringComparison.Ordinal))
+            throw new CliFailure("unsupported_game",
+                $"--game selected '{explicitId}' but the file belongs to game '{impliedId}'");
+
+        var id = explicitId ?? impliedId;
+        if (id is null) return GameCatalog.Default;
+        return GameCatalog.TryFind(id, out var game)
+            ? game
+            : throw new CliFailure("unsupported_game",
+                $"unknown game '{id}'; built-in games: {string.Join(", ", GameCatalog.All.Select(g => g.Id))}");
     }
 
     private static string Value(string[] args, ref int index, string option)

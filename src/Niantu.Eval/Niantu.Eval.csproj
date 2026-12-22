@@ -3,6 +3,7 @@
     <ProjectReference Include="..\Niantu.Core\Niantu.Core.csproj" />
     <ProjectReference Include="..\Niantu.Headless\Niantu.Headless.csproj" />
     <ProjectReference Include="..\Niantu.Demo\Niantu.Demo.csproj" />
+    <ProjectReference Include="..\Niantu.Games\Niantu.Games.csproj" />
     <ProjectReference Include="..\Niantu.Debug\Niantu.Debug.csproj" />
   </ItemGroup>
 </Project>

@@ -4,7 +4,7 @@
 >
 > 状态（2026-12-21）：M0/M1 无窗口垂直切片已落地，M2 第一步（SDL3 平台适配器尖刺）已落地，
 > M3（source generator、零反射、常驻调试服务 + MCP、崩溃包）已落地，
-> M4 标准库第一片（碰撞/空间哈希/瓦片/相机/动画）与评测任务集（可配置场景 + `niantu eval` + 11 任务）已落地，
+> M4 标准库第一片（碰撞/空间哈希/瓦片/相机/动画）与评测任务集（可配置场景 + `niantu eval` + 15 任务）已落地，
 > 文本命令（内置点阵字体）与音频命令（`PlayCue` 管道 + SDL3 WAV 后端）已落地，
 > 纹理与精灵表（`Niantu.Assets` 多格式图像解码 + 双渲染器最近邻采样逐像素一致）已落地。
 > 项目位于 `F:\projects\Niantu\`。
@@ -12,7 +12,7 @@
 > 已实现且通过测试：固定步长 tick、World/ECS、组件 schema（**Roslyn source generator 生成**）、
 > 确定性 RNG、JSON 快照与 FNV-1a 状态哈希（规范字节有冻结测试）、输入脚本回放、watch 停止条件、
 > `--get` 路径查询、事件因果链（`why-died`）、不可变 draw list、软件参考渲染器（PNG + 实体 ID buffer）、
-> `run` / `replay` / `events` / `describe` / `eval` 五个 CLI 命令、一个可玩的 headless 示例游戏和 43 个自测。
+> `run` / `replay` / `events` / `describe` / `eval` 五个 CLI 命令、一个可玩的 headless 示例游戏和 44 个自测。
 > M2：SDL3 窗口 + 键盘/手柄动作映射（`ActionMap`）+ 固定 tick 循环（`TickClock`）+ 窗口宿主
 > `niantu-play`（实时输入按生效 tick 录制为回放文件，`niantu replay` 校验同哈希）+
 > `Sdl3Renderer` 消费同一 draw list 并与 `SoftwareRenderer` 帧级对齐（读回像素断言）；
@@ -219,12 +219,13 @@ Niantu/
     Niantu.Platform.SDL3/        Sdl3Platform（窗口/事件泵: 键盘/手柄/鼠标/触摸）, Sdl3Renderer（DrawList → SDL 渲染, 读回）,
                                  TickClock；唯一引用 ppy.SDL3-CS 与 unsafe 的地方
     Niantu.Demo/                   Components, Systems (5 个), DemoGame (populate/extract/diagnose/why-died)
+    Niantu.Games/                  游戏注册表（IGame/GameCatalog，编译期静态表）+ Breakout（动作）+ Sokoban（解谜）
     Niantu.Play/                   窗口宿主 niantu-play：固定 tick 循环 + 实时输入录制 + 回放文件输出
     Niantu.Debug/                  常驻调试服务 niantu-debug：JSON-RPC 2.0（debug/*）+ MCP 工具层 + 崩溃包
     Niantu.Eval/                  评测任务：TaskSpec（任务 JSON）+ TaskGrader（answer/behavior 判分）
     Niantu.Cli/                   可执行文件 `niantu`：run（含 --scenario）/ replay / describe / eval
   tests/
-    Niantu.Tests/                控制台测试程序（43 个自测；SDL 用例无显示环境时跳过）
+    Niantu.Tests/                控制台测试程序（44 个自测；SDL 用例无显示环境时跳过）
   examples/
     inputs.json / scenario.json / keymap.json
   tasks/                         自带评测任务集（9 个）+ answers.sample.json + scenarios/ + fixtures/
@@ -399,7 +400,7 @@ dotnet run --project src\Niantu.Play\Niantu.Play.csproj --no-build -- `
 dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- replay out\play.replay.json --json
 ```
 
-43 个自测覆盖：相同 seed+输入哈希一致；快照规范 JSON 往返与恢复续跑一致（含跨快照 tick 的按住输入）；
+44 个自测覆盖：相同 seed+输入哈希一致；快照规范 JSON 往返与恢复续跑一致（含跨快照 tick 的按住输入）；
 回放哈希与错误 seed 不匹配检测；watch 停在死亡 tick 且 `why-died` 三级因果链正确；watch/查询解析与错误提示；
 draw list 各类原因、软件渲染器 ID buffer 命中与 PNG 头/尺寸；输入按住语义与校验；RNG 确定性；系统固定顺序与重名拒绝；
 动作映射默认/重绑定/JSON 往返与错误；手柄按钮/轴映射语义（多来源合成同一动作、轴阈值迟滞、方向翻转、未知键忽略、v1 映射文件兼容）；`TickClock` 固定步长累加器；实时输入按生效 tick 录制后回放同哈希；
@@ -429,7 +430,7 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
 | 调试形态 | 常驻 `niantu-debug`：stdio 或 TCP（`--tcp PORT`，多客户端共享会话注册表）JSON-RPC 2.0（`debug/*`，含 `sessions`/`close` 多会话路由）+ MCP 工具层（19 工具）+ 崩溃包；断点：watch（`&&` 合取）+ 事件断点（`stopOnEvent`）+ `untilTick`；一次性 CLI 仍在 | 尚无调试 UI、条件命中断点（忽略次数等）；编辑器将来也只是这套协议的客户端 |
 | 事件日志 | **已销账（2026-12-22）**：内存列表，环形上限 10 万（`DroppedCount` 如实汇报丢弃数），不进快照；`run --events-out` 落盘（规范 JSON + FNV-1a 日志哈希 + byType/bySource 聚合）、`run --events-in` 回灌校验（首个分歧 tick 即报，exit 3 `events_mismatch`）、`niantu events` 离线聚合/过滤（`--type`/`--source`/`--tick-from`/`--tick-to`/`--limit`） | 崩溃包落盘、事件分页尚未做 |
 | 标准库 | `Niantu.Std2D`：通用组件（Position/Size/Sprite/Velocity/Camera/Animator/Text/TextureRef）、确定性碰撞（AABB/圆/瓦片 + 最小推出、平局固定轴序）、`SpatialHash`（查询结果排序去重，与插入序无关）、瓦片资源（含快照 codec）、相机帧提取、文本命令（内置点阵字体，全渲染器共享字形展开、帧级逐像素一致）、纹理与精灵表（零依赖 PNG 解码 + 最近邻采样双渲染器逐像素一致）、音频命令（`TickContext.PlayCue` → 会话 drain → `IAudio`，瞬态不进哈希）、`MovementSystem`/`AnimationSystem`/`ParticleSystem`（生命周期 + 速度推进）、动画帧/完成事件；字段注释进 `describe`；Demo 已迁移到标准库组件（哈希零漂移） | PNG 解码已升级 `Niantu.Assets`/StbImageSharp（全位面/灰度/16位/交错 + JPEG/BMP/TGA/GIF/PSD/HDR/PNM）；音频听感与 SDL3 后端已真机验证通过（2026-12-22 自检） |
-| 内容与评测 | 可配置场景（`Scenario` = 规范快照 + 系统列表，`run --scenario`）+ `niantu eval` 任务判分（answer/behavior/session 三类、17 种 check：运行态 + 性能预算 + 会话轨迹）+ 自带 11 任务与修复闭环验证 | 场景不带随机生成器（RNG 状态随快照给定）；墙钟类 check（duration/throughput）是宽松容错，机器间会有波动 |
+| 内容与评测 | 可配置场景（`Scenario` = 规范快照 + 系统列表，`run --scenario`）+ `niantu eval` 任务判分（answer/behavior/session 三类、17 种 check：运行态 + 性能预算 + 会话轨迹）+ 自带 15 任务（含 Breakout/Sokoban 游戏任务）与修复闭环验证 | 场景不带随机生成器（RNG 状态随快照给定）；墙钟类 check（duration/throughput）是宽松容错，机器间会有波动 |
 | 渲染 | `Sdl3Renderer` 消费同一 `DrawList`（SDL_Renderer，本机 `direct3d11` 后端），与 `SoftwareRenderer` 帧级对齐（不透明/文本/纹理帧逐像素相等、半透明容差 ≤2，共享字形展开与最近邻采样规则）；逻辑视口可整数缩放（`SDL_LOGICAL_PRESENTATION_INTEGER_SCALE`）；**golden 帧库**（`golden/`：6 帧冻结 PNG + `manifest.json` 帧哈希，`NIANTU_UPDATE_GOLDEN=1` 再生）；**渲染诊断**（`RenderStats`：submitMs/commands/texturedQuads/textRuns/glyphRects/drawCalls，进 `--json`）+ 帧哈希 `frameHash` | 无遮挡剔除；GPU 耗时未测（无 timer query）；`--shot-scale` 整数放大已支持（1..16） |
 | NativeAOT | **已完成（2026-12-22）**：`niantu-play`/`niantu`/`niantu-debug` 三入口 AOT 发布成功（VS Build Tools 2026 C++ 工作负载 + Windows SDK 10.0.26100，全链路 0 条 IL/裁剪警告、无任何压制）；验证矩阵全绿：AOT 二进制运行哈希 = JIT 冻结值（`56807fc7fc3d1707`/`3540e32c5b1fd5ae`）、AOT 快照与 describe 输出对 JIT 逐字节一致、AOT↔JIT 回放互认、AOT 调试服务停点哈希一致 | 发布命令 `dotnet publish <proj> -c Release -r win-x64 -p:PublishAot=true -p:WarningsNotAsErrors=NU1903`；唯一残留：SDK 10.0.201 自带 `Microsoft.DotNet.ILCompiler` 10.0.5 被 NuGet audit 标记（GHSA-p3jp-9v83-76w9），显式钉版本会破坏 SDK AOT 集成（已验证），升级 SDK 后可去掉该开关 |
 | 回放起点 | **已销账（2026-12-22）**：中段录制/回放（`run --from-snapshot X --record` 携带 `StartSnapshot`，快照起点复现同哈希）、中途检查点（`--checkpoints N` 写入 ReplayFile，`niantu replay` 逐点校验哈希、首个漂移 tick 即报）、动作/指针/模拟三类输入流全量入文件 | 无 |
@@ -476,7 +477,7 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
   （`duration`/`throughput`/`event-budget`/`frame-stats`；确定性预算为主、墙钟宽松容错）；
   新增 `debug/frame-stats`（渲染诊断 + 帧哈希）；自带任务 9 → 11（`session-debug-ghost`、`perf-tick-budget`）。
   已完成（2026-12-21 后半）：可配置场景（`Scenario` = 规范快照 + 系统列表，`run --scenario`）、
-  评测任务集（`niantu eval`：answer/behavior/session 三类、17 种 check、自带 11 任务含故意留 bug 的修复任务，
+  评测任务集（`niantu eval`：answer/behavior/session 三类、17 种 check、自带 15 任务含故意留 bug 的修复任务，
   "修完 bug 重跑 eval 变绿"闭环已验证）。
   已完成（2026-12-22）：CLI `--json` 回归测试；文本命令（内置 8×8 点阵字体 `BitmapFont`，`Text` 组件 +
   `TextCommand`，全渲染器共享字形展开、帧级逐像素一致）；音频命令（`TickContext.PlayCue` →

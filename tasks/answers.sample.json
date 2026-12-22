@@ -6,6 +6,7 @@
     "answer-offscreen-reason": "Offscreen",
     "answer-pixel-owner": "player",
     "answer-hp-at-200": 10,
+    "breakout-score-300": 10,
     "session-debug-ghost": [
       { "method": "debug/start", "params": { "seed": 42 }, "result": { "ok": true, "tick": 0 } },
       { "method": "debug/state", "result": { "tick": 0, "playerHp": 10, "entityCount": 9 } },

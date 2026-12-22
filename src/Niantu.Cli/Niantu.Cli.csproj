@@ -10,5 +10,6 @@
     <ProjectReference Include="..\Niantu.Std2D\Niantu.Std2D.csproj" />
     <ProjectReference Include="..\Niantu.Eval\Niantu.Eval.csproj" />
     <ProjectReference Include="..\Niantu.Demo\Niantu.Demo.csproj" />
+    <ProjectReference Include="..\Niantu.Games\Niantu.Games.csproj" />
   </ItemGroup>
 </Project>

@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Text;
 using System.Text.Json;
 using Niantu.Core;
+using Niantu.Games;
 using Niantu.Headless;
 
 namespace Niantu.Debug;
@@ -149,7 +150,7 @@ public sealed class DebugProtocol
         {
             if (!_sessions.TryGetValue(id, out var session))
             {
-                session = new DebugSession();
+                session = new DebugSession(ReadGame(parameters));
                 _sessions[id] = session;
             }
             return session;
@@ -157,6 +158,21 @@ public sealed class DebugProtocol
 
         id = _current ?? NewSession();
         return _sessions[id];
+    }
+
+    /// <summary>Optional per-session game binding ("gameId"); null selects the default.</summary>
+    private static IGame? ReadGame(JsonElement? parameters)
+    {
+        if (parameters is not { } p) return null;
+        if (!p.TryGetProperty("gameId", out var element) || element.ValueKind != JsonValueKind.String) return null;
+        var gameId = element.GetString();
+        if (string.IsNullOrEmpty(gameId)) return null;
+        return GameCatalog.TryFind(gameId, out var game)
+            ? game
+            : throw new DebugException(
+                "invalid_params",
+                $"unknown game '{gameId}'; built-in games: {string.Join(", ", GameCatalog.All.Select(g => g.Id))}",
+                -32602);
     }
 
     private static bool TryGetSessionId(JsonElement? parameters, out string id)

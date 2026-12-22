@@ -7,6 +7,7 @@
     <Project Path="src/Niantu.Core/Niantu.Core.csproj" />
     <Project Path="src/Niantu.Eval/Niantu.Eval.csproj" />
     <Project Path="src/Niantu.Demo/Niantu.Demo.csproj" />
+    <Project Path="src/Niantu.Games/Niantu.Games.csproj" />
     <Project Path="src/Niantu.Headless/Niantu.Headless.csproj" />
     <Project Path="src/Niantu.Input/Niantu.Input.csproj" />
     <Project Path="src/Niantu.Platform.SDL3/Niantu.Platform.SDL3.csproj" />

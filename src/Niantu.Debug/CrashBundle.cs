@@ -1,6 +1,6 @@
 using System.Text.Json;
 using Niantu.Core;
-using Niantu.Demo;
+using Niantu.Games;
 using Niantu.Headless;
 
 namespace Niantu.Debug;
@@ -16,19 +16,20 @@ public static class CrashBundleBuilder
 
     public static Dictionary<string, object?> Build(
         HeadlessSession session,
+        IGame game,
         ulong seed,
         IReadOnlyList<string> watches,
         IReadOnlyList<InputEvent> effectiveInputs)
     {
         var snapshot = session.ExportSnapshot();
-        var whyDied = DemoGame.WhyDied(session.Events);
+        var whyDied = CausalChain.WhyDied(session.Events);
 
         return new Dictionary<string, object?>
         {
             ["version"] = new Dictionary<string, object?>
             {
                 ["engine"] = "niantu " + EngineVersion,
-                ["game"] = DemoGame.Id,
+                ["game"] = game.Id,
                 ["format"] = 1
             },
             ["environment"] = new Dictionary<string, object?>
@@ -36,17 +37,7 @@ public static class CrashBundleBuilder
                 ["runtime"] = Environment.Version.ToString(),
                 ["os"] = Environment.OSVersion.Platform.ToString()
             },
-            ["state"] = new Dictionary<string, object?>
-            {
-                ["seed"] = seed,
-                ["tick"] = snapshot.Tick,
-                ["hash"] = SnapshotSerializer.HashHex(snapshot),
-                ["playerHp"] = PlayerHp(session.World),
-                ["score"] = session.World.GetResource<int>("score"),
-                ["entityCount"] = session.World.EntityCount,
-                ["eventCount"] = session.Events.Events.Count,
-                ["heldActions"] = snapshot.HeldActions
-            },
+            ["state"] = State(game, session, snapshot, seed),
             ["watches"] = watches.Select(watch => (object?)watch).ToList(),
             ["snapshot"] = JsonDocument.Parse(SnapshotSerializer.ToJson(snapshot)).RootElement.Clone(),
             ["inputs"] = effectiveInputs
@@ -93,9 +84,22 @@ public static class CrashBundleBuilder
         File.WriteAllText(fullPath, JsonOutput.Write(bundle, indented: true));
     }
 
-    private static int PlayerHp(World world)
+    private static Dictionary<string, object?> State(
+        IGame game,
+        HeadlessSession session,
+        WorldSnapshot snapshot,
+        ulong seed)
     {
-        var player = world.FindByName("player");
-        return world.TryGet<Health>(player, out var health) ? health.Hp : 0;
+        var state = new Dictionary<string, object?>
+        {
+            ["seed"] = seed,
+            ["tick"] = snapshot.Tick,
+            ["hash"] = SnapshotSerializer.HashHex(snapshot),
+            ["entityCount"] = session.World.EntityCount,
+            ["eventCount"] = session.Events.Events.Count,
+            ["heldActions"] = snapshot.HeldActions
+        };
+        foreach (var pair in game.Summary(session.World)) state[pair.Key] = pair.Value;
+        return state;
     }
 }

@@ -6,6 +6,7 @@ using Niantu.Abstractions;
 using Niantu.Core;
 using Niantu.Debug;
 using Niantu.Eval;
+using Niantu.Games;
 using Niantu.Assets;
 using Niantu.Headless;
 using Niantu.Input;
@@ -64,7 +65,8 @@ internal static class Program
             ("cli json: error envelope and stable error codes", CliErrorEnvelope),
             ("cli json: replay verification and mismatch exit codes", CliReplayShapes),
             ("replay: mid-run start, checkpoint verification and full input streams", ReplayMidRunAndCheckpoints),
-            ("events: export, import verification and offline aggregate", EventsLogRoundtrip)
+            ("events: export, import verification and offline aggregate", EventsLogRoundtrip),
+            ("games: registry, deterministic runs and the sokoban solve", GameCatalogAndGames)
         };
 
         var passed = 0;
@@ -1057,21 +1059,23 @@ internal static class Program
         var tasksDir = Path.Combine(root, "tasks");
 
         var tasks = TaskSpec.Load(tasksDir);
-        AssertEqual(11, tasks.Count, "task count");
-        AssertEqual(6, tasks.Count(task => task.Kind == "answer"), "answer task count");
+        AssertEqual(15, tasks.Count, "task count");
+        AssertEqual(7, tasks.Count(task => task.Kind == "answer"), "answer task count");
         AssertEqual(1, tasks.Count(task => task.Kind == "session"), "session task count");
+        AssertEqual(4, tasks.Count(task => task.Game == "niantu.games.breakout" || task.Game == "niantu.games.sokoban"),
+            "game-bound task count");
 
         var answers = TaskGrader.LoadAnswers(Path.Combine(tasksDir, "answers.sample.json"));
         var report = TaskGrader.Grade(tasks, answers);
-        AssertEqual(10, (int)report["passed"]!, "passed with sample answers");
+        AssertEqual(14, (int)report["passed"]!, "passed with sample answers");
         AssertEqual(1, (int)report["failed"]!, "the seeded bug task fails until fixed (by design)");
         AssertEqual(0, (int)report["unanswered"]!, "unanswered");
         Assert(!(bool)report["ok"]!, "suite is not ok while the bug task fails");
-        AssertEqual("passed", TaskStatus(report, 10), "session task grades the sample transcript");
+        AssertEqual("passed", TaskStatus(report, 12), "session task grades the sample transcript");
 
         var blank = TaskGrader.Grade(tasks);
-        AssertEqual(7, (int)blank["unanswered"]!, "answer and session tasks are unanswered without answers");
-        AssertEqual(3, (int)blank["passed"]!, "behaviour tasks are graded without answers");
+        AssertEqual(8, (int)blank["unanswered"]!, "answer and session tasks are unanswered without answers");
+        AssertEqual(6, (int)blank["passed"]!, "behaviour tasks are graded without answers");
         AssertEqual(1, (int)blank["failed"]!, "the bug task still fails");
 
         var wrong = new Dictionary<string, JsonElement?>
@@ -1080,7 +1084,7 @@ internal static class Program
         };
         var wrongReport = TaskGrader.Grade(tasks, wrong);
         AssertEqual(2, (int)wrongReport["failed"]!, "wrong answer fails on top of the bug task");
-        AssertEqual(6, (int)wrongReport["unanswered"]!, "the rest stay unanswered");
+        AssertEqual(7, (int)wrongReport["unanswered"]!, "the rest stay unanswered");
 
         var badTranscript = new Dictionary<string, JsonElement?>
         {
@@ -1999,6 +2003,88 @@ internal static class Program
         {
             Directory.Delete(outDir, recursive: true);
         }
+    }
+
+    private static void GameCatalogAndGames()
+    {
+        // Registry: three built-in games, the demo stays the default.
+        AssertEqual(3, GameCatalog.All.Count, "built-in games");
+        AssertEqual("niantu.demo.slimes", GameCatalog.Default.Id, "default game");
+        AssertEqual("niantu.games.breakout", GameCatalog.Find("niantu.games.breakout").Id, "breakout registered");
+        AssertThrows<KeyNotFoundException>(() => GameCatalog.Find("no.such.game"));
+
+        // Breakout: a no-input run is deterministic and plays by itself.
+        var breakout = GameCatalog.Find("niantu.games.breakout");
+        var breakoutWorld = breakout.CreateWorld();
+        breakout.Populate(breakoutWorld);
+        var breakoutSession = new HeadlessSession(
+            breakoutWorld, breakout.CreateSchedule(), new InputScript(), startTick: 0, seed: 0);
+        var breakoutResult = breakoutSession.Run(new RunOptions { UntilTick = 300 });
+        AssertEqual("125ec3632a10b5ff", breakoutResult.FinalHash, "breakout determinism");
+        var breakoutSummary = breakout.Summary(breakoutWorld);
+        AssertEqual(10, (int)breakoutSummary["score"]!, "breakout score");
+        AssertEqual(1, (int)breakoutSummary["lives"]!, "breakout lives");
+        AssertEqual(22, (int)breakoutSummary["bricksLeft"]!, "breakout bricks left");
+
+        // Sokoban: an idle run is deterministic.
+        var sokoban = GameCatalog.Find("niantu.games.sokoban");
+        var idleWorld = sokoban.CreateWorld();
+        sokoban.Populate(idleWorld);
+        var idleSession = new HeadlessSession(
+            idleWorld, sokoban.CreateSchedule(), new InputScript(), startTick: 0, seed: 0);
+        var idleResult = idleSession.Run(new RunOptions { UntilTick = 50 });
+        AssertEqual("e07efd6e2abc0f75", idleResult.FinalHash, "sokoban idle determinism");
+
+        // Sokoban: the scripted twelve-tap solve pushes both boxes on target.
+        var taps = new[]
+        {
+            "move.left", "move.left", "move.up", "move.up", "move.down", "move.down",
+            "move.right", "move.right", "move.right", "move.right", "move.up", "move.up"
+        };
+        var solve = new InputScript();
+        for (var i = 0; i < taps.Length; i++)
+        {
+            solve.Events.Add(new InputEvent { Tick = i + 1, Action = taps[i], Down = true });
+            solve.Events.Add(new InputEvent { Tick = i + 2, Action = taps[i], Down = false });
+        }
+        var solveWorld = sokoban.CreateWorld();
+        sokoban.Populate(solveWorld);
+        var solveSession = new HeadlessSession(
+            solveWorld, sokoban.CreateSchedule(), solve, startTick: 0, seed: 0);
+        var solveResult = solveSession.Run(new RunOptions { UntilTick = 20 });
+        AssertEqual("105393cbb96c4be3", solveResult.FinalHash, "sokoban solve determinism");
+        var solveSummary = sokoban.Summary(solveWorld);
+        AssertEqual(12, (int)solveSummary["moves"]!, "solve moves");
+        AssertEqual(1, (int)solveSummary["solved"]!, "solve solved");
+        AssertEqual(2, (int)solveSummary["boxesOnTargets"]!, "solve boxes on targets");
+
+        // CLI wiring: --game dispatches, unknown games carry a stable code.
+        var run = RunCli("run", "--game", "niantu.games.breakout", "--ticks", "30", "--seed", "0", "--json");
+        AssertEqual(0, run.ExitCode, "breakout cli run exit code");
+        var runJson = JsonDocument.Parse(run.StdOut).RootElement;
+        AssertEqual("niantu.games.breakout", runJson.GetProperty("game").GetString(), "cli game id");
+        Assert(runJson.TryGetProperty("bricksLeft", out _), "cli merges game summary fields");
+        AssertEqual(false, runJson.TryGetProperty("playerHp", out _), "no demo fields for other games");
+
+        var unknown = RunCli("run", "--game", "no.such.game", "--ticks", "30", "--json");
+        AssertEqual(
+            "unsupported_game",
+            JsonDocument.Parse(unknown.StdOut).RootElement.GetProperty("error").GetProperty("code").GetString(),
+            "unknown game error code");
+
+        var describe = RunCli("describe", "--game", "niantu.games.sokoban", "--json");
+        var describeJson = JsonDocument.Parse(describe.StdOut).RootElement;
+        AssertEqual("niantu.games.sokoban", describeJson.GetProperty("game").GetString(), "describe follows --game");
+        AssertEqual(3, describeJson.GetProperty("games").GetArrayLength(), "describe lists every game");
+
+        // Eval tasks bind to a game and reject unknown ones at load time.
+        var task = TaskSpec.FromJson(
+            "{\"id\":\"t\",\"kind\":\"behavior\",\"game\":\"niantu.games.sokoban\"," +
+            "\"checks\":[{\"type\":\"final-hash\",\"expect\":\"0123456789abcdef\"}]}", "<memory>");
+        AssertEqual("niantu.games.sokoban", task.Game, "task game binding");
+        AssertThrows<InvalidDataException>(() => TaskSpec.FromJson(
+            "{\"id\":\"t\",\"game\":\"no.such.game\"," +
+            "\"checks\":[{\"type\":\"final-hash\",\"expect\":\"0123456789abcdef\"}]}", "<memory>"));
     }
 
     private static (int ExitCode, string StdOut, string StdErr) RunCli(params string[] args)

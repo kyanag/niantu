@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Niantu.Games;
 using Niantu.Headless;
 
 namespace Niantu.Eval;
@@ -22,6 +23,8 @@ public sealed class TaskSpec
     public string Id { get; private set; } = string.Empty;
     public string Kind { get; private set; } = "behavior";
     public string Prompt { get; private set; } = string.Empty;
+    /// <summary>Built-in game this task runs against (default: the demo game).</summary>
+    public string Game { get; private set; } = string.Empty;
     public ulong Seed { get; private set; }
     public InputScript? Inputs { get; private set; }
     public Scenario? Scenario { get; private set; }
@@ -73,6 +76,7 @@ public sealed class TaskSpec
                 Id = RequireString(root, "id", source),
                 Kind = OptionalString(root, "kind") ?? "behavior",
                 Prompt = OptionalString(root, "prompt") ?? "",
+                Game = OptionalString(root, "game") ?? GameCatalog.Default.Id,
                 Seed = root.TryGetProperty("seed", out var seed) ? seed.GetUInt64() : 0UL,
                 UntilTick = root.TryGetProperty("untilTick", out var untilTick) ? untilTick.GetInt32() : null,
                 StopWhen = OptionalString(root, "stopWhen")
@@ -80,6 +84,10 @@ public sealed class TaskSpec
 
             if (task.Kind is not ("answer" or "behavior" or "session"))
                 throw new InvalidDataException($"{source}: kind must be 'answer', 'behavior' or 'session'");
+
+            if (!GameCatalog.TryFind(task.Game, out _))
+                throw new InvalidDataException(
+                    $"{source}: unknown game '{task.Game}'; built-in games: {string.Join(", ", GameCatalog.All.Select(g => g.Id))}");
 
             if (root.TryGetProperty("inputs", out var inputs))
                 task.Inputs = ReadInputs(inputs, source);

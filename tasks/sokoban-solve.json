@@ -1,0 +1,39 @@
+{
+  "id": "sokoban-solve",
+  "kind": "behavior",
+  "game": "niantu.games.sokoban",
+  "prompt": "Sokoban 内置关卡可解：按脚本把两个箱子推上目标后，solved 资源为 1、moves 为 12。改动推箱或胜利判定后此任务应保持通过。",
+  "seed": 0,
+  "untilTick": 20,
+  "inputs": [
+    { "tick": 1, "action": "move.left", "down": true },
+    { "tick": 2, "action": "move.left", "down": false },
+    { "tick": 2, "action": "move.left", "down": true },
+    { "tick": 3, "action": "move.left", "down": false },
+    { "tick": 3, "action": "move.up", "down": true },
+    { "tick": 4, "action": "move.up", "down": false },
+    { "tick": 4, "action": "move.up", "down": true },
+    { "tick": 5, "action": "move.up", "down": false },
+    { "tick": 5, "action": "move.down", "down": true },
+    { "tick": 6, "action": "move.down", "down": false },
+    { "tick": 6, "action": "move.down", "down": true },
+    { "tick": 7, "action": "move.down", "down": false },
+    { "tick": 7, "action": "move.right", "down": true },
+    { "tick": 8, "action": "move.right", "down": false },
+    { "tick": 8, "action": "move.right", "down": true },
+    { "tick": 9, "action": "move.right", "down": false },
+    { "tick": 9, "action": "move.right", "down": true },
+    { "tick": 10, "action": "move.right", "down": false },
+    { "tick": 10, "action": "move.right", "down": true },
+    { "tick": 11, "action": "move.right", "down": false },
+    { "tick": 11, "action": "move.up", "down": true },
+    { "tick": 12, "action": "move.up", "down": false },
+    { "tick": 12, "action": "move.up", "down": true },
+    { "tick": 13, "action": "move.up", "down": false }
+  ],
+  "checks": [
+    { "type": "final-hash", "expect": "105393cbb96c4be3" },
+    { "type": "query", "path": "solved", "expect": 1 },
+    { "type": "query", "path": "moves", "expect": 12 }
+  ]
+}

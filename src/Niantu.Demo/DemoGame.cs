@@ -99,15 +99,22 @@ public static class DemoGame
         FrameExtractor.Diagnose(world, frame, entityName);
 
     /// <summary>Causal chain (root cause first) for the latest player death, if any.</summary>
-    public static IReadOnlyList<SimEvent>? WhyDied(EventTrace trace, string target = "player")
+    public static IReadOnlyList<SimEvent>? WhyDied(EventTrace trace, string target = "player") =>
+        CausalChain.WhyDied(trace, target);
+
+    /// <summary>Player hit points (0 when the player is gone).</summary>
+    public static int PlayerHp(World world)
     {
-        SimEvent? died = null;
-        foreach (var simEvent in trace.Events)
-        {
-            if (simEvent.Type == "died" && simEvent.Source == target) died = simEvent;
-        }
-        return died is null ? null : trace.Chain(died.Id);
+        var player = world.FindByName("player");
+        return !player.IsNone && world.TryGet<Health>(player, out var health) ? health.Hp : 0;
     }
+
+    /// <summary>Game-specific summary fields merged into machine output.</summary>
+    public static Dictionary<string, object?> Summary(World world) => new()
+    {
+        ["playerHp"] = PlayerHp(world),
+        ["score"] = world.GetResource<int>("score")
+    };
 
     /// <summary>Thin wrapper kept for the demo systems; the geometry lives in Niantu.Std2D.</summary>
     public static bool Overlaps(in Position aPosition, in Size aSize, in Position bPosition, in Size bSize) =>
