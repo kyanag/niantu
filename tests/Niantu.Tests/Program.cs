@@ -74,7 +74,8 @@ internal static class Program
             ("math: simulation surface is transcendental-free with locked hashes", MathContract),
             ("debug: frame diff and replay batch tools", FrameDiffAndReplayBatch),
             ("debug: start binds gameId on default and named sessions", StartGameBinding),
-            ("eval: blind bank hides answers and work-dir grades edits", BlindBankAndWorkDir)
+            ("eval: blind bank hides answers and work-dir grades edits", BlindBankAndWorkDir),
+            ("eval: grading follows ground truth, not the static key", GradingFollowsGroundTruth)
         };
 
         var passed = 0;
@@ -1067,15 +1068,15 @@ internal static class Program
         var tasksDir = Path.Combine(root, "tasks");
 
         var tasks = TaskSpec.Load(tasksDir);
-        AssertEqual(30, tasks.Count, "task count");
+        AssertEqual(32, tasks.Count, "task count");
         AssertEqual(12, tasks.Count(task => task.Kind == "answer"), "answer task count");
         AssertEqual(3, tasks.Count(task => task.Kind == "session"), "session task count");
-        AssertEqual(16, tasks.Count(task => task.Game == "niantu.games.breakout" || task.Game == "niantu.games.sokoban"),
+        AssertEqual(17, tasks.Count(task => task.Game == "niantu.games.breakout" || task.Game == "niantu.games.sokoban"),
             "game-bound task count");
 
         var answers = TaskGrader.LoadAnswers(Path.Combine(tasksDir, "answers.sample.json"));
         var report = TaskGrader.Grade(tasks, answers);
-        AssertEqual(27, (int)report["passed"]!, "passed with sample answers");
+        AssertEqual(29, (int)report["passed"]!, "passed with sample answers");
         AssertEqual(3, (int)report["failed"]!, "the seeded bug tasks fail until fixed (by design)");
         AssertEqual(0, (int)report["unanswered"]!, "unanswered");
         Assert(!(bool)report["ok"]!, "suite is not ok while the bug tasks fail");
@@ -1083,7 +1084,7 @@ internal static class Program
 
         var blank = TaskGrader.Grade(tasks);
         AssertEqual(15, (int)blank["unanswered"]!, "answer and session tasks are unanswered without answers");
-        AssertEqual(12, (int)blank["passed"]!, "behaviour tasks are graded without answers");
+        AssertEqual(14, (int)blank["passed"]!, "behaviour tasks are graded without answers");
         AssertEqual(3, (int)blank["failed"]!, "the bug tasks still fail");
 
         var wrong = new Dictionary<string, JsonElement?>
@@ -2106,7 +2107,7 @@ internal static class Program
         var answers = TaskGrader.LoadAnswers(Path.Combine(tasksDir, "answers.sample.json"));
         var report = TaskGrader.Diagnose(tasks, answers, runs: 2);
         AssertEqual(true, (bool)report["ok"]!, "shipped bank is healthy");
-        AssertEqual(30, (int)report["tasks"]!, "bank size");
+        AssertEqual(32, (int)report["tasks"]!, "bank size");
         AssertEqual(0, ((List<object?>)report["flaky"]!).Count, "no flaky tasks");
         AssertEqual(0, ((List<object?>)report["liveness"]!).Count, "no dead checks");
         AssertEqual(0, ((List<object?>)report["duplicates"]!).Count, "no duplicate tasks");
@@ -2136,6 +2137,34 @@ internal static class Program
         }
     }
 
+    private static void GradingFollowsGroundTruth()
+    {
+        // A wrong key must not fail a correct answer: grading recomputes the
+        // ground truth and follows it; the key mismatch surfaces separately.
+        var task = TaskSpec.FromJson(
+            "{\"id\":\"t-key\",\"kind\":\"answer\",\"game\":\"niantu.demo.slimes\"," +
+            "\"seed\":0,\"untilTick\":10," +
+            "\"checks\":[{\"type\":\"query\",\"path\":\"score\",\"expect\":999}]}",
+            "t-key.json");
+
+        var right = new Dictionary<string, JsonElement?>
+        {
+            ["t-key"] = JsonDocument.Parse("0").RootElement.Clone()
+        };
+        var passed = TaskGrader.Grade(new[] { task }, right);
+        var passedResult = (Dictionary<string, object?>)((List<object?>)passed["results"]!)[0]!;
+        AssertEqual("passed", passedResult["status"], "correct answer passes despite the wrong key");
+        AssertEqual(true, passedResult["keyMismatch"], "key mismatch is surfaced");
+
+        var wrong = new Dictionary<string, JsonElement?>
+        {
+            ["t-key"] = JsonDocument.Parse("5").RootElement.Clone()
+        };
+        var failed = TaskGrader.Grade(new[] { task }, wrong);
+        var failedResult = (Dictionary<string, object?>)((List<object?>)failed["results"]!)[0]!;
+        AssertEqual("failed", failedResult["status"], "wrong answer fails against the ground truth");
+    }
+
     private static void BlindBankAndWorkDir()
     {
         var root = FindRepoRoot();
@@ -2153,6 +2182,31 @@ internal static class Program
             Assert(sample.All(c => c < 128), "blind bank prompts are ASCII-escaped");
             Assert(!File.Exists(Path.Combine(outDir, "answers.sample.json")), "blind bank hides the sample key");
             Assert(File.Exists(Path.Combine(outDir, "scenarios", "ghost-bug.json")), "blind bank ships the work surface");
+
+            // 3) Work-product surfaces ship as starting states, never as the
+            //    bank's reference solution.
+            var stub = File.ReadAllText(Path.Combine(outDir, "fixtures", "creative-script-sokoban.inputs.json"));
+            Assert(!stub.Contains("move.left"), "answer surface ships as an empty stub");
+            using (var shipped = JsonDocument.Parse(
+                       File.ReadAllText(Path.Combine(outDir, "scenarios", "creative-ghost.json"))))
+            {
+                var ghost = shipped.RootElement
+                    .GetProperty("snapshot")
+                    .GetProperty("Entities")
+                    .EnumerateArray()
+                    .First(entity => entity
+                        .GetProperty("Components")
+                        .GetProperty("Name")
+                        .GetProperty("Value")
+                        .GetString() == "ghost");
+                AssertEqual(
+                    0,
+                    ghost.GetProperty("Components").GetProperty("Size").GetProperty("W").GetInt32(),
+                    "scenario surface ships the starting state, not the reference");
+            }
+            Assert(
+                !File.Exists(Path.Combine(outDir, "scenarios", "creative-ghost.json.base")),
+                "starting states ship under the scenario path only");
 
             // 2) The work root shadows scenario resolution: an edited copy
             //    grades green against the authoritative checks.

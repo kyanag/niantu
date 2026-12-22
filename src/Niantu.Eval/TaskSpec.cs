@@ -29,6 +29,12 @@ public sealed class TaskSpec
     public string Game { get; private set; } = string.Empty;
     public ulong Seed { get; private set; }
     public InputScript? Inputs { get; private set; }
+    /// <summary>
+    /// Work-product surface: relative path of the input script the agent
+    /// supplies (creative tasks). With a work root the work copy wins; the
+    /// bank's reference never leaks into grading.
+    /// </summary>
+    public string? AnswerFile { get; private set; }
     public Scenario? Scenario { get; private set; }
     public int? UntilTick { get; private set; }
     public string? StopWhen { get; private set; }
@@ -91,8 +97,17 @@ public sealed class TaskSpec
                 throw new InvalidDataException(
                     $"{source}: unknown game '{task.Game}'; built-in games: {string.Join(", ", GameCatalog.All.Select(g => g.Id))}");
 
-            if (root.TryGetProperty("inputs", out var inputs))
+            var hasInputs = root.TryGetProperty("inputs", out var inputs);
+            var hasAnswerFile = root.TryGetProperty("answerFile", out var answerFile);
+            if (hasInputs && hasAnswerFile)
+                throw new InvalidDataException($"{source}: 'answerFile' and inline 'inputs' are mutually exclusive");
+            if (hasInputs)
                 task.Inputs = ReadInputs(inputs, source);
+            if (hasAnswerFile)
+            {
+                task.AnswerFile = RequireString(root, "answerFile", source);
+                task.Inputs = ReadAnswerFile(task.AnswerFile, source);
+            }
             if (root.TryGetProperty("scenario", out var scenario))
                 task.Scenario = ReadScenario(scenario, source);
 
@@ -145,6 +160,16 @@ public sealed class TaskSpec
             ? Scenario.Load(Resolve(source, scenario.GetString()!))
             : Scenario.FromJson(scenario.GetRawText(), source);
 
+    private static InputScript ReadAnswerFile(string relative, string source)
+    {
+        // The answer surface is the work copy when a work root is set: a
+        // missing file means "no answer", never the bank's reference.
+        var path = WorkRoot is not null
+            ? Path.GetFullPath(Path.Combine(WorkRoot, relative))
+            : Resolve(source, relative);
+        return File.Exists(path) ? InputScript.FromJson(File.ReadAllText(path), path) : new InputScript();
+    }
+
     private static string Resolve(string source, string relative)
     {
         if (source == "<memory>" || Path.IsPathRooted(relative)) return relative;
@@ -185,12 +210,21 @@ public sealed class TaskSpec
             : Directory.GetFiles(bankDir, "*.json");
 
         Directory.CreateDirectory(outDir);
+        var answerFiles = new List<string>();
+        var scenarioSurfaces = new List<string>();
         foreach (var file in files)
         {
             var name = Path.GetFileName(file);
             if (string.Equals(name, "answers.sample.json", StringComparison.OrdinalIgnoreCase)) continue;
 
             var root = JsonNode.Parse(File.ReadAllText(file))!.AsObject();
+            if (root["answerFile"] is JsonValue answerFile && answerFile.TryGetValue<string?>(out var relative) &&
+                !string.IsNullOrEmpty(relative))
+                answerFiles.Add(relative!);
+            if (root["scenario"] is JsonValue scenarioSurface &&
+                scenarioSurface.TryGetValue<string?>(out var scenarioRelative) &&
+                !string.IsNullOrEmpty(scenarioRelative))
+                scenarioSurfaces.Add(scenarioRelative!);
             if (root["checks"] is JsonArray checkArray)
             {
                 foreach (var check in checkArray)
@@ -213,10 +247,31 @@ public sealed class TaskSpec
             Directory.CreateDirectory(to);
             foreach (var file in Directory.GetFiles(from, "*", SearchOption.AllDirectories))
             {
+                // "*.base" files are the starting states of creative scenario
+                // tasks; they replace the reference at the scenario path below.
+                if (file.EndsWith(".base", StringComparison.OrdinalIgnoreCase)) continue;
                 var target = Path.Combine(to, Path.GetRelativePath(from, file));
                 Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                 File.Copy(file, target, overwrite: true);
             }
+        }
+
+        // Work-product surfaces ship as stubs/starting states (written after
+        // the fixture copies so the bank's reference never leaves the bank).
+        foreach (var relative in answerFiles)
+        {
+            var stubPath = Path.Combine(outDir, relative);
+            Directory.CreateDirectory(Path.GetDirectoryName(stubPath)!);
+            File.WriteAllText(stubPath, "{\"events\":[]}", new UTF8Encoding(false));
+        }
+
+        foreach (var relative in scenarioSurfaces)
+        {
+            var basePath = Path.Combine(bankDir, relative + ".base");
+            if (!File.Exists(basePath)) continue;
+            var target = Path.Combine(outDir, relative);
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(basePath, target, overwrite: true);
         }
     }
 

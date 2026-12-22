@@ -1,0 +1,13 @@
+{
+  "id": "creative-script-sokoban",
+  "kind": "behavior",
+  "game": "niantu.games.sokoban",
+  "prompt": "创作题（写脚本）：解开 Sokoban 默认关卡。把你的输入脚本写进 fixtures/creative-script-sokoban.inputs.json（JSON 形如 {\"events\":[{\"tick\":1,\"action\":\"move.left\",\"down\":true}, ...]}，动作与按下/抬起语义同 CLI --input）。要求：solved=1 且 moves <= 14。任意解法均可，不必与标准 12 步相同。",
+  "seed": 0,
+  "untilTick": 40,
+  "answerFile": "fixtures/creative-script-sokoban.inputs.json",
+  "checks": [
+    { "type": "state", "path": "solved", "op": "==", "value": 1, "expect": true },
+    { "type": "state", "path": "moves", "op": "<=", "value": 14, "expect": true }
+  ]
+}

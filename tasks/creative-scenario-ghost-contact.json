@@ -1,0 +1,14 @@
+{
+  "id": "creative-scenario-ghost-contact",
+  "kind": "behavior",
+  "game": "niantu.demo.slimes",
+  "prompt": "创作题（改关卡）：只改 scenarios/creative-ghost.json 这份场景（可以改实体的位置/尺寸/属性，也可以给实体增删组件；不许改代码与其他文件）。目标：让 ghost 被画出来，并且把它变成「咬人幽灵」——tick 20 前它咬到玩家一口（玩家掉血）。成功判据：ghost 被画出、player.Health.Hp < 10、ghost 造成恰好一次接触伤害。",
+  "seed": 42,
+  "untilTick": 20,
+  "scenario": "scenarios/creative-ghost.json",
+  "checks": [
+    { "type": "visibility", "entity": "ghost", "expect": "drawn" },
+    { "type": "state", "path": "player.Health.Hp", "op": "<", "value": 10, "expect": true },
+    { "type": "events", "eventType": "contact", "source": "ghost", "expect": 1 }
+  ]
+}

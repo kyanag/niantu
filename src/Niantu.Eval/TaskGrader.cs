@@ -89,6 +89,24 @@ public static class TaskGrader
             }
         }
 
+        // Key integrity: an answer key that disagrees with the recomputed
+        // ground truth is a broken task, not a broken agent. Grading follows
+        // the ground truth, so this is a bank health signal.
+        var keyMismatches = new List<object?>();
+        foreach (var entry in (List<object?>)firstReport!["results"]!)
+        {
+            var result = (Dictionary<string, object?>)entry!;
+            if (result.TryGetValue("keyMismatch", out var mismatch) && mismatch is bool bad && bad)
+            {
+                keyMismatches.Add(new Dictionary<string, object?>
+                {
+                    ["id"] = result["id"],
+                    ["expected"] = result.TryGetValue("expected", out var keyed) ? keyed : null,
+                    ["groundTruth"] = result.TryGetValue("groundTruth", out var truth) ? truth : null
+                });
+            }
+        }
+
         // Near duplicates: same run shape and identical check definitions
         // (same measured quantity and expectation -- indistinguishable tasks).
         var signatures = new Dictionary<string, List<string>>(StringComparer.Ordinal);
@@ -128,13 +146,14 @@ public static class TaskGrader
 
         return new Dictionary<string, object?>
         {
-            ["ok"] = flaky.Count == 0 && liveness.Count == 0 && duplicates.Count == 0,
+            ["ok"] = flaky.Count == 0 && liveness.Count == 0 && duplicates.Count == 0 && keyMismatches.Count == 0,
             ["runs"] = runs,
             ["tasks"] = tasks.Count,
             ["categories"] = categories,
             ["checkTypes"] = SortedCopy(checkTypes),
             ["flaky"] = flaky,
             ["liveness"] = liveness,
+            ["keyMismatches"] = keyMismatches,
             ["duplicates"] = duplicates
         };
     }
@@ -295,19 +314,27 @@ public static class TaskGrader
                 var check = task.Checks[0];
                 var expected = RequireExpect(check, task);
 
+                // Ground truth is diagnostic feedback for submitted answers
+                // only: showing it for unanswered tasks would leak the key.
+                // Grading follows the recomputed ground truth, never the
+                // static key — a wrong key must not fail a correct answer
+                // (it did in the 2026-12 discrimination run).
+                var measured = Element(RunCheck(RunSession(task), check, task));
+                var keyOk = ValuesEqual(expected, measured);
+
                 if (answers is null || !answers.TryGetValue(task.Id, out var answer) || answer is null)
                 {
                     result["status"] = "unanswered";
+                    if (!keyOk) result["keyMismatch"] = true;
                     unanswered++;
                     return result;
                 }
 
-                // Ground truth is diagnostic feedback for submitted answers
-                // only: showing it for unanswered tasks would leak the key.
                 result["expected"] = expected;
-                result["groundTruth"] = RunCheck(RunSession(task), check, task);
+                result["groundTruth"] = measured;
                 result["actual"] = answer;
-                if (ValuesEqual(expected, answer.Value))
+                if (!keyOk) result["keyMismatch"] = true;
+                if (ValuesEqual(measured, answer.Value))
                 {
                     result["status"] = "passed";
                     passed++;
