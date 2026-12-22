@@ -19,6 +19,133 @@ namespace Niantu.Eval;
 /// </summary>
 public static class TaskGrader
 {
+    /// <summary>
+    /// Task bank health report -- keeps the bank discriminative:
+    /// stability (per-task pass rate across repeated grading; a flaky task
+    /// measures the machine, not the agent), check liveness (event checks that
+    /// measure nothing are almost always a broken filter), and near-duplicate
+    /// tasks (same run shape and check kinds).
+    /// </summary>
+    public static Dictionary<string, object?> Diagnose(
+        IReadOnlyList<TaskSpec> tasks,
+        IReadOnlyDictionary<string, JsonElement?>? answers = null,
+        int runs = 3)
+    {
+        if (runs < 1)
+            throw new ArgumentOutOfRangeException(nameof(runs), "runs must be >= 1");
+
+        // Stability: grade the bank repeatedly, record every task's outcomes.
+        var outcomes = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        Dictionary<string, object?>? firstReport = null;
+        for (var run = 0; run < runs; run++)
+        {
+            var report = Grade(tasks, answers);
+            firstReport ??= report;
+            foreach (var entry in (List<object?>)report["results"]!)
+            {
+                var result = (Dictionary<string, object?>)entry!;
+                var id = (string)result["id"]!;
+                if (!outcomes.TryGetValue(id, out var statuses)) outcomes[id] = statuses = new List<string>();
+                statuses.Add((string)result["status"]!);
+            }
+        }
+
+        var flaky = new List<object?>();
+        foreach (var id in outcomes.Keys.OrderBy(id => id, StringComparer.Ordinal))
+        {
+            var passed = outcomes[id].Count(status => status == "passed");
+            if (passed > 0 && passed < runs)
+            {
+                flaky.Add(new Dictionary<string, object?>
+                {
+                    ["id"] = id,
+                    ["passRate"] = Math.Round((double)passed / runs, 3)
+                });
+            }
+        }
+
+        // Check liveness: an events check measuring zero usually means the
+        // filter matches nothing, not that the run emitted nothing.
+        var liveness = new List<object?>();
+        foreach (var entry in (List<object?>)firstReport!["results"]!)
+        {
+            var result = (Dictionary<string, object?>)entry!;
+            if (!result.TryGetValue("checks", out var rawChecks) || rawChecks is null) continue;
+            foreach (var checkEntry in (List<object?>)rawChecks)
+            {
+                var check = (Dictionary<string, object?>)checkEntry!;
+                if ((string)check["type"]! != "events") continue;
+                if (check["actual"] is JsonElement actual && actual.ValueKind == JsonValueKind.Number &&
+                    actual.GetInt32() == 0)
+                {
+                    liveness.Add(new Dictionary<string, object?>
+                    {
+                        ["id"] = result["id"],
+                        ["check"] = "events",
+                        ["issue"] = "measures 0 events; verify the eventType filter or the run"
+                    });
+                }
+            }
+        }
+
+        // Near duplicates: same run shape and identical check definitions
+        // (same measured quantity and expectation -- indistinguishable tasks).
+        var signatures = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        foreach (var task in tasks)
+        {
+            var inputShape = task.Inputs is null ? "-" : task.Inputs.Events.Count.ToString(CultureInfo.InvariantCulture);
+            var checkShape = string.Join(",", task.Checks.Select(check =>
+                string.Concat(check.GetRawText().Where(c => !char.IsWhiteSpace(c)))));
+            var signature = string.Join("|",
+                task.Kind,
+                task.Game,
+                task.Seed.ToString(CultureInfo.InvariantCulture),
+                task.UntilTick?.ToString(CultureInfo.InvariantCulture) ?? "-",
+                task.StopWhen ?? "-",
+                task.Scenario is null ? "-" : "scenario",
+                inputShape,
+                checkShape);
+            if (!signatures.TryGetValue(signature, out var ids)) signatures[signature] = ids = new List<string>();
+            ids.Add(task.Id);
+        }
+        var duplicates = signatures.Values
+            .Where(ids => ids.Count > 1)
+            .Select(ids => (object?)ids.OrderBy(id => id, StringComparer.Ordinal).ToList())
+            .ToList();
+
+        var categories = new Dictionary<string, int>(StringComparer.Ordinal);
+        var checkTypes = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var task in tasks)
+        {
+            categories[task.Kind] = categories.TryGetValue(task.Kind, out var count) ? count + 1 : 1;
+            foreach (var check in task.Checks)
+            {
+                var type = check.GetProperty("type").GetString()!;
+                checkTypes[type] = checkTypes.TryGetValue(type, out var typeCount) ? typeCount + 1 : 1;
+            }
+        }
+
+        return new Dictionary<string, object?>
+        {
+            ["ok"] = flaky.Count == 0 && liveness.Count == 0 && duplicates.Count == 0,
+            ["runs"] = runs,
+            ["tasks"] = tasks.Count,
+            ["categories"] = categories,
+            ["checkTypes"] = SortedCopy(checkTypes),
+            ["flaky"] = flaky,
+            ["liveness"] = liveness,
+            ["duplicates"] = duplicates
+        };
+    }
+
+    private static Dictionary<string, int> SortedCopy(Dictionary<string, int> counts)
+    {
+        var copy = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var pair in counts.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+            copy[pair.Key] = pair.Value;
+        return copy;
+    }
+
     /// <summary>Answer file format: { "answers": { "task-id": value } }.</summary>
     public static Dictionary<string, JsonElement?> LoadAnswers(string path)
     {

@@ -66,7 +66,8 @@ internal static class Program
             ("cli json: replay verification and mismatch exit codes", CliReplayShapes),
             ("replay: mid-run start, checkpoint verification and full input streams", ReplayMidRunAndCheckpoints),
             ("events: export, import verification and offline aggregate", EventsLogRoundtrip),
-            ("games: registry, deterministic runs and the sokoban solve", GameCatalogAndGames)
+            ("games: registry, deterministic runs and the sokoban solve", GameCatalogAndGames),
+            ("eval: bank diagnose finds flaky tasks, dead checks and duplicates", EvalBankDiagnose)
         };
 
         var passed = 0;
@@ -2085,6 +2086,47 @@ internal static class Program
         AssertThrows<InvalidDataException>(() => TaskSpec.FromJson(
             "{\"id\":\"t\",\"game\":\"no.such.game\"," +
             "\"checks\":[{\"type\":\"final-hash\",\"expect\":\"0123456789abcdef\"}]}", "<memory>"));
+    }
+
+    private static void EvalBankDiagnose()
+    {
+        var root = FindRepoRoot();
+        if (root is null) throw new TestSkippedException("repository root not found");
+        var tasksDir = Path.Combine(root, "tasks");
+
+        // The shipped bank is healthy: stable, alive and duplicate-free.
+        var tasks = TaskSpec.Load(tasksDir);
+        var answers = TaskGrader.LoadAnswers(Path.Combine(tasksDir, "answers.sample.json"));
+        var report = TaskGrader.Diagnose(tasks, answers, runs: 2);
+        AssertEqual(true, (bool)report["ok"]!, "shipped bank is healthy");
+        AssertEqual(30, (int)report["tasks"]!, "bank size");
+        AssertEqual(0, ((List<object?>)report["flaky"]!).Count, "no flaky tasks");
+        AssertEqual(0, ((List<object?>)report["liveness"]!).Count, "no dead checks");
+        AssertEqual(0, ((List<object?>)report["duplicates"]!).Count, "no duplicate tasks");
+
+        // A dead events check and a copy-pasted task are flagged.
+        var dir = Path.Combine(Path.GetTempPath(), "niantu-diagnose-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            File.WriteAllText(Path.Combine(dir, "a.json"),
+                "{\"id\":\"dead-check\",\"kind\":\"behavior\",\"game\":\"niantu.games.sokoban\",\"seed\":0," +
+                "\"untilTick\":5,\"checks\":[{\"type\":\"events\",\"eventType\":\"nothing.happens\",\"expect\":0}]}");
+            File.WriteAllText(Path.Combine(dir, "b.json"),
+                "{\"id\":\"dup-a\",\"kind\":\"behavior\",\"game\":\"niantu.games.sokoban\",\"seed\":0," +
+                "\"untilTick\":5,\"checks\":[{\"type\":\"query\",\"path\":\"moves\",\"expect\":0}]}");
+            File.WriteAllText(Path.Combine(dir, "c.json"),
+                "{\"id\":\"dup-b\",\"kind\":\"behavior\",\"game\":\"niantu.games.sokoban\",\"seed\":0," +
+                "\"untilTick\":5,\"checks\":[{\"type\":\"query\",\"path\":\"moves\",\"expect\":0}]}");
+            var flagged = TaskGrader.Diagnose(TaskSpec.Load(dir), null, runs: 1);
+            AssertEqual(false, (bool)flagged["ok"]!, "findings make the bank unhealthy");
+            AssertEqual(1, ((List<object?>)flagged["liveness"]!).Count, "dead check flagged");
+            AssertEqual(1, ((List<object?>)flagged["duplicates"]!).Count, "duplicate pair flagged");
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
     }
 
     private static (int ExitCode, string StdOut, string StdErr) RunCli(params string[] args)

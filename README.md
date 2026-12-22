@@ -8,7 +8,7 @@ Niantu 是一个面向 AI coding agent 的确定性、headless 优先的 2D 游�
 目标是让 agent 能**查询状态、复现问题、停在出问题的 tick、问清"为什么"**，而不是靠截图和 print 猜。
 
 当前状态：**M0/M1 垂直切片可用**（固定 tick、ECS、快照/回放、watch、查询、因果事件链、
-draw list + 不可见原因、软件参考渲染器输出 PNG/ID buffer、CLI、headless 示例游戏、44 个自测），
+draw list + 不可见原因、软件参考渲染器输出 PNG/ID buffer、CLI、headless 示例游戏、45 个自测），
 **M2 第一步已落地**：SDL3 窗口 + 键盘动作映射 + 固定 tick 循环 + 实时输入录制回放文件
 （`niantu-play`），SDL 渲染器消费同一 draw list 并与软件渲染器逐帧对齐（读回像素断言）。
 **M3 生成器与调试服务已落地**：`Niantu.CodeGen`（Roslyn source generator）为组件生成规范 JSON 编解码器、
@@ -135,11 +135,14 @@ $requests | dotnet run --project src\Niantu.Debug\Niantu.Debug.csproj --no-build
 评测任务与可配置场景（`Scenario` = 规范快照初始状态 + 系统列表）：
 
 ```powershell
-# 跑自带评测任务集（behavior-fix-ghost 故意留 bug，修复前该任务 FAIL 即为题面）
+# 跑自带评测任务集（3 个 behavior-fix-* 故意留 bug，修复前 FAIL 即为题面）
 dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- eval tasks --answers tasks\answers.sample.json
 
 # 只看 JSON 结果（每任务 expected/actual/status；groundTruth 仅对已提交答案的任务给出，防泄题）
 dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- eval tasks --answers tasks\answers.sample.json --json
+
+# 题库体检：稳定性（同题 N 次通过率）、死 check、重复题
+dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- eval tasks --answers tasks\answers.sample.json --diagnose --runs 3
 
 # 从场景文件启动（与内建 demo 等价，哈希一致）
 dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- `
@@ -191,7 +194,7 @@ dotnet run --project src\Niantu.Play\Niantu.Play.csproj --no-build -- --input-ch
 | `src/Niantu.Debug` | 常驻调试服务 `niantu-debug`：stdio/TCP JSON-RPC 2.0（`debug/*` 方法、多会话注册表）+ MCP 工具层 + 崩溃包 |
 | `src/Niantu.Eval` | 评测任务判分：`TaskSpec`（任务 JSON）+ `TaskGrader`（answer 比对 / behavior 断言，9 种 check） |
 | `src/Niantu.Cli` | 可执行文件 `niantu`：`run`（含 `--scenario`）、`replay`、`events`、`describe`、`eval` |
-| `tests/Niantu.Tests` | 控制台测试程序（44 个自测；SDL 相关用例在无显示环境时自动跳过） |
+| `tests/Niantu.Tests` | 控制台测试程序（45 个自测；SDL 相关用例在无显示环境时自动跳过） |
 | `tasks/` | 自带评测任务集（9 个）+ 样例答案 + 坏场景/回放 fixture（`behavior-fix-ghost` 故意留 bug） |
 | `golden/` | golden 帧库：参考渲染器 6 帧冻结 PNG + `manifest.json` 帧哈希（`NIANTU_UPDATE_GOLDEN=1` 再生） |
 | `opencode.json` | 项目级 opencode 配置：自动挂载 `niantu-debug` MCP 服务器（19 个调试工具随每个会话可用）。注意：MCP 会话运行期间会锁住 `src/Niantu.Debug/bin`，构建前先 `/mcps` 断开或结束 `niantu-debug` 进程 |

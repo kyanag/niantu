@@ -43,7 +43,7 @@
 | --- | --- | --- | --- |
 | 示例项目 ×2 完整小游戏 | 2–3d | P0 | **已完成（2026-12-22）**：Breakout（动作：挡板/球/砖墙、自玩确定性）+ Sokoban（解谜：整数网格、零 RNG、脚本可解）随 `Niantu.Games` 落地；`--game` 全链分发（run/replay/describe/eval/debug `gameId`）；冻结哈希 + 解谜闭环 + CLI 断言（测试 44） |
 | 评测题库 11 → 30+ | 2d（可摊进其他里程碑） | P0 | **已完成（2026-12-22）**：11 → 30，六类齐备（行为修复 ×3 / 诊断问答 ×12 / 性能预算 ×3 / 渲染资产 ×2 / 回放回归 ×6 / 会话轨迹 ×3 / 行为回归 ×3）；修复 `events`/`event-budget` 过滤键撞 `type` 的 bug（新键 `eventType`）；CI 锁定"仅 3 个 fix-me 题失败"；两个新修复题用带 bug 的场景文件（Sokoban 箱位、Breakout 球速）做"修完变绿"闭环 |
-| eval 区分力基线 | 0.5d | P2 | 同题多次运行成功率统计（题库质量度量，可后置） |
+| eval 区分力基线 | 0.5d | P2 | **已完成（2026-12-22）**：`niantu eval --diagnose --runs N` 题库体检——稳定性（同题 N 次通过率抓 flaky）、check 活性（恒测 0 的死 check，即过滤键 bug 的探测器）、重复题（同判分面）；真题库体检 ok、17 种 check 全覆盖 |
 
 **验收**：两个示例均可 `niantu run --scenario` + `niantu eval` 跑绿；题库 30+ 且六类齐备；
 "修完 bug 重跑 eval 变绿"闭环在示例项目上复演。

@@ -1123,6 +1123,8 @@ public static class Program
     {
         string? tasksPath = null;
         string? answersPath = null;
+        var diagnose = false;
+        var runs = 3;
         var json = false;
 
         for (var i = 1; i < args.Length; i++)
@@ -1132,6 +1134,12 @@ public static class Program
             {
                 case "--answers":
                     answersPath = Value(args, ref i, option);
+                    break;
+                case "--diagnose":
+                    diagnose = true;
+                    break;
+                case "--runs":
+                    runs = ParseInt(Value(args, ref i, option), option, minimum: 1);
                     break;
                 case "--json":
                     json = true;
@@ -1163,6 +1171,49 @@ public static class Program
         catch (InvalidDataException exception)
         {
             throw new CliFailure("invalid_data", exception.Message);
+        }
+
+        if (diagnose)
+        {
+            var diagnosis = TaskGrader.Diagnose(tasks, answers, runs);
+            if (jsonRequested || json)
+            {
+                WriteJson(diagnosis);
+                return (bool)diagnosis["ok"]! ? 0 : 1;
+            }
+
+            Console.WriteLine($"bank: {diagnosis["tasks"]} tasks over {diagnosis["runs"]} grading runs");
+            foreach (var pair in (Dictionary<string, int>)diagnosis["categories"]!)
+                Console.WriteLine($"  {pair.Key}: {pair.Value}");
+            Console.WriteLine("check kinds: " +
+                string.Join(", ", ((Dictionary<string, int>)diagnosis["checkTypes"]!)
+                    .Select(pair => $"{pair.Key}={pair.Value}")));
+
+            var flaky = (List<object?>)diagnosis["flaky"]!;
+            Console.WriteLine(flaky.Count == 0
+                ? "stability: no flaky tasks"
+                : $"stability: {flaky.Count} flaky task(s)");
+            foreach (var entry in flaky)
+            {
+                var item = (Dictionary<string, object?>)entry!;
+                Console.WriteLine($"  FLAKY {item["id"]} pass rate {item["passRate"]}");
+            }
+
+            var liveness = (List<object?>)diagnosis["liveness"]!;
+            foreach (var entry in liveness)
+            {
+                var item = (Dictionary<string, object?>)entry!;
+                Console.WriteLine($"  LIVENESS {item["id"]}: {item["issue"]}");
+            }
+
+            var duplicates = (List<object?>)diagnosis["duplicates"]!;
+            foreach (var entry in duplicates)
+                Console.WriteLine($"  DUPLICATE {string.Join(" / ", (List<string>)entry!)}");
+
+            Console.WriteLine((bool)diagnosis["ok"]!
+                ? "bank health: ok"
+                : "bank health: review the findings above");
+            return (bool)diagnosis["ok"]! ? 0 : 1;
         }
 
         var result = TaskGrader.Grade(tasks, answers);
@@ -1330,7 +1381,7 @@ public static class Program
 
     private static void PrintEvalHelp()
     {
-        Console.WriteLine("usage: niantu eval <tasks.json | tasks-dir> [--answers FILE] [--json]");
+        Console.WriteLine("usage: niantu eval <tasks.json | tasks-dir> [--answers FILE] [--diagnose] [--runs N] [--json]");
         Console.WriteLine();
         Console.WriteLine("  Grades agent evaluation tasks against the current build.");
         Console.WriteLine("  Answer tasks compare submitted answers with the expected value;");
@@ -1339,9 +1390,13 @@ public static class Program
         Console.WriteLine("  call order, call budget, final result fields).");
         Console.WriteLine();
         Console.WriteLine("  --answers FILE        answers JSON: { \"answers\": { \"task-id\": value } }");
+        Console.WriteLine("  --diagnose            bank health report instead of grading: stability");
+        Console.WriteLine("                        (per-task pass rate over --runs grading runs),");
+        Console.WriteLine("                        dead checks and near-duplicate tasks");
+        Console.WriteLine("  --runs N              grading runs for --diagnose (default 3)");
         Console.WriteLine("  --json                single-line JSON with per-task results");
         Console.WriteLine();
-        Console.WriteLine("  exit codes: 0 all tasks passed, 1 otherwise");
+        Console.WriteLine("  exit codes: 0 all tasks passed (or bank healthy with --diagnose), 1 otherwise");
     }
 
     private static void PrintEventsHelp()
