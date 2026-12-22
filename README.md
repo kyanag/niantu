@@ -1,5 +1,7 @@
 # Niantu（粘土引擎）
 
+[![ci](https://github.com/kyanag/niantu/actions/workflows/ci.yml/badge.svg)](https://github.com/kyanag/niantu/actions/workflows/ci.yml)
+
 > 粘土引擎：像小时候玩粘土游戏一样，先捏起来、能玩，再把"为什么坏了"查清楚。
 
 Niantu 是一个面向 AI coding agent 的确定性、headless 优先的 2D 游戏引擎骨架（.NET 10 / C#）。
