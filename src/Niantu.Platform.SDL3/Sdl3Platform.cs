@@ -497,6 +497,10 @@ public sealed unsafe class Sdl3Audio : IAudio, IDisposable
 
         var sample = LoadSample(track);
         if (sample is null) return;
+
+        // The trace records the command regardless of the playback device,
+        // like Played/Misses: headless machines see the same trace.
+        Music.Add(track);
         if (!EnsureMusicStream()) return;
 
         SdlApi.SDL_ClearAudioStream(_musicStream);
@@ -506,7 +510,6 @@ public sealed unsafe class Sdl3Audio : IAudio, IDisposable
         PutMusic(sample.Data);
         _musicData = sample.Data;
         _musicLoop = loop;
-        Music.Add(track);
     }
 
     public void StopMusic()
