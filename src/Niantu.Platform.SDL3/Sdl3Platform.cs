@@ -445,10 +445,13 @@ public sealed unsafe class Sdl3Audio : IAudio, IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         Played.Add(cue);
-        if (!EnsureStream()) return;
 
+        // The asset check runs before (and independent of) the playback
+        // device: a missing asset is recorded even when no audio endpoint
+        // exists, so headless environments see the same failure modes.
         var sample = LoadSample(cue);
         if (sample is null) return;
+        if (!EnsureStream()) return;
 
         if (sample.Format.format != _streamFormat.format ||
             sample.Format.channels != _streamFormat.channels ||

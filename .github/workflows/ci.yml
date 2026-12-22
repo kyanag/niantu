@@ -27,11 +27,13 @@ jobs:
         run: dotnet run --project tests/Niantu.Tests/Niantu.Tests.csproj --no-build
 
       # behavior-fix-ghost deliberately keeps its bug (it is a fix-the-bug task),
-      # so the suite is expected to grade 10/11 until an agent fixes it.
+      # so the suite is expected to grade 10/11 until an agent fixes it. `eval`
+      # exits 1 on that expected failure, so the exit code must not abort the
+      # step (set -e) -- the jq assertion is the real check.
       - name: Eval smoke (10/11 expected, 0 errors)
         shell: bash
         run: |
-          set -euo pipefail
-          out=$(dotnet run --project src/Niantu.Cli/Niantu.Cli.csproj --no-build -- eval tasks --answers tasks/answers.sample.json --json)
+          set -uo pipefail
+          out=$(dotnet run --project src/Niantu.Cli/Niantu.Cli.csproj --no-build -- eval tasks --answers tasks/answers.sample.json --json) || true
           echo "$out"
           echo "$out" | jq -e '.passed == 10 and .failed == 1 and .errors == 0' >/dev/null
