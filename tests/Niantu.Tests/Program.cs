@@ -63,7 +63,8 @@ internal static class Program
             ("cli json: run output shapes for why-died, trace, visibility and what-at", CliRunOutputShapes),
             ("cli json: error envelope and stable error codes", CliErrorEnvelope),
             ("cli json: replay verification and mismatch exit codes", CliReplayShapes),
-            ("replay: mid-run start, checkpoint verification and full input streams", ReplayMidRunAndCheckpoints)
+            ("replay: mid-run start, checkpoint verification and full input streams", ReplayMidRunAndCheckpoints),
+            ("events: export, import verification and offline aggregate", EventsLogRoundtrip)
         };
 
         var passed = 0;
@@ -1898,6 +1899,101 @@ internal static class Program
             AssertThrows<InvalidDataException>(() => ReplayFile.FromJson(
                 "{\"game\":\"x\",\"startTick\":0,\"finalTick\":2,\"finalHash\":\"0123456789abcdef\"," +
                 "\"checkpoints\":[{\"tick\":3,\"hash\":\"0123456789abcdef\",\"snapshot\":\"{}\"}]}"));
+        }
+        finally
+        {
+            Directory.Delete(outDir, recursive: true);
+        }
+    }
+
+    private static void EventsLogRoundtrip()
+    {
+        var root = FindRepoRoot();
+        if (root is null) throw new TestSkippedException("repository root not found");
+        var inputPath = Path.Combine(root, "examples", "inputs.json");
+        var outDir = Path.Combine(Path.GetTempPath(), "niantu-events-log");
+        Directory.CreateDirectory(outDir);
+        try
+        {
+            // Export: a run writes its event log with aggregates and a content hash.
+            var logPath = Path.Combine(outDir, "run.events.json");
+            var exported = RunCli("run", "--ticks", "200", "--seed", "42", "--input", inputPath,
+                "--events-out", logPath, "--json");
+            AssertEqual(0, exported.ExitCode, "events export exit code");
+
+            var logJson = File.ReadAllText(logPath);
+            var log = EventLogFile.FromJson(logJson, logPath);
+            AssertEqual(1, log.Version, "events version");
+            AssertEqual(8, log.EventCount, "event count for the reference run");
+            AssertEqual(log.Events.Count, log.EventCount, "eventCount matches the events array");
+            AssertEqual(0L, log.DroppedCount, "no events dropped under the default capacity");
+            AssertEqual(16, log.Hash.Length, "events hash shape");
+            AssertEqual(log.Events.Count, log.ByType.Values.Sum(), "byType sums to the event count");
+            AssertEqual(logJson, log.ToJson(), "canonical roundtrip is byte identical");
+
+            // Import (回灌): the same run against the persisted log matches by content and hash.
+            var verified = RunCli("run", "--ticks", "200", "--seed", "42", "--input", inputPath,
+                "--events-in", logPath, "--json");
+            AssertEqual(0, verified.ExitCode, "events import exit code");
+            var verifiedJson = JsonDocument.Parse(verified.StdOut).RootElement;
+            AssertEqual(true, verifiedJson.GetProperty("eventsMatch").GetBoolean(), "events match");
+            AssertEqual(log.Hash, verifiedJson.GetProperty("eventsHash").GetString(), "events hash reproduced");
+
+            // A tampered event is caught with its first divergence point.
+            var tampered = log.Events[3];
+            log.Events[3] = new SimEvent
+            {
+                Id = tampered.Id, Tick = tampered.Tick, Type = "tampered.type",
+                Source = tampered.Source, CausedBy = tampered.CausedBy, Data = tampered.Data
+            };
+            var tamperedPath = Path.Combine(outDir, "tampered.events.json");
+            File.WriteAllText(tamperedPath, log.ToJson());
+            var bad = RunCli("run", "--ticks", "200", "--seed", "42", "--input", inputPath,
+                "--events-in", tamperedPath, "--json");
+            AssertEqual(3, bad.ExitCode, "events mismatch exit code");
+            var badJson = JsonDocument.Parse(bad.StdOut).RootElement;
+            AssertEqual(
+                "events_mismatch",
+                badJson.GetProperty("error").GetProperty("code").GetString(),
+                "events mismatch code");
+            AssertEqual(
+                3,
+                badJson.GetProperty("error").GetProperty("firstDivergence").GetProperty("index").GetInt32(),
+                "first divergence index");
+
+            // Offline aggregate (聚合): reload the persisted log without re-running.
+            var aggregate = RunCli("events", logPath, "--json");
+            AssertEqual(0, aggregate.ExitCode, "events command exit code");
+            var aggregateJson = JsonDocument.Parse(aggregate.StdOut).RootElement;
+            AssertEqual(true, aggregateJson.GetProperty("hashMatches").GetBoolean(), "persisted hash validates");
+            AssertEqual(8, aggregateJson.GetProperty("eventCount").GetInt32(), "aggregate event count");
+            AssertEqual(
+                6,
+                aggregateJson.GetProperty("byType").GetProperty("gem.spawned").GetInt32(),
+                "aggregate by-type count");
+
+            // Filtering (采样): exact type filter and tick range.
+            var filtered = RunCli("events", logPath, "--type", "gem.spawned", "--json");
+            var filteredJson = JsonDocument.Parse(filtered.StdOut).RootElement;
+            AssertEqual(6, filteredJson.GetProperty("matchedCount").GetInt32(), "type filter matches");
+            AssertEqual(6, filteredJson.GetProperty("listedCount").GetInt32(), "type filter lists");
+            var ranged = RunCli("events", logPath, "--tick-from", "0", "--tick-to", "10", "--limit", "3", "--json");
+            var rangedJson = JsonDocument.Parse(ranged.StdOut).RootElement;
+            Assert(rangedJson.GetProperty("matchedCount").GetInt32() >= 3, "tick range matches events");
+            AssertEqual(3, rangedJson.GetProperty("listedCount").GetInt32(), "listing is capped by --limit");
+
+            // The capacity ring reports how many events it dropped.
+            var trace = new EventTrace { Capacity = 3 };
+            for (var i = 0; i < 5; i++) trace.Emit(i, "tick.test", "probe");
+            AssertEqual(2L, trace.DroppedCount, "ring drop count");
+            trace.Clear();
+            AssertEqual(0L, trace.DroppedCount, "drop count resets with the trace");
+
+            // Validation: unknown versions and inconsistent counts are rejected.
+            AssertThrows<InvalidDataException>(() => EventLogFile.FromJson(
+                "{\"version\":2,\"game\":\"x\",\"finalTick\":1,\"eventCount\":0,\"hash\":\"0123456789abcdef\",\"events\":[]}"));
+            AssertThrows<InvalidDataException>(() => EventLogFile.FromJson(
+                "{\"version\":1,\"game\":\"x\",\"finalTick\":1,\"eventCount\":2,\"hash\":\"0123456789abcdef\",\"events\":[]}"));
         }
         finally
         {

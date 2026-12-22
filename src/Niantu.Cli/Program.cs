@@ -58,10 +58,11 @@ public static class Program
             {
                 "run" => RunCommand(args, jsonRequested),
                 "replay" => ReplayCommand(args, jsonRequested),
+                "events" => EventsCommand(args, jsonRequested),
                 "describe" => DescribeCommand(args, jsonRequested),
                 "eval" => EvalCommand(args, jsonRequested),
                 _ => throw new CliUsageException(
-                    $"unknown command '{args[0]}'; known commands: run, replay, describe, eval, help")
+                    $"unknown command '{args[0]}'; known commands: run, replay, events, describe, eval, help")
             };
         }
         catch (CliUsageException exception)
@@ -113,6 +114,8 @@ public static class Program
         string? inputPath = null;
         string? recordPath = null;
         var checkpointEvery = 0;
+        string? eventsOutPath = null;
+        string? eventsInPath = null;
         string? snapshotOutPath = null;
         string? fromSnapshotPath = null;
         string? scenarioPath = null;
@@ -147,6 +150,12 @@ public static class Program
                     break;
                 case "--checkpoints":
                     checkpointEvery = ParseInt(Value(args, ref i, option), option, minimum: 0);
+                    break;
+                case "--events-out":
+                    eventsOutPath = Value(args, ref i, option);
+                    break;
+                case "--events-in":
+                    eventsInPath = Value(args, ref i, option);
                     break;
                 case "--snapshot-out":
                     snapshotOutPath = Value(args, ref i, option);
@@ -348,6 +357,57 @@ public static class Program
             WriteTextFile(recordPath, replay.ToJson(), "replay");
         }
 
+        if (eventsOutPath is not null)
+        {
+            var eventLog = EventLogFile.FromTrace(DemoGame.Id, result.FinalTick, session.Events);
+            WriteTextFile(eventsOutPath, eventLog.ToJson(), "events");
+        }
+
+        EventLogFile? eventsBaseline = null;
+        if (eventsInPath is not null)
+        {
+            eventsBaseline = LoadEventLog(eventsInPath);
+            var divergence = EventLogFile.Compare(session.Events.Events, eventsBaseline);
+            if (divergence is not null)
+            {
+                var detail = divergence.Reason == "count"
+                    ? $"event count mismatch: baseline has {eventsBaseline.EventCount}, the run emitted {session.Events.Events.Count}"
+                    : $"first difference at index {divergence.Index} (tick {divergence.Actual?.Tick ?? divergence.Expected?.Tick}): " +
+                      $"baseline has '{divergence.Expected?.Type}' from '{divergence.Expected?.Source}', " +
+                      $"the run emitted '{divergence.Actual?.Type}' from '{divergence.Actual?.Source}'";
+                var message = $"event log mismatch: {detail} (check game build, seed, inputs or game logic)";
+                if (json)
+                {
+                    WriteJson(new Dictionary<string, object?>
+                    {
+                        ["ok"] = false,
+                        ["eventsMatch"] = false,
+                        ["game"] = DemoGame.Id,
+                        ["finalTick"] = result.FinalTick,
+                        ["expectedEvents"] = eventsBaseline.EventCount,
+                        ["actualEvents"] = session.Events.Events.Count,
+                        ["error"] = new Dictionary<string, object?>
+                        {
+                            ["code"] = "events_mismatch",
+                            ["message"] = message,
+                            ["firstDivergence"] = new Dictionary<string, object?>
+                            {
+                                ["index"] = divergence.Index,
+                                ["reason"] = divergence.Reason,
+                                ["expected"] = DescribeEvent(divergence.Expected),
+                                ["actual"] = DescribeEvent(divergence.Actual)
+                            }
+                        }
+                    });
+                }
+                else
+                {
+                    Console.Error.WriteLine($"error [events_mismatch]: {message}");
+                }
+                return 3;
+            }
+        }
+
         var output = new Dictionary<string, object?>
         {
             ["ok"] = true,
@@ -369,6 +429,12 @@ public static class Program
         if (fromSnapshotPath is not null) output["fromSnapshot"] = fromSnapshotPath;
         if (snapshotOutPath is not null) output["snapshotOut"] = snapshotOutPath;
         if (recordPath is not null) output["record"] = recordPath;
+        if (eventsOutPath is not null) output["eventsOut"] = eventsOutPath;
+        if (eventsBaseline is not null)
+        {
+            output["eventsMatch"] = true;
+            output["eventsHash"] = EventLogFile.ComputeHash(session.Events.Events);
+        }
         if (shotPath is not null) output["shot"] = shotPath;
         if (renderer is not null)
         {
@@ -940,6 +1006,32 @@ public static class Program
         }
     }
 
+    private static EventLogFile LoadEventLog(string path)
+    {
+        var text = ReadTextFile(path, "events file");
+        try
+        {
+            return EventLogFile.FromJson(text, path);
+        }
+        catch (Exception exception) when (exception is JsonException or InvalidDataException)
+        {
+            throw new CliFailure("invalid_events", $"{path}: {exception.Message}");
+        }
+    }
+
+    private static Dictionary<string, object?>? DescribeEvent(SimEvent? simEvent) =>
+        simEvent is null
+            ? null
+            : new Dictionary<string, object?>
+            {
+                ["id"] = simEvent.Id,
+                ["tick"] = simEvent.Tick,
+                ["type"] = simEvent.Type,
+                ["source"] = simEvent.Source,
+                ["causedBy"] = simEvent.CausedBy,
+                ["data"] = simEvent.Data
+            };
+
     private static string ReadTextFile(string path, string kind)
     {
         try
@@ -1088,6 +1180,100 @@ public static class Program
         }
     }
 
+    private static int EventsCommand(string[] args, bool jsonRequested)
+    {
+        string? eventsPath = null;
+        string? typeFilter = null;
+        string? sourceFilter = null;
+        var tickFrom = 0;
+        var tickTo = int.MaxValue;
+        var limit = 0;
+        var json = jsonRequested;
+
+        for (var i = 1; i < args.Length; i++)
+        {
+            var option = args[i];
+            switch (option)
+            {
+                case "--json":
+                    json = true;
+                    break;
+                case "--type":
+                    typeFilter = Value(args, ref i, option);
+                    break;
+                case "--source":
+                    sourceFilter = Value(args, ref i, option);
+                    break;
+                case "--tick-from":
+                    tickFrom = ParseInt(Value(args, ref i, option), option, minimum: 0);
+                    break;
+                case "--tick-to":
+                    tickTo = ParseInt(Value(args, ref i, option), option, minimum: 0);
+                    break;
+                case "--limit":
+                    limit = ParseInt(Value(args, ref i, option), option, minimum: 0);
+                    break;
+                case "--help" or "-h":
+                    PrintEventsHelp();
+                    return 0;
+                default:
+                    if (option.StartsWith('-'))
+                        throw new CliUsageException(
+                            $"unknown option '{option}' for 'events'; use 'niantu help' for usage");
+                    if (eventsPath is not null)
+                        throw new CliUsageException("events accepts exactly one events file");
+                    eventsPath = option;
+                    break;
+            }
+        }
+
+        if (eventsPath is null)
+            throw new CliUsageException("events requires an events file: niantu events <file> [--json]");
+
+        var log = LoadEventLog(eventsPath);
+        var hashMatches = string.Equals(EventLogFile.ComputeHash(log.Events), log.Hash, StringComparison.Ordinal);
+
+        var matched = new List<SimEvent>();
+        foreach (var simEvent in log.Events)
+        {
+            if (typeFilter is not null && !string.Equals(simEvent.Type, typeFilter, StringComparison.Ordinal)) continue;
+            if (sourceFilter is not null && !string.Equals(simEvent.Source, sourceFilter, StringComparison.Ordinal)) continue;
+            if (simEvent.Tick < tickFrom || simEvent.Tick > tickTo) continue;
+            matched.Add(simEvent);
+        }
+        var listed = limit > 0 && matched.Count > limit ? matched.GetRange(0, limit) : matched;
+
+        if (json)
+        {
+            WriteJson(new Dictionary<string, object?>
+            {
+                ["ok"] = true,
+                ["file"] = eventsPath,
+                ["game"] = log.Game,
+                ["finalTick"] = log.FinalTick,
+                ["eventCount"] = log.EventCount,
+                ["droppedCount"] = log.DroppedCount,
+                ["hash"] = log.Hash,
+                ["hashMatches"] = hashMatches,
+                ["byType"] = log.ByType,
+                ["bySource"] = log.BySource,
+                ["matchedCount"] = matched.Count,
+                ["listedCount"] = listed.Count,
+                ["events"] = listed.Select(DescribeEvent).ToList()
+            });
+        }
+        else
+        {
+            Console.WriteLine($"events: {log.EventCount} events up to tick {log.FinalTick} (dropped by capacity: {log.DroppedCount})");
+            Console.WriteLine($"hash: {log.Hash} {(hashMatches ? "(matches content)" : "(DOES NOT match content)")}");
+            foreach (var pair in log.ByType)
+                Console.WriteLine($"  {pair.Key}: {pair.Value}");
+            Console.WriteLine($"listed {listed.Count} of {matched.Count} matching events");
+        }
+
+        return 0;
+    }
+
     private static void PrintHelp()
     {
         Console.WriteLine("Niantu (粘土引擎) " + Version + " - deterministic headless-first 2D game engine");
@@ -1098,13 +1284,14 @@ public static class Program
         Console.WriteLine("commands:");
         Console.WriteLine("  run       run the built-in demo game headless and print a summary or JSON");
         Console.WriteLine("  replay    rerun a recorded replay file and verify its final state hash");
+        Console.WriteLine("  events    reload a persisted event log and print aggregates / filtered events");
         Console.WriteLine("  describe  list components, fields, resources, systems and actions");
         Console.WriteLine("  eval      grade agent evaluation tasks against the current build");
         Console.WriteLine("  help      show this text");
         Console.WriteLine();
         Console.WriteLine("Global/agent conventions:");
         Console.WriteLine("  --json            machine-readable output on stdout (errors too; exit codes still apply)");
-        Console.WriteLine("  exit codes: 0 ok, 1 runtime/data error, 2 usage error, 3 replay mismatch");
+        Console.WriteLine("  exit codes: 0 ok, 1 runtime/data error, 2 usage error, 3 replay/event-log mismatch");
         Console.WriteLine();
         Console.WriteLine("examples:");
         Console.WriteLine("  niantu describe --json");
@@ -1113,6 +1300,8 @@ public static class Program
         Console.WriteLine("  niantu run --ticks 500 --stop-when \"player.Health.Hp<=0\" --why-died --json");
         Console.WriteLine("  niantu run --ticks 200 --shot out\\frame.png --what-at 44,94 --why-not-visible ghost --json");
         Console.WriteLine("  niantu replay out\\run.replay.json --json");
+        Console.WriteLine("  niantu run --ticks 200 --events-out out\\events.json --json");
+        Console.WriteLine("  niantu events out\\events.json --type gem.collected --json");
         Console.WriteLine("  niantu run --ticks 200 --snapshot-out out\\snap.json --json");
         Console.WriteLine("  niantu run --from-snapshot out\\snap.json --ticks 300 --json");
         Console.WriteLine("  niantu eval tasks --answers tasks\\answers.sample.json --json");
@@ -1134,6 +1323,23 @@ public static class Program
         Console.WriteLine("  --json                single-line JSON with per-task results");
         Console.WriteLine();
         Console.WriteLine("  exit codes: 0 all tasks passed, 1 otherwise");
+    }
+
+    private static void PrintEventsHelp()
+    {
+        Console.WriteLine("usage: niantu events <file> [--type T] [--source S] [--tick-from N] [--tick-to N] [--limit N] [--json]");
+        Console.WriteLine();
+        Console.WriteLine("  Reloads a persisted event log (written by `run --events-out`) and prints");
+        Console.WriteLine("  its aggregates: counts per type/source, content hash validity and a");
+        Console.WriteLine("  filtered event listing. The log hash is FNV-1a over the canonical events");
+        Console.WriteLine("  JSON, so equal runs carry equal hashes.");
+        Console.WriteLine();
+        Console.WriteLine("  --type T / --source S   keep events with this exact type/source");
+        Console.WriteLine("  --tick-from N / --tick-to N  keep events in this inclusive tick range");
+        Console.WriteLine("  --limit N               list at most N events (0 = all)");
+        Console.WriteLine("  --json                  single-line JSON with aggregates and events");
+        Console.WriteLine();
+        Console.WriteLine("  exit codes: 0 ok, 1 invalid events file, 2 usage error");
     }
 
     private static void PrintRunHelp()
@@ -1159,6 +1365,8 @@ public static class Program
         Console.WriteLine("  --scenario FILE       start from a scenario file (initial state + system list)");
         Console.WriteLine("  --record FILE          write a replay JSON (inputs + expected final hash + optional checkpoints)");
         Console.WriteLine("  --checkpoints N        capture a checkpoint snapshot every N ticks into the replay (0 = none)");
+        Console.WriteLine("  --events-out FILE      write the event log (canonical JSON + FNV hash + aggregates)");
+        Console.WriteLine("  --events-in FILE       verify this run's events against a persisted log (exit 3 on mismatch)");
         Console.WriteLine("  --trace                include the full event log in JSON / print it in text mode");
         Console.WriteLine("  --json                 machine-readable output");
     }

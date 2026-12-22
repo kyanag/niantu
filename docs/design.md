@@ -12,7 +12,7 @@
 > 已实现且通过测试：固定步长 tick、World/ECS、组件 schema（**Roslyn source generator 生成**）、
 > 确定性 RNG、JSON 快照与 FNV-1a 状态哈希（规范字节有冻结测试）、输入脚本回放、watch 停止条件、
 > `--get` 路径查询、事件因果链（`why-died`）、不可变 draw list、软件参考渲染器（PNG + 实体 ID buffer）、
-> `run` / `replay` / `describe` 三个 CLI 命令、一个可玩的 headless 示例游戏和 35 个自测。
+> `run` / `replay` / `events` / `describe` / `eval` 五个 CLI 命令、一个可玩的 headless 示例游戏和 43 个自测。
 > M2：SDL3 窗口 + 键盘/手柄动作映射（`ActionMap`）+ 固定 tick 循环（`TickClock`）+ 窗口宿主
 > `niantu-play`（实时输入按生效 tick 录制为回放文件，`niantu replay` 校验同哈希）+
 > `Sdl3Renderer` 消费同一 draw list 并与 `SoftwareRenderer` 帧级对齐（读回像素断言）；
@@ -224,7 +224,7 @@ Niantu/
     Niantu.Eval/                  评测任务：TaskSpec（任务 JSON）+ TaskGrader（answer/behavior 判分）
     Niantu.Cli/                   可执行文件 `niantu`：run（含 --scenario）/ replay / describe / eval
   tests/
-    Niantu.Tests/                控制台测试程序（35 个自测；SDL 用例无显示环境时跳过）
+    Niantu.Tests/                控制台测试程序（43 个自测；SDL 用例无显示环境时跳过）
   examples/
     inputs.json / scenario.json / keymap.json
   tasks/                         自带评测任务集（9 个）+ answers.sample.json + scenarios/ + fixtures/
@@ -265,10 +265,10 @@ niantu replay <replay.json> [--json] [--shot FILE.png] [--get PATH]... [--why-no
   `whatAt`（数组，`--what-at` 可重复）、`whyDied`、`events`、文件路径，以及渲染帧时的 `frameHash`（16-hex 帧哈希）与 `renderStats`（submitMs/commands/texturedQuads/textRuns/glyphRects/drawCalls）；`--shot-scale N` 按整数倍最近邻放大 PNG 输出（1..16）。
 - `replay` 重新运行并比较哈希：匹配输出 `{ok:true,replayed:true,hashMatches:true,...}`；不匹配输出
   `hashMatches:false`、`expectedHash`、`actualHash`、`error.code = "replay_mismatch"`，退出码 3。
-- 退出码：`0` 成功；`1` 运行/数据错误；`2` 用法错误；`3` 回放哈希不匹配。带 `--json` 时错误也输出单行
+- 退出码：`0` 成功；`1` 运行/数据错误；`2` 用法错误；`3` 回放/事件校验不匹配。带 `--json` 时错误也输出单行
   `{ok:false,error:{code,message}}` 到 stdout，否则写到 stderr。
-- 错误码示例：`usage`、`io_error`、`invalid_input`、`invalid_snapshot`、`invalid_replay`、
-  `unsupported_game`、`query_failed`、`replay_mismatch`、`invalid_json`、`invalid_data`、`runtime_error`。
+- 错误码示例：`usage`、`io_error`、`invalid_input`、`invalid_snapshot`、`invalid_replay`、`invalid_events`、
+  `unsupported_game`、`query_failed`、`replay_mismatch`、`events_mismatch`、`invalid_json`、`invalid_data`、`runtime_error`。
 - 中段录制/回放：`--record` 可与 `--from-snapshot`/`--scenario` 同用（起始快照随回放文件携带）；
   `--checkpoints N` 把中途检查点快照写入回放文件，`niantu replay` 逐点校验哈希并报告首个漂移 tick。
 - 已知限制：`--seed` 对 `--from-snapshot` 无效；事件日志不进快照；字段/组件名大小写敏感。
@@ -399,7 +399,7 @@ dotnet run --project src\Niantu.Play\Niantu.Play.csproj --no-build -- `
 dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- replay out\play.replay.json --json
 ```
 
-35 个自测覆盖：相同 seed+输入哈希一致；快照规范 JSON 往返与恢复续跑一致（含跨快照 tick 的按住输入）；
+43 个自测覆盖：相同 seed+输入哈希一致；快照规范 JSON 往返与恢复续跑一致（含跨快照 tick 的按住输入）；
 回放哈希与错误 seed 不匹配检测；watch 停在死亡 tick 且 `why-died` 三级因果链正确；watch/查询解析与错误提示；
 draw list 各类原因、软件渲染器 ID buffer 命中与 PNG 头/尺寸；输入按住语义与校验；RNG 确定性；系统固定顺序与重名拒绝；
 动作映射默认/重绑定/JSON 往返与错误；手柄按钮/轴映射语义（多来源合成同一动作、轴阈值迟滞、方向翻转、未知键忽略、v1 映射文件兼容）；`TickClock` 固定步长累加器；实时输入按生效 tick 录制后回放同哈希；
@@ -427,7 +427,7 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
 | 快照序列化 | 规范 JSON 信封手写编解码 + 组件/资源走 codec；字节与反射时代**逐字节一致**（冻结测试锁定） | 规范字节与 FNV-1a 哈希算法一起版本化；未来可加 MemoryPack 二进制快照作为第二格式 |
 | 平台能力 | `Niantu.Platform.SDL3`（窗口、键盘/手柄/鼠标/触摸 → 动作与指针、事件泵、WAV 音频）+ `Niantu.Input` 设备中立输入策略层 + `Niantu.Play` 窗口宿主；`Niantu.Headless` 仍是无窗口路径 | 听感/手感/字形均已经真机验证通过（2026-12-22，自检模式 `niantu-play --audio-check` / `--gamepad-check`；该验证还抓到并修复了字形镜像 bug）；SDL 类型只出现在适配器内，Core 零平台依赖不变 |
 | 调试形态 | 常驻 `niantu-debug`：stdio 或 TCP（`--tcp PORT`，多客户端共享会话注册表）JSON-RPC 2.0（`debug/*`，含 `sessions`/`close` 多会话路由）+ MCP 工具层（19 工具）+ 崩溃包；断点：watch（`&&` 合取）+ 事件断点（`stopOnEvent`）+ `untilTick`；一次性 CLI 仍在 | 尚无调试 UI、条件命中断点（忽略次数等）；编辑器将来也只是这套协议的客户端 |
-| 事件日志 | 内存列表，环形上限 10 万，不进快照 | 崩溃包/落盘、事件采样与分页尚未做 |
+| 事件日志 | **已销账（2026-12-22）**：内存列表，环形上限 10 万（`DroppedCount` 如实汇报丢弃数），不进快照；`run --events-out` 落盘（规范 JSON + FNV-1a 日志哈希 + byType/bySource 聚合）、`run --events-in` 回灌校验（首个分歧 tick 即报，exit 3 `events_mismatch`）、`niantu events` 离线聚合/过滤（`--type`/`--source`/`--tick-from`/`--tick-to`/`--limit`） | 崩溃包落盘、事件分页尚未做 |
 | 标准库 | `Niantu.Std2D`：通用组件（Position/Size/Sprite/Velocity/Camera/Animator/Text/TextureRef）、确定性碰撞（AABB/圆/瓦片 + 最小推出、平局固定轴序）、`SpatialHash`（查询结果排序去重，与插入序无关）、瓦片资源（含快照 codec）、相机帧提取、文本命令（内置点阵字体，全渲染器共享字形展开、帧级逐像素一致）、纹理与精灵表（零依赖 PNG 解码 + 最近邻采样双渲染器逐像素一致）、音频命令（`TickContext.PlayCue` → 会话 drain → `IAudio`，瞬态不进哈希）、`MovementSystem`/`AnimationSystem`/`ParticleSystem`（生命周期 + 速度推进）、动画帧/完成事件；字段注释进 `describe`；Demo 已迁移到标准库组件（哈希零漂移） | PNG 解码已升级 `Niantu.Assets`/StbImageSharp（全位面/灰度/16位/交错 + JPEG/BMP/TGA/GIF/PSD/HDR/PNM）；音频听感与 SDL3 后端已真机验证通过（2026-12-22 自检） |
 | 内容与评测 | 可配置场景（`Scenario` = 规范快照 + 系统列表，`run --scenario`）+ `niantu eval` 任务判分（answer/behavior/session 三类、17 种 check：运行态 + 性能预算 + 会话轨迹）+ 自带 11 任务与修复闭环验证 | 场景不带随机生成器（RNG 状态随快照给定）；墙钟类 check（duration/throughput）是宽松容错，机器间会有波动 |
 | 渲染 | `Sdl3Renderer` 消费同一 `DrawList`（SDL_Renderer，本机 `direct3d11` 后端），与 `SoftwareRenderer` 帧级对齐（不透明/文本/纹理帧逐像素相等、半透明容差 ≤2，共享字形展开与最近邻采样规则）；逻辑视口可整数缩放（`SDL_LOGICAL_PRESENTATION_INTEGER_SCALE`）；**golden 帧库**（`golden/`：6 帧冻结 PNG + `manifest.json` 帧哈希，`NIANTU_UPDATE_GOLDEN=1` 再生）；**渲染诊断**（`RenderStats`：submitMs/commands/texturedQuads/textRuns/glyphRects/drawCalls，进 `--json`）+ 帧哈希 `frameHash` | 无遮挡剔除；GPU 耗时未测（无 timer query）；`--shot-scale` 整数放大已支持（1..16） |
@@ -437,6 +437,8 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
 | wasm/浏览器 | 明确未做 | 未来独立浏览器后端或 SDL3 wasm 可行后再加，不进 v0 |
 
 ## 8. 路线图（下一步）
+
+> v0 走到 M4（v0.1.0 已存档）；**M5–M8 与 v1 的优先级、工作量、验收标准见 [docs/v1-plan.md](v1-plan.md)**。
 
 - **M2 · 原生平台适配器与渲染**（尖刺部分已落地 2026-12-21）：
   已完成：`Niantu.Platform.SDL3` 只在这里引用 `ppy.SDL3-CS`（备选 `edwardgushchin/SDL3-CS`；两者都包在自己的端口后，

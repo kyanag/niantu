@@ -18,9 +18,13 @@ public sealed class EventTrace
 {
     private readonly List<SimEvent> _events = new();
     private long _nextId = 1;
+    private long _dropped;
 
     public IReadOnlyList<SimEvent> Events => _events;
     public int Capacity { get; set; } = 100_000;
+
+    /// <summary>Events discarded by the capacity ring since the last Clear.</summary>
+    public long DroppedCount => _dropped;
 
     public long Emit(
         int tick,
@@ -44,7 +48,9 @@ public sealed class EventTrace
         _events.Add(simEvent);
         if (_events.Count > Capacity)
         {
-            _events.RemoveRange(0, _events.Count - Capacity);
+            var removed = _events.Count - Capacity;
+            _events.RemoveRange(0, removed);
+            _dropped += removed;
         }
 
         return simEvent.Id;
@@ -71,5 +77,6 @@ public sealed class EventTrace
     {
         _events.Clear();
         _nextId = 1;
+        _dropped = 0;
     }
 }

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Niantu.Core;
 
 namespace Niantu.Headless;
 
@@ -14,6 +15,9 @@ namespace Niantu.Headless;
 [JsonSerializable(typeof(InputScript))]
 [JsonSerializable(typeof(InputEvent))]
 [JsonSerializable(typeof(ReplayFile))]
+[JsonSerializable(typeof(EventLogFile))]
+[JsonSerializable(typeof(SimEvent))]
+[JsonSerializable(typeof(SimEvent[]))]
 public sealed partial class NiantuJsonContext : JsonSerializerContext
 {
     public static NiantuJsonContext Compact { get; } = new(new JsonSerializerOptions
