@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Niantu.Abstractions\Niantu.Abstractions.csproj" />
+    <ProjectReference Include="..\Niantu.Core\Niantu.Core.csproj" />
+    <ProjectReference Include="..\Niantu.Std2D\Niantu.Std2D.csproj" />
+    <ProjectReference Include="..\Niantu.CodeGen\Niantu.CodeGen.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>

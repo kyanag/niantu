@@ -1,0 +1,1171 @@
+using System.Globalization;
+using System.Text.Json;
+using Niantu.Abstractions;
+using Niantu.Core;
+using Niantu.Eval;
+using Niantu.Headless;
+using Niantu.Demo;
+using Niantu.Std2D;
+
+namespace Niantu.Cli;
+
+internal sealed class CliUsageException : Exception
+{
+    public CliUsageException(string message) : base(message) { }
+}
+
+internal sealed class CliFailure : Exception
+{
+    public CliFailure(string code, string message, int exitCode = 1) : base(message)
+    {
+        Code = code;
+        ExitCode = exitCode;
+    }
+
+    public string Code { get; }
+    public int ExitCode { get; }
+}
+
+public static class Program
+{
+    private const string Version = "0.1.0";
+
+    public static int Main(string[] args)
+    {
+        var jsonRequested = args.Contains("--json");
+
+        try
+        {
+            if (args.Length == 0)
+            {
+                PrintHelp();
+                return 2;
+            }
+
+            if (args[0] is "-h" or "--help" or "help")
+            {
+                PrintHelp();
+                return 0;
+            }
+
+            if (args[0] == "--version")
+            {
+                Console.WriteLine($"Niantu (粘土引擎) {Version}");
+                return 0;
+            }
+
+            return args[0] switch
+            {
+                "run" => RunCommand(args, jsonRequested),
+                "replay" => ReplayCommand(args, jsonRequested),
+                "describe" => DescribeCommand(args, jsonRequested),
+                "eval" => EvalCommand(args, jsonRequested),
+                _ => throw new CliUsageException(
+                    $"unknown command '{args[0]}'; known commands: run, replay, describe, eval, help")
+            };
+        }
+        catch (CliUsageException exception)
+        {
+            EmitError(jsonRequested, "usage", exception.Message);
+            return 2;
+        }
+        catch (CliFailure failure)
+        {
+            EmitError(jsonRequested, failure.Code, failure.Message);
+            return failure.ExitCode;
+        }
+        catch (GameQueryException exception)
+        {
+            EmitError(jsonRequested, "query_failed", exception.Message);
+            return 1;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            EmitError(jsonRequested, "io_error", exception.Message);
+            return 1;
+        }
+        catch (JsonException exception)
+        {
+            EmitError(jsonRequested, "invalid_json", exception.Message);
+            return 1;
+        }
+        catch (InvalidDataException exception)
+        {
+            EmitError(jsonRequested, "invalid_data", exception.Message);
+            return 1;
+        }
+        catch (FormatException exception)
+        {
+            EmitError(jsonRequested, "invalid_input", exception.Message);
+            return 1;
+        }
+        catch (Exception exception)
+        {
+            EmitError(jsonRequested, "runtime_error", exception.Message);
+            return 1;
+        }
+    }
+
+    private static int RunCommand(string[] args, bool jsonRequested)
+    {
+        var untilTick = 120;
+        ulong seed = 42;
+        string? inputPath = null;
+        string? recordPath = null;
+        var checkpointEvery = 0;
+        string? snapshotOutPath = null;
+        string? fromSnapshotPath = null;
+        string? scenarioPath = null;
+        string? shotPath = null;
+        var shotScale = 1;
+        var whyNotVisible = new List<string>();
+        var whatAtList = new List<(int X, int Y)>();
+        WatchExpression? watch = null;
+        string? stopOnEvent = null;
+        string? stopOnEventSource = null;
+        var getPaths = new List<string>();
+        var explainDied = false;
+        var includeTrace = false;
+        var json = false;
+
+        for (var i = 1; i < args.Length; i++)
+        {
+            var option = args[i];
+            switch (option)
+            {
+                case "--ticks":
+                    untilTick = ParseInt(Value(args, ref i, option), option, minimum: 0);
+                    break;
+                case "--seed":
+                    seed = ParseUlong(Value(args, ref i, option), option);
+                    break;
+                case "--input":
+                    inputPath = Value(args, ref i, option);
+                    break;
+                case "--record":
+                    recordPath = Value(args, ref i, option);
+                    break;
+                case "--checkpoints":
+                    checkpointEvery = ParseInt(Value(args, ref i, option), option, minimum: 0);
+                    break;
+                case "--snapshot-out":
+                    snapshotOutPath = Value(args, ref i, option);
+                    break;
+                case "--from-snapshot":
+                    fromSnapshotPath = Value(args, ref i, option);
+                    break;
+                case "--scenario":
+                    scenarioPath = Value(args, ref i, option);
+                    break;
+                case "--shot":
+                    shotPath = Value(args, ref i, option);
+                    break;
+                case "--shot-scale":
+                    shotScale = ParseInt(Value(args, ref i, option), option, 1);
+                    if (shotScale > 16)
+                        throw new CliUsageException("option '--shot-scale' accepts 1..16");
+                    break;
+                case "--why-not-visible":
+                    whyNotVisible.Add(Value(args, ref i, option));
+                    break;
+                case "--stop-when":
+                    try
+                    {
+                        watch = WatchExpression.Parse(Value(args, ref i, option));
+                    }
+                    catch (FormatException exception)
+                    {
+                        throw new CliUsageException(exception.Message);
+                    }
+                    break;
+                case "--stop-on-event":
+                    var stopEvent = Value(args, ref i, option);
+                    var separator = stopEvent.IndexOf('@');
+                    if (separator > 0)
+                    {
+                        stopOnEvent = stopEvent[..separator];
+                        stopOnEventSource = stopEvent[(separator + 1)..];
+                    }
+                    else
+                    {
+                        stopOnEvent = stopEvent;
+                    }
+                    if (stopOnEvent.Length == 0)
+                        throw new CliUsageException("option '--stop-on-event' expects TYPE or TYPE@SOURCE");
+                    break;
+                case "--get":
+                    getPaths.Add(Value(args, ref i, option));
+                    break;
+                case "--what-at":
+                    whatAtList.Add(ParsePoint(Value(args, ref i, option)));
+                    break;
+                case "--why-died":
+                    explainDied = true;
+                    break;
+                case "--trace":
+                    includeTrace = true;
+                    break;
+                case "--json":
+                    json = true;
+                    break;
+                case "-h":
+                case "--help":
+                    PrintRunHelp();
+                    return 0;
+                default:
+                    throw new CliUsageException($"unknown option '{option}' for 'run'; use 'niantu help' for usage");
+            }
+        }
+
+        if (scenarioPath is not null && fromSnapshotPath is not null)
+            throw new CliUsageException("--scenario cannot be combined with --from-snapshot");
+
+        var world = DemoGame.CreateWorld();
+        var script = inputPath is null ? new InputScript() : LoadInputScript(inputPath);
+
+        // Replay provenance: a seed start records nothing extra, a snapshot
+        // start (mid-run) embeds the canonical snapshot, scenario runs also
+        // embed their system list.
+        string? startSnapshotJson = null;
+        var startTick = 0;
+        List<string>? systems = null;
+
+        HeadlessSession session;
+        if (scenarioPath is not null)
+        {
+            var scenario = LoadScenario(scenarioPath);
+            if (scenario.Game != DemoGame.Id)
+                throw new CliFailure("unsupported_game",
+                    $"scenario is for game '{scenario.Game}', this build runs '{DemoGame.Id}'");
+            var scenarioSchedule = DemoGame.CreateSchedule(scenario.Systems);
+            session = HeadlessSession.FromSnapshot(world, scenarioSchedule, scenario.Snapshot, script);
+            startSnapshotJson = SnapshotSerializer.ToJson(scenario.Snapshot);
+            startTick = scenario.Snapshot.Tick;
+            systems = scenario.Systems;
+        }
+        else if (fromSnapshotPath is not null)
+        {
+            var snapshot = LoadSnapshot(fromSnapshotPath);
+            session = HeadlessSession.FromSnapshot(world, DemoGame.CreateSchedule(), snapshot, script);
+            startSnapshotJson = SnapshotSerializer.ToJson(snapshot);
+            startTick = snapshot.Tick;
+        }
+        else
+        {
+            DemoGame.Populate(world);
+            session = new HeadlessSession(world, DemoGame.CreateSchedule(), script, startTick: 0, seed: seed);
+        }
+
+        var result = session.Run(new RunOptions
+        {
+            UntilTick = untilTick,
+            StopWhen = watch,
+            StopOnEventType = stopOnEvent,
+            StopOnEventSource = stopOnEventSource,
+            CheckpointEvery = checkpointEvery
+        });
+
+        DrawList? frame = null;
+        SoftwareRenderer? renderer = null;
+        if (shotPath is not null || whatAtList.Count > 0 || whyNotVisible.Count > 0)
+        {
+            frame = DemoGame.ExtractFrame(session.World);
+        }
+
+        if (shotPath is not null || whatAtList.Count > 0)
+        {
+            renderer = new SoftwareRenderer(frame!.Width, frame.Height);
+            renderer.Submit(frame);
+            if (shotPath is not null)
+            {
+                try
+                {
+                    renderer.WritePng(shotPath, shotScale);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    throw new CliFailure("io_error", $"cannot write shot '{shotPath}': {exception.Message}");
+                }
+            }
+        }
+
+        var values = new Dictionary<string, object?>(StringComparer.Ordinal);
+        foreach (var path in getPaths)
+        {
+            try
+            {
+                values[path] = session.World.GetPathValue(path);
+            }
+            catch (GameQueryException exception)
+            {
+                throw new GameQueryException($"query '{path}': {exception.Message}");
+            }
+        }
+
+        var visibilityReports = new List<VisibilityReport>();
+        if (whyNotVisible.Count > 0)
+        {
+            foreach (var name in ExpandEntityNames(whyNotVisible, session.World))
+            {
+                visibilityReports.Add(DemoGame.DiagnoseVisibility(session.World, frame!, name));
+            }
+        }
+
+        var whatAtHits = new List<((int X, int Y) Point, SoftwareRenderer.PixelHit Hit)>();
+        foreach (var point in whatAtList)
+        {
+            whatAtHits.Add((point, renderer!.HitAt(point.X, point.Y)));
+        }
+
+        IReadOnlyList<SimEvent>? diedChain = null;
+        if (explainDied)
+        {
+            diedChain = DemoGame.WhyDied(session.Events);
+        }
+
+        if (snapshotOutPath is not null)
+        {
+            WriteTextFile(snapshotOutPath, SnapshotSerializer.ToJson(result.FinalSnapshot), "snapshot");
+        }
+
+        if (recordPath is not null)
+        {
+            var replay = new ReplayFile
+            {
+                Game = DemoGame.Id,
+                Seed = seed,
+                StartTick = startTick,
+                StartSnapshot = startSnapshotJson,
+                Systems = systems,
+                FinalTick = result.FinalTick,
+                StoppedBy = result.StopDetail,
+                FinalHash = result.FinalHash,
+                Inputs = result.EffectiveInputs.Events,
+                PointerInputs = result.EffectiveInputs.PointerEvents,
+                AnalogInputs = result.EffectiveInputs.AnalogEvents,
+                Checkpoints = result.Checkpoints
+            };
+            WriteTextFile(recordPath, replay.ToJson(), "replay");
+        }
+
+        var output = new Dictionary<string, object?>
+        {
+            ["ok"] = true,
+            ["game"] = DemoGame.Id,
+            ["seed"] = seed,
+            ["ticksRequested"] = untilTick,
+            ["startTick"] = result.StartTick,
+            ["finalTick"] = result.FinalTick,
+            ["ticksExecuted"] = result.FinalTick - result.StartTick,
+            ["stopReason"] = result.StopReason,
+            ["stopDetail"] = result.StopDetail,
+            ["finalHash"] = result.FinalHash,
+            ["playerHp"] = PlayerHp(session.World),
+            ["score"] = session.World.GetResource<int>("score"),
+            ["entityCount"] = session.World.EntityCount,
+            ["eventCount"] = session.Events.Events.Count
+        };
+
+        if (fromSnapshotPath is not null) output["fromSnapshot"] = fromSnapshotPath;
+        if (snapshotOutPath is not null) output["snapshotOut"] = snapshotOutPath;
+        if (recordPath is not null) output["record"] = recordPath;
+        if (shotPath is not null) output["shot"] = shotPath;
+        if (renderer is not null)
+        {
+            output["frameHash"] = renderer.ComputeFrameHash();
+            output["renderStats"] = RenderStatsToDictionary(renderer.LastStats);
+        }
+        if (values.Count > 0) output["values"] = values;
+        if (visibilityReports.Count > 0) output["visibility"] = visibilityReports.Select(VisibilityToDictionary).ToList();
+        if (whatAtHits.Count > 0) output["whatAt"] = whatAtHits.Select(hit => WhatAtToDictionary(hit.Point, hit.Hit)).ToList();
+        if (explainDied) output["whyDied"] = WhyDiedToDictionary(diedChain);
+        if (includeTrace) output["events"] = EventsToList(session.Events.Events);
+
+        if (json)
+        {
+            WriteJson(output);
+        }
+        else
+        {
+            PrintRunHuman(output, visibilityReports, whatAtHits, diedChain, valueList: values, events: includeTrace ? session.Events.Events : null);
+        }
+
+        return 0;
+    }
+
+    private static int ReplayCommand(string[] args, bool jsonRequested)
+    {
+        string? replayPath = null;
+        string? shotPath = null;
+        var shotScale = 1;
+        var whyNotVisible = new List<string>();
+        var getPaths = new List<string>();
+        var includeTrace = false;
+        var json = false;
+
+        for (var i = 1; i < args.Length; i++)
+        {
+            var option = args[i];
+            switch (option)
+            {
+                case "--shot":
+                    shotPath = Value(args, ref i, option);
+                    break;
+                case "--shot-scale":
+                    shotScale = ParseInt(Value(args, ref i, option), option, 1);
+                    if (shotScale > 16)
+                        throw new CliUsageException("option '--shot-scale' accepts 1..16");
+                    break;
+                case "--why-not-visible":
+                    whyNotVisible.Add(Value(args, ref i, option));
+                    break;
+                case "--get":
+                    getPaths.Add(Value(args, ref i, option));
+                    break;
+                case "--trace":
+                    includeTrace = true;
+                    break;
+                case "--json":
+                    json = true;
+                    break;
+                case "-h":
+                case "--help":
+                    PrintReplayHelp();
+                    return 0;
+                default:
+                    if (option.StartsWith('-'))
+                        throw new CliUsageException($"unknown option '{option}' for 'replay'; use 'niantu help' for usage");
+                    if (replayPath is not null)
+                        throw new CliUsageException($"unexpected extra argument '{option}'");
+                    replayPath = option;
+                    break;
+            }
+        }
+
+        if (replayPath is null)
+            throw new CliUsageException("replay requires a replay file: niantu replay <file> [--json]");
+
+        var replay = LoadReplay(replayPath);
+        if (replay.Game != DemoGame.Id)
+        {
+            throw new CliFailure(
+                "unsupported_game",
+                $"replay is for game '{replay.Game}', this build contains '{DemoGame.Id}'");
+        }
+
+        var world = DemoGame.CreateWorld();
+        var schedule = replay.Systems is null
+            ? DemoGame.CreateSchedule()
+            : DemoGame.CreateSchedule(replay.Systems);
+        HeadlessSession session;
+        if (replay.StartSnapshot is not null)
+        {
+            var snapshot = SnapshotSerializer.FromJson(replay.StartSnapshot);
+            session = HeadlessSession.FromSnapshot(world, schedule, snapshot, replay.ToInputScript());
+        }
+        else
+        {
+            DemoGame.Populate(world);
+            session = new HeadlessSession(world, schedule, replay.ToInputScript(), startTick: 0, seed: replay.Seed);
+        }
+
+        // Verify mid-run checkpoints as the replay passes them: divergence is
+        // caught at the first wrong tick, not only at the final hash.
+        string? message = null;
+        var checkpointsVerified = 0;
+        foreach (var checkpoint in replay.Checkpoints)
+        {
+            session.Run(new RunOptions { UntilTick = checkpoint.Tick });
+            var passed = SnapshotSerializer.HashHex(session.ExportSnapshot());
+            if (!string.Equals(passed, checkpoint.Hash, StringComparison.Ordinal))
+            {
+                message =
+                    $"checkpoint hash mismatch at tick {checkpoint.Tick}: expected {checkpoint.Hash}, got {passed} " +
+                    $"(check game build, seed, inputs or game logic)";
+                break;
+            }
+            checkpointsVerified++;
+        }
+
+        var result = session.Run(new RunOptions { UntilTick = replay.FinalTick });
+        var matches = message is null &&
+            string.Equals(result.FinalHash, replay.FinalHash, StringComparison.Ordinal);
+
+        if (!matches)
+        {
+            message ??=
+                $"final hash mismatch at tick {replay.FinalTick}: expected {replay.FinalHash}, got {result.FinalHash} " +
+                $"(check game build, seed, inputs or game logic)";
+            if (json)
+            {
+                WriteJson(new Dictionary<string, object?>
+                {
+                    ["ok"] = false,
+                    ["replayed"] = true,
+                    ["hashMatches"] = false,
+                    ["game"] = replay.Game,
+                    ["finalTick"] = result.FinalTick,
+                    ["checkpointsVerified"] = checkpointsVerified,
+                    ["expectedHash"] = replay.FinalHash,
+                    ["actualHash"] = result.FinalHash,
+                    ["error"] = new Dictionary<string, object?>
+                    {
+                        ["code"] = "replay_mismatch",
+                        ["message"] = message
+                    }
+                });
+            }
+            else
+            {
+                Console.Error.WriteLine($"error [replay_mismatch]: {message}");
+            }
+            return 3;
+        }
+
+        DrawList? frame = null;
+        SoftwareRenderer? renderer = null;
+        if (shotPath is not null || whyNotVisible.Count > 0)
+        {
+            frame = DemoGame.ExtractFrame(session.World);
+        }
+
+        if (shotPath is not null)
+        {
+            renderer = new SoftwareRenderer(frame!.Width, frame.Height);
+            renderer.Submit(frame);
+            try
+            {
+                renderer.WritePng(shotPath, shotScale);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                throw new CliFailure("io_error", $"cannot write shot '{shotPath}': {exception.Message}");
+            }
+        }
+
+        var values = new Dictionary<string, object?>(StringComparer.Ordinal);
+        foreach (var path in getPaths)
+        {
+            try
+            {
+                values[path] = session.World.GetPathValue(path);
+            }
+            catch (GameQueryException exception)
+            {
+                throw new GameQueryException($"query '{path}': {exception.Message}");
+            }
+        }
+
+        var visibilityReports = new List<VisibilityReport>();
+        foreach (var name in ExpandEntityNames(whyNotVisible, session.World))
+        {
+            visibilityReports.Add(DemoGame.DiagnoseVisibility(session.World, frame!, name));
+        }
+
+        var output = new Dictionary<string, object?>
+        {
+            ["ok"] = true,
+            ["replayed"] = true,
+            ["hashMatches"] = true,
+            ["game"] = replay.Game,
+            ["seed"] = replay.Seed,
+            ["startTick"] = replay.StartTick,
+            ["finalTick"] = result.FinalTick,
+            ["ticksExecuted"] = replay.FinalTick - replay.StartTick,
+            ["expectedHash"] = replay.FinalHash,
+            ["actualHash"] = result.FinalHash,
+            ["checkpointsVerified"] = checkpointsVerified,
+            ["playerHp"] = PlayerHp(session.World),
+            ["score"] = session.World.GetResource<int>("score"),
+            ["entityCount"] = session.World.EntityCount,
+            ["eventCount"] = session.Events.Events.Count
+        };
+        if (shotPath is not null) output["shot"] = shotPath;
+        if (renderer is not null)
+        {
+            output["frameHash"] = renderer.ComputeFrameHash();
+            output["renderStats"] = RenderStatsToDictionary(renderer.LastStats);
+        }
+        if (values.Count > 0) output["values"] = values;
+        if (visibilityReports.Count > 0) output["visibility"] = visibilityReports.Select(VisibilityToDictionary).ToList();
+        if (includeTrace) output["events"] = EventsToList(session.Events.Events);
+
+        if (json)
+        {
+            WriteJson(output);
+        }
+        else
+        {
+            Console.WriteLine($"replayed {replay.Game} seed={replay.Seed} tick={result.FinalTick} hash={result.FinalHash} matches=true");
+            if (shotPath is not null) Console.WriteLine($"shot: {shotPath}");
+            foreach (var pair in values)
+                Console.WriteLine($"query {pair.Key} = {FormatValue(pair.Value)}");
+            foreach (var report in visibilityReports) PrintVisibilityHuman(report);
+            if (includeTrace) PrintEventsHuman(session.Events.Events);
+        }
+
+        return 0;
+    }
+
+    private static int DescribeCommand(string[] args, bool jsonRequested)
+    {
+        var json = false;
+        for (var i = 1; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "--json":
+                    json = true;
+                    break;
+                case "-h":
+                case "--help":
+                    Console.WriteLine("usage: niantu describe [--json]");
+                    return 0;
+                default:
+                    throw new CliUsageException($"unknown option '{args[i]}' for 'describe'; use 'niantu help' for usage");
+            }
+        }
+
+        var world = DemoGame.CreateWorld();
+        var schedule = DemoGame.CreateSchedule();
+
+        var components = world.Catalog.Components
+            .Select(component => new Dictionary<string, object?>
+            {
+                ["name"] = component.Name,
+                ["clrType"] = component.ClrType.Name,
+                ["fields"] = component.Fields
+                    .Select(field =>
+                    {
+                        var entry = new Dictionary<string, object?> { ["name"] = field.Name, ["type"] = field.Type };
+                        if (field.Doc is not null) entry["doc"] = field.Doc;
+                        return entry;
+                    })
+                    .ToList()
+            })
+            .ToList();
+
+        var resources = world.ResourceSchemas
+            .Select(resource => new Dictionary<string, object?>
+            {
+                ["name"] = resource.Name,
+                ["type"] = FriendlyType(resource.ClrType)
+            })
+            .ToList();
+
+        var systems = schedule.Systems.Select(system => system.Name).ToList();
+
+        if (json)
+        {
+            WriteJson(new Dictionary<string, object?>
+            {
+                ["ok"] = true,
+                ["game"] = DemoGame.Id,
+                ["viewport"] = new Dictionary<string, object?>
+                {
+                    ["width"] = DemoGame.ViewportWidth,
+                    ["height"] = DemoGame.ViewportHeight
+                },
+                ["components"] = components,
+                ["resources"] = resources,
+                ["systems"] = systems,
+                ["actions"] = DemoGame.Actions,
+                ["commands"] = new[] { "run", "replay", "describe", "eval" },
+                ["querySyntax"] = "entity.Component.field (example: player.Health.Hp)",
+                ["watchSyntax"] = "entity.Component.field <op> number (ops: < <= > >= == !=)"
+            });
+            return 0;
+        }
+
+        Console.WriteLine($"game: {DemoGame.Id}");
+        Console.WriteLine($"viewport: {DemoGame.ViewportWidth}x{DemoGame.ViewportHeight}");
+        Console.WriteLine("components:");
+        foreach (var component in world.Catalog.Components)
+        {
+            var fields = component.Fields.Count == 0
+                ? "(marker)"
+                : string.Join(", ", component.Fields.Select(f => $"{f.Name}:{f.Type}"));
+            Console.WriteLine($"  {component.Name}: {fields}");
+        }
+        Console.WriteLine("resources:");
+        foreach (var resource in world.ResourceSchemas)
+        {
+            Console.WriteLine($"  {resource.Name}: {FriendlyType(resource.ClrType)}");
+        }
+        Console.WriteLine("systems (fixed order):");
+        for (var i = 0; i < schedule.Systems.Count; i++)
+        {
+            Console.WriteLine($"  {i + 1}. {schedule.Systems[i].Name}");
+        }
+        Console.WriteLine($"actions: {string.Join(", ", DemoGame.Actions)}");
+        Console.WriteLine("query path: entity.Component.field (example: player.Health.Hp)");
+        Console.WriteLine("watch: entity.Component.field <op> number (ops: < <= > >= == !=)");
+        return 0;
+    }
+
+    private static void PrintRunHuman(
+        Dictionary<string, object?> output,
+        IReadOnlyList<VisibilityReport> visibility,
+        IReadOnlyList<((int X, int Y) Point, SoftwareRenderer.PixelHit Hit)> whatAt,
+        IReadOnlyList<SimEvent>? diedChain,
+        IReadOnlyDictionary<string, object?> valueList,
+        IReadOnlyList<SimEvent>? events)
+    {
+        var stop = output["stopDetail"] is string detail
+            ? $"{output["stopReason"]} ({detail})"
+            : output["stopReason"];
+        Console.WriteLine(
+            $"game={output["game"]} seed={output["seed"]} tick={output["startTick"]}->{output["finalTick"]} stop={stop}");
+        Console.WriteLine(
+            $"hash={output["finalHash"]} playerHp={output["playerHp"]} score={output["score"]} " +
+            $"entities={output["entityCount"]} events={output["eventCount"]}");
+
+        foreach (var key in new[] { "fromSnapshot", "snapshotOut", "record", "shot" })
+        {
+            if (output.TryGetValue(key, out var value) && value is not null)
+                Console.WriteLine($"{key}: {value}");
+        }
+
+        foreach (var pair in valueList)
+            Console.WriteLine($"query {pair.Key} = {FormatValue(pair.Value)}");
+
+        foreach (var report in visibility) PrintVisibilityHuman(report);
+        foreach (var entry in whatAt)
+        {
+            Console.WriteLine(entry.Hit.EntityId == 0
+                ? $"what-at ({entry.Point.X},{entry.Point.Y}): background"
+                : $"what-at ({entry.Point.X},{entry.Point.Y}): {entry.Hit.EntityName} (entityId={entry.Hit.EntityId})");
+        }
+        if (diedChain is not null) PrintDiedHuman(diedChain);
+        if (events is not null) PrintEventsHuman(events);
+    }
+
+    private static void PrintVisibilityHuman(VisibilityReport visibility)
+    {
+        if (visibility.Drawn && visibility.Command is { } command)
+        {
+            Console.WriteLine(
+                $"why-not-visible {visibility.EntityName}: drawn (layer={command.Layer}, " +
+                $"bounds={Inv(command.Bounds.X)},{Inv(command.Bounds.Y)} {Inv(command.Bounds.Width)}x{Inv(command.Bounds.Height)})");
+        }
+        else
+        {
+            Console.WriteLine(
+                $"why-not-visible {visibility.EntityName}: not drawn, code={visibility.Code}, {visibility.Message}");
+        }
+    }
+
+    private static void PrintDiedHuman(IReadOnlyList<SimEvent> chain)
+    {
+        Console.WriteLine($"why-died: {chain.Count} events (root cause first):");
+        foreach (var item in chain)
+        {
+            var parent = item.CausedBy is { } causedBy ? $" causedBy={causedBy}" : string.Empty;
+            var data = item.Data.Count == 0
+                ? string.Empty
+                : " " + string.Join(" ", item.Data.Select(p => $"{p.Key}={p.Value}"));
+            Console.WriteLine($"  #{item.Id} tick={item.Tick} {item.Type} source={item.Source}{parent}{data}");
+        }
+    }
+
+    private static void PrintEventsHuman(IReadOnlyList<SimEvent> events)
+    {
+        Console.WriteLine($"events ({events.Count}):");
+        foreach (var item in events)
+        {
+            var parent = item.CausedBy is { } causedBy ? $" causedBy={causedBy}" : string.Empty;
+            Console.WriteLine($"  #{item.Id} tick={item.Tick} {item.Type} source={item.Source}{parent}");
+        }
+    }
+
+    private static Dictionary<string, object?> VisibilityToDictionary(VisibilityReport report)
+    {
+        var result = new Dictionary<string, object?>
+        {
+            ["entity"] = report.EntityName,
+            ["drawn"] = report.Drawn,
+            ["code"] = report.Code,
+            ["message"] = report.Message
+        };
+
+        if (report.Command is { } command)
+        {
+            result["layer"] = command.Layer;
+            result["bounds"] = new Dictionary<string, object?>
+            {
+                ["x"] = command.Bounds.X,
+                ["y"] = command.Bounds.Y,
+                ["width"] = command.Bounds.Width,
+                ["height"] = command.Bounds.Height
+            };
+        }
+
+        return result;
+    }
+
+    private static Dictionary<string, object?>? WhyDiedToDictionary(IReadOnlyList<SimEvent>? chain)
+    {
+        if (chain is null || chain.Count == 0) return null;
+        return new Dictionary<string, object?>
+        {
+            ["eventId"] = chain[^1].Id,
+            ["chain"] = EventsToList(chain)
+        };
+    }
+
+    /// <summary>Events as plain dictionaries (the JSON output writer has no reflection).</summary>
+    private static List<object?> EventsToList(IReadOnlyList<SimEvent> events) =>
+        events.Select(simEvent => (object?)new Dictionary<string, object?>
+        {
+            ["id"] = simEvent.Id,
+            ["tick"] = simEvent.Tick,
+            ["type"] = simEvent.Type,
+            ["source"] = simEvent.Source,
+            ["causedBy"] = simEvent.CausedBy,
+            ["data"] = simEvent.Data
+        }).ToList();
+
+    private static Dictionary<string, object?> WhatAtToDictionary((int X, int Y) point, SoftwareRenderer.PixelHit hit) => new()
+    {
+        ["x"] = point.X,
+        ["y"] = point.Y,
+        ["entityId"] = hit.EntityId,
+        ["entityName"] = hit.EntityName,
+        ["background"] = hit.EntityId == 0
+    };
+
+    private static Dictionary<string, object?> RenderStatsToDictionary(RenderStats stats) => new()
+    {
+        ["submitMs"] = Math.Round(stats.SubmitMilliseconds, 3),
+        ["commands"] = stats.Commands,
+        ["texturedQuads"] = stats.TexturedQuads,
+        ["textRuns"] = stats.TextRuns,
+        ["glyphRects"] = stats.GlyphRects,
+        ["drawCalls"] = stats.DrawCalls
+    };
+
+    /// <summary>"all" expands to every alive named entity (deterministic id order).</summary>
+    private static IEnumerable<string> ExpandEntityNames(IReadOnlyList<string> names, World world)
+    {
+        foreach (var name in names)
+        {
+            if (!string.Equals(name, "all", StringComparison.OrdinalIgnoreCase))
+            {
+                yield return name;
+                continue;
+            }
+
+            foreach (var entity in world.Query<Name>())
+            {
+                yield return world.Get<Name>(entity).Value;
+            }
+        }
+    }
+
+    private static int PlayerHp(World world)
+    {
+        var player = world.FindByName("player");
+        return !player.IsNone && world.TryGet<Health>(player, out var health) ? health.Hp : 0;
+    }
+
+    private static string Value(string[] args, ref int index, string option)
+    {
+        if (index + 1 >= args.Length)
+            throw new CliUsageException($"option '{option}' requires a value");
+        return args[++index];
+    }
+
+    private static int ParseInt(string text, string option, int minimum)
+    {
+        if (!int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) || value < minimum)
+            throw new CliUsageException($"option '{option}' expects an integer >= {minimum}, got '{text}'");
+        return value;
+    }
+
+    private static ulong ParseUlong(string text, string option)
+    {
+        if (!ulong.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var value))
+            throw new CliUsageException($"option '{option}' expects a non-negative integer seed, got '{text}'");
+        return value;
+    }
+
+    private static (int X, int Y) ParsePoint(string text)
+    {
+        var parts = text.Split(',');
+        if (parts.Length != 2 ||
+            !int.TryParse(parts[0].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var x) ||
+            !int.TryParse(parts[1].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var y))
+        {
+            throw new CliUsageException($"option '--what-at' expects x,y integers in viewport pixels, got '{text}'");
+        }
+        return (x, y);
+    }
+
+    private static InputScript LoadInputScript(string path)
+    {
+        var text = ReadTextFile(path, "input script");
+        try
+        {
+            return InputScript.FromJson(text, path);
+        }
+        catch (Exception exception) when (exception is JsonException or InvalidDataException)
+        {
+            throw new CliFailure("invalid_input", $"{path}: {exception.Message}");
+        }
+    }
+
+    private static WorldSnapshot LoadSnapshot(string path)
+    {
+        var text = ReadTextFile(path, "snapshot");
+        try
+        {
+            return SnapshotSerializer.FromJson(text);
+        }
+        catch (Exception exception) when (exception is JsonException or InvalidDataException)
+        {
+            throw new CliFailure("invalid_snapshot", $"{path}: {exception.Message}");
+        }
+    }
+
+    private static ReplayFile LoadReplay(string path)
+    {
+        var text = ReadTextFile(path, "replay file");
+        try
+        {
+            return ReplayFile.FromJson(text, path);
+        }
+        catch (Exception exception) when (exception is JsonException or InvalidDataException)
+        {
+            throw new CliFailure("invalid_replay", $"{path}: {exception.Message}");
+        }
+    }
+
+    private static string ReadTextFile(string path, string kind)
+    {
+        try
+        {
+            return File.ReadAllText(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw new CliFailure("io_error", $"cannot read {kind} '{path}': {exception.Message}");
+        }
+    }
+
+    private static void WriteTextFile(string path, string text, string kind)
+    {
+        try
+        {
+            var fullPath = Path.GetFullPath(path);
+            var directory = Path.GetDirectoryName(fullPath);
+            if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
+            File.WriteAllText(fullPath, text);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw new CliFailure("io_error", $"cannot write {kind} '{path}': {exception.Message}");
+        }
+    }
+
+    private static void WriteJson(Dictionary<string, object?> output) =>
+        Console.Out.WriteLine(JsonOutput.Write(output));
+
+    private static void EmitError(bool json, string code, string message)
+    {
+        if (json)
+        {
+            WriteJson(new Dictionary<string, object?>
+            {
+                ["ok"] = false,
+                ["error"] = new Dictionary<string, object?>
+                {
+                    ["code"] = code,
+                    ["message"] = message
+                }
+            });
+        }
+        else
+        {
+            Console.Error.WriteLine($"error [{code}]: {message}");
+        }
+    }
+
+    private static string FriendlyType(Type type)
+    {
+        if (type == typeof(string)) return "string";
+        if (type == typeof(bool)) return "bool";
+        if (type == typeof(int)) return "int";
+        if (type == typeof(uint)) return "uint";
+        if (type == typeof(long)) return "long";
+        if (type == typeof(ulong)) return "ulong";
+        if (type == typeof(float)) return "float";
+        if (type == typeof(double)) return "double";
+        return type.Name;
+    }
+
+    private static string FormatValue(object? value) =>
+        Convert.ToString(value, CultureInfo.InvariantCulture) ?? "null";
+
+    private static string Inv(float value) => value.ToString(CultureInfo.InvariantCulture);
+
+    private static int EvalCommand(string[] args, bool jsonRequested)
+    {
+        string? tasksPath = null;
+        string? answersPath = null;
+        var json = false;
+
+        for (var i = 1; i < args.Length; i++)
+        {
+            var option = args[i];
+            switch (option)
+            {
+                case "--answers":
+                    answersPath = Value(args, ref i, option);
+                    break;
+                case "--json":
+                    json = true;
+                    break;
+                case "-h":
+                case "--help":
+                    PrintEvalHelp();
+                    return 0;
+                default:
+                    if (option.StartsWith("--", StringComparison.Ordinal))
+                        throw new CliUsageException($"unknown option '{option}' for 'eval'; use 'niantu help' for usage");
+                    if (tasksPath is not null)
+                        throw new CliUsageException("eval takes one task file or directory");
+                    tasksPath = option;
+                    break;
+            }
+        }
+
+        if (tasksPath is null)
+            throw new CliUsageException("eval needs a task file or directory (e.g. niantu eval tasks)");
+
+        IReadOnlyList<TaskSpec> tasks;
+        Dictionary<string, JsonElement?>? answers = null;
+        try
+        {
+            tasks = TaskSpec.Load(tasksPath);
+            if (answersPath is not null) answers = TaskGrader.LoadAnswers(answersPath);
+        }
+        catch (InvalidDataException exception)
+        {
+            throw new CliFailure("invalid_data", exception.Message);
+        }
+
+        var result = TaskGrader.Grade(tasks, answers);
+        if (jsonRequested || json)
+        {
+            WriteJson(result);
+        }
+        else
+        {
+            foreach (var entry in (List<object?>)result["results"]!)
+            {
+                var item = (Dictionary<string, object?>)entry!;
+                Console.WriteLine($"{item["status"]!.ToString()!.ToUpperInvariant(),-11} {item["id"]}");
+                if (item.TryGetValue("message", out var message) && message is not null)
+                    Console.WriteLine($"            {message}");
+            }
+            Console.WriteLine();
+            Console.WriteLine($"{result["passed"]}/{result["total"]} tasks passed" +
+                              $", {result["failed"]} failed, {result["unanswered"]} unanswered, {result["errors"]} errors");
+        }
+
+        return (bool)result["ok"]! ? 0 : 1;
+    }
+
+    private static Scenario LoadScenario(string path)
+    {
+        try
+        {
+            return Scenario.Load(path);
+        }
+        catch (InvalidDataException exception)
+        {
+            throw new CliFailure("invalid_data", exception.Message);
+        }
+    }
+
+    private static void PrintHelp()
+    {
+        Console.WriteLine("Niantu (粘土引擎) " + Version + " - deterministic headless-first 2D game engine");
+        Console.WriteLine("（名字来自小时候玩粘土：先捏起来、能玩、能查清楚为什么坏。）");
+        Console.WriteLine();
+        Console.WriteLine("usage: niantu <command> [options]");
+        Console.WriteLine();
+        Console.WriteLine("commands:");
+        Console.WriteLine("  run       run the built-in demo game headless and print a summary or JSON");
+        Console.WriteLine("  replay    rerun a recorded replay file and verify its final state hash");
+        Console.WriteLine("  describe  list components, fields, resources, systems and actions");
+        Console.WriteLine("  eval      grade agent evaluation tasks against the current build");
+        Console.WriteLine("  help      show this text");
+        Console.WriteLine();
+        Console.WriteLine("Global/agent conventions:");
+        Console.WriteLine("  --json            machine-readable output on stdout (errors too; exit codes still apply)");
+        Console.WriteLine("  exit codes: 0 ok, 1 runtime/data error, 2 usage error, 3 replay mismatch");
+        Console.WriteLine();
+        Console.WriteLine("examples:");
+        Console.WriteLine("  niantu describe --json");
+        Console.WriteLine("  niantu run --ticks 200 --seed 42 --json");
+        Console.WriteLine("  niantu run --ticks 500 --input examples\\inputs.json --record out\\run.replay.json --json");
+        Console.WriteLine("  niantu run --ticks 500 --stop-when \"player.Health.Hp<=0\" --why-died --json");
+        Console.WriteLine("  niantu run --ticks 200 --shot out\\frame.png --what-at 44,94 --why-not-visible ghost --json");
+        Console.WriteLine("  niantu replay out\\run.replay.json --json");
+        Console.WriteLine("  niantu run --ticks 200 --snapshot-out out\\snap.json --json");
+        Console.WriteLine("  niantu run --from-snapshot out\\snap.json --ticks 300 --json");
+        Console.WriteLine("  niantu eval tasks --answers tasks\\answers.sample.json --json");
+        Console.WriteLine();
+        PrintRunHelp();
+    }
+
+    private static void PrintEvalHelp()
+    {
+        Console.WriteLine("usage: niantu eval <tasks.json | tasks-dir> [--answers FILE] [--json]");
+        Console.WriteLine();
+        Console.WriteLine("  Grades agent evaluation tasks against the current build.");
+        Console.WriteLine("  Answer tasks compare submitted answers with the expected value;");
+        Console.WriteLine("  behaviour tasks run the game and assert on the result;");
+        Console.WriteLine("  session tasks grade a submitted debugging transcript (tool coverage,");
+        Console.WriteLine("  call order, call budget, final result fields).");
+        Console.WriteLine();
+        Console.WriteLine("  --answers FILE        answers JSON: { \"answers\": { \"task-id\": value } }");
+        Console.WriteLine("  --json                single-line JSON with per-task results");
+        Console.WriteLine();
+        Console.WriteLine("  exit codes: 0 all tasks passed, 1 otherwise");
+    }
+
+    private static void PrintRunHelp()
+    {
+        Console.WriteLine("run options:");
+        Console.WriteLine("  --ticks N              absolute tick to stop at (default 120; with --from-snapshot, ticks continue to N)");
+        Console.WriteLine("  --seed N               unsigned 64-bit seed (default 42; ignored with --from-snapshot)");
+        Console.WriteLine("  --input FILE           input script JSON ({ \"events\": [{ \"tick\": T, \"action\": \"...\", \"down\": true }] })");
+        Console.WriteLine("  --stop-when EXPR       stop after the first tick where a comparison holds");
+        Console.WriteLine("                         terms: entity.Component.field or a resource name, ops: < <= > >= == !=");
+        Console.WriteLine("                         join terms with &&; examples: \"player.Health.Hp <= 0\", \"score >= 1\"");
+        Console.WriteLine("  --stop-on-event TYPE   event breakpoint: stop after the first tick emitting this event");
+        Console.WriteLine("                         optionally TYPE@SOURCE to filter the emitting entity");
+        Console.WriteLine("  --get PATH             read a value at the final tick: entity.Component.field or a resource name (repeatable)");
+        Console.WriteLine("  --why-died             explain the latest player death via the causal event chain");
+        Console.WriteLine("  --why-not-visible NAME give the draw-list reason an entity was not drawn (or its bounds if drawn)");
+        Console.WriteLine("                         repeatable; NAME 'all' reports every named entity");
+        Console.WriteLine("  --shot FILE.png        rasterize the final draw list with the software reference renderer");
+        Console.WriteLine("  --shot-scale N         integer upscale factor for --shot PNG output (1..16, nearest neighbour)");
+        Console.WriteLine("  --what-at X,Y          entity under a viewport pixel (uses the software renderer id buffer)");
+        Console.WriteLine("  --snapshot-out FILE    write the final deterministic state snapshot JSON");
+        Console.WriteLine("  --from-snapshot FILE   start from a snapshot instead of the initial scenario");
+        Console.WriteLine("  --scenario FILE       start from a scenario file (initial state + system list)");
+        Console.WriteLine("  --record FILE          write a replay JSON (inputs + expected final hash + optional checkpoints)");
+        Console.WriteLine("  --checkpoints N        capture a checkpoint snapshot every N ticks into the replay (0 = none)");
+        Console.WriteLine("  --trace                include the full event log in JSON / print it in text mode");
+        Console.WriteLine("  --json                 machine-readable output");
+    }
+
+    private static void PrintReplayHelp()
+    {
+        Console.WriteLine("usage: niantu replay <replay.json> [--json] [--shot FILE.png] [--shot-scale N] [--get PATH]...");
+        Console.WriteLine("                                [--why-not-visible NAME] [--trace]");
+    }
+}

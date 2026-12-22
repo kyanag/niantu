@@ -1,0 +1,454 @@
+using Niantu.Core;
+using Niantu.Demo;
+using Niantu.Headless;
+
+namespace Niantu.Debug;
+
+/// <summary>An application error with a stable code (the protocol maps it to a JSON-RPC error).</summary>
+public sealed class DebugException : Exception
+{
+    public DebugException(string code, string message, int rpcCode = -32000) : base(message)
+    {
+        Code = code;
+        RpcCode = rpcCode;
+    }
+
+    public string Code { get; }
+    public int RpcCode { get; }
+}
+
+/// <summary>
+/// One long-lived simulation session exposed through the debug protocol.
+/// Everything runs at tick boundaries using the fixed watch expression
+/// language; this object holds no hidden state beyond the session itself.
+/// </summary>
+public sealed class DebugSession
+{
+    private readonly List<WatchExpression> _watches = new();
+
+    private World _world = null!;
+    private HeadlessSession _session = null!;
+    private InputScript _inputs = new();
+
+    public string Game => DemoGame.Id;
+    public ulong Seed { get; private set; }
+    public bool Started { get; private set; }
+    public int Tick => Started ? _session.Tick : 0;
+
+    /// <summary>Starts a fresh session. Any previous session state is discarded.</summary>
+    public Dictionary<string, object?> Start(ulong seed, InputScript? inputs = null)
+    {
+        Seed = seed;
+        _inputs = inputs ?? new InputScript();
+        _world = DemoGame.CreateWorld();
+        DemoGame.Populate(_world);
+        _session = new HeadlessSession(_world, DemoGame.CreateSchedule(), _inputs, startTick: 0, seed: seed);
+        _watches.Clear();
+        Started = true;
+        return State();
+    }
+
+    /// <summary>Restores a session from a snapshot and continues from its tick.</summary>
+    public Dictionary<string, object?> Restore(WorldSnapshot snapshot, InputScript? inputs = null)
+    {
+        _inputs = inputs ?? new InputScript();
+        _world = DemoGame.CreateWorld();
+        _session = HeadlessSession.FromSnapshot(_world, DemoGame.CreateSchedule(), snapshot, _inputs);
+        Seed = 0;
+        _watches.Clear();
+        Started = true;
+        return State();
+    }
+
+    /// <summary>Current session summary without stepping.</summary>
+    public Dictionary<string, object?> State()
+    {
+        RequireStarted();
+        var snapshot = _session.ExportSnapshot();
+        return Summary(
+            _session.Tick,
+            SnapshotSerializer.HashHex(snapshot),
+            ticksExecuted: 0,
+            stopReason: null,
+            stopDetail: null);
+    }
+
+    /// <summary>Advances a fixed number of ticks (default 1).</summary>
+    public Dictionary<string, object?> Step(int ticks = 1)
+    {
+        RequireStarted();
+        if (ticks < 0) throw new DebugException("invalid_params", "ticks must be >= 0", -32602);
+
+        var startTick = _session.Tick;
+        for (var i = 0; i < ticks; i++) _session.Step();
+
+        return Summary(
+            _session.Tick,
+            SnapshotSerializer.HashHex(_session.ExportSnapshot()),
+            ticksExecuted: _session.Tick - startTick,
+            stopReason: "stepped",
+            stopDetail: null);
+    }
+
+    /// <summary>
+    /// Runs until the next tick boundary where a watch (registered or passed
+    /// here) holds, or until <c>untilTick</c>. Watches are evaluated with the
+    /// fixed <c>path op number</c> expression language after every tick.
+    /// </summary>
+    public Dictionary<string, object?> Continue(
+        int? untilTick = null,
+        string? stopWhen = null,
+        string? stopOnEvent = null,
+        string? stopOnEventSource = null)
+    {
+        RequireStarted();
+        if (untilTick is null && stopWhen is null && stopOnEvent is null && _watches.Count == 0)
+            throw new DebugException(
+                "invalid_params",
+                "continue needs untilTick, stopWhen, stopOnEvent or a registered watch",
+                -32602);
+        var stopWhenExpression = stopWhen is null ? null : ParseWatch(stopWhen);
+
+        var startTick = _session.Tick;
+        var stopReason = untilTick is null ? "no-watch" : "tick-limit";
+        string? stopDetail = null;
+
+        while (untilTick is null || _session.Tick < untilTick)
+        {
+            var eventsBefore = _session.Events.Events.Count;
+            _session.Step();
+
+            if (stopWhenExpression is not null && stopWhenExpression.Evaluate(_world))
+            {
+                stopReason = "watch";
+                stopDetail = stopWhenExpression.Text;
+                break;
+            }
+
+            foreach (var watch in _watches)
+            {
+                if (watch.Evaluate(_world))
+                {
+                    stopReason = "watch";
+                    stopDetail = watch.Text;
+                    break;
+                }
+            }
+
+            if (stopReason == "watch") break;
+
+            if (stopOnEvent is not null)
+            {
+                for (var i = eventsBefore; i < _session.Events.Events.Count; i++)
+                {
+                    var simEvent = _session.Events.Events[i];
+                    if (!string.Equals(simEvent.Type, stopOnEvent, StringComparison.Ordinal)) continue;
+                    if (stopOnEventSource is not null &&
+                        !string.Equals(simEvent.Source, stopOnEventSource, StringComparison.Ordinal)) continue;
+
+                    stopReason = "event";
+                    stopDetail = stopOnEventSource is null
+                        ? simEvent.Type
+                        : $"{simEvent.Type}@{simEvent.Source}";
+                    break;
+                }
+
+                if (stopReason == "event") break;
+            }
+        }
+
+        return Summary(
+            _session.Tick,
+            SnapshotSerializer.HashHex(_session.ExportSnapshot()),
+            ticksExecuted: _session.Tick - startTick,
+            stopReason,
+            stopDetail);
+    }
+
+    public Dictionary<string, object?> Query(string path)
+    {
+        RequireStarted();
+        try
+        {
+            var value = _world.GetPathValue(path);
+            return new Dictionary<string, object?>
+            {
+                ["path"] = path,
+                ["value"] = value,
+                ["type"] = value?.GetType().Name ?? "null"
+            };
+        }
+        catch (GameQueryException exception)
+        {
+            throw new DebugException("query_failed", exception.Message);
+        }
+    }
+
+    public Dictionary<string, object?> AddWatch(string expression)
+    {
+        RequireStarted();
+        _watches.Add(ParseWatch(expression));
+        return Watches();
+    }
+
+    public Dictionary<string, object?> RemoveWatch(string expression)
+    {
+        RequireStarted();
+        var removed = _watches.RemoveAll(watch => watch.Text == expression);
+        if (removed == 0)
+            throw new DebugException("unknown_watch", $"no watch registered as '{expression}'");
+        return Watches();
+    }
+
+    public Dictionary<string, object?> Watches()
+    {
+        RequireStarted();
+        return new Dictionary<string, object?>
+        {
+            ["watches"] = _watches.Select(watch => (object?)watch.Text).ToList()
+        };
+    }
+
+    public List<Dictionary<string, object?>> Events(int? limit = null, string? type = null, string? source = null)
+    {
+        RequireStarted();
+        var filtered = _session.Events.Events
+            .Where(e => type is null || e.Type == type)
+            .Where(e => source is null || e.Source == source)
+            .ToList();
+
+        var take = limit ?? 50;
+        if (take < 0) throw new DebugException("invalid_params", "limit must be >= 0", -32602);
+        if (filtered.Count > take) filtered = filtered.Skip(filtered.Count - take).ToList();
+
+        return filtered.Select(EventToDictionary).ToList();
+    }
+
+    /// <summary>Causal chain (root cause first) for one event.</summary>
+    public List<Dictionary<string, object?>> Explain(int eventId)
+    {
+        RequireStarted();
+        SimEvent? target = null;
+        foreach (var simEvent in _session.Events.Events)
+        {
+            if (simEvent.Id == eventId) target = simEvent;
+        }
+
+        if (target is null)
+            throw new DebugException("unknown_event", $"no event with id {eventId}");
+
+        return _session.Events.Chain(target.Id).Select(EventToDictionary).ToList();
+    }
+
+    /// <summary>Causal chain (root cause first) for the latest death of a target.</summary>
+    public List<Dictionary<string, object?>> WhyDied(string target = "player")
+    {
+        RequireStarted();
+        var chain = DemoGame.WhyDied(_session.Events, target);
+        if (chain is null)
+            throw new DebugException("no_death", $"no 'died' event recorded for '{target}'");
+        return chain.Select(EventToDictionary).ToList();
+    }
+
+    public Dictionary<string, object?> WhyNotVisible(string entityName)
+    {
+        RequireStarted();
+        var frame = DemoGame.ExtractFrame(_world);
+        var report = DemoGame.DiagnoseVisibility(_world, frame, entityName);
+        return new Dictionary<string, object?>
+        {
+            ["entity"] = report.EntityName,
+            ["drawn"] = report.Drawn,
+            ["code"] = report.Code,
+            ["message"] = report.Message
+        };
+    }
+
+    public Dictionary<string, object?> WhatAt(int x, int y)
+    {
+        RequireStarted();
+        var frame = DemoGame.ExtractFrame(_world);
+        var renderer = new SoftwareRenderer(frame.Width, frame.Height);
+        renderer.Submit(frame);
+        var hit = renderer.HitAt(x, y);
+        return new Dictionary<string, object?>
+        {
+            ["x"] = x,
+            ["y"] = y,
+            ["entityId"] = hit.EntityId,
+            ["entityName"] = hit.EntityName,
+            ["background"] = hit.EntityId == 0
+        };
+    }
+
+    /// <summary>
+    /// Renders the current frame with the reference renderer and reports its
+    /// diagnostics: deterministic counts (draw calls, commands, text) plus the
+    /// submit time (informational) and the 16-hex frame hash.
+    /// </summary>
+    public Dictionary<string, object?> FrameStats()
+    {
+        RequireStarted();
+        var frame = DemoGame.ExtractFrame(_world);
+        var renderer = new SoftwareRenderer(frame.Width, frame.Height);
+        renderer.Submit(frame);
+        var stats = renderer.LastStats;
+        return new Dictionary<string, object?>
+        {
+            ["tick"] = _session.Tick,
+            ["commands"] = stats.Commands,
+            ["texturedQuads"] = stats.TexturedQuads,
+            ["textRuns"] = stats.TextRuns,
+            ["glyphRects"] = stats.GlyphRects,
+            ["drawCalls"] = stats.DrawCalls,
+            ["submitMs"] = Math.Round(stats.SubmitMilliseconds, 3),
+            ["frameHash"] = renderer.ComputeFrameHash()
+        };
+    }
+
+    public Dictionary<string, object?> Snapshot()
+    {
+        RequireStarted();
+        var snapshot = _session.ExportSnapshot();
+        return new Dictionary<string, object?>
+        {
+            ["tick"] = snapshot.Tick,
+            ["hash"] = SnapshotSerializer.HashHex(snapshot),
+            ["snapshot"] = System.Text.Json.JsonDocument.Parse(SnapshotSerializer.ToJson(snapshot)).RootElement.Clone()
+        };
+    }
+
+    /// <summary>Replays a replay file in a fresh session and verifies its final hash.</summary>
+    public static Dictionary<string, object?> VerifyReplay(ReplayFile replay)
+    {
+        var world = DemoGame.CreateWorld();
+        DemoGame.Populate(world);
+        var session = new HeadlessSession(world, DemoGame.CreateSchedule(), replay.ToInputScript(), startTick: replay.StartTick, seed: replay.Seed);
+        var result = session.Run(new RunOptions { UntilTick = replay.FinalTick });
+
+        return new Dictionary<string, object?>
+        {
+            ["game"] = replay.Game,
+            ["seed"] = replay.Seed,
+            ["finalTick"] = result.FinalTick,
+            ["expectedHash"] = replay.FinalHash,
+            ["actualHash"] = result.FinalHash,
+            ["hashMatches"] = result.FinalHash == replay.FinalHash
+        };
+    }
+
+    /// <summary>Schema discovery: what this game is made of.</summary>
+    public Dictionary<string, object?> Describe()
+    {
+        var world = DemoGame.CreateWorld();
+        var catalog = world.Catalog;
+        return new Dictionary<string, object?>
+        {
+            ["game"] = DemoGame.Id,
+            ["viewport"] = new Dictionary<string, object?>
+            {
+                ["width"] = DemoGame.ViewportWidth,
+                ["height"] = DemoGame.ViewportHeight
+            },
+            ["components"] = catalog.Components
+                .Select(component => (object?)new Dictionary<string, object?>
+                {
+                    ["name"] = component.Name,
+                    ["clrType"] = component.ClrType.Name,
+                    ["fields"] = component.Fields
+                        .Select(field =>
+                        {
+                            var entry = new Dictionary<string, object?>
+                            {
+                                ["name"] = field.Name,
+                                ["type"] = field.Type
+                            };
+                            if (field.Doc is not null) entry["doc"] = field.Doc;
+                            return entry;
+                        })
+                        .ToList()
+                })
+                .ToList(),
+            ["resources"] = world.ResourceSchemas
+                .Select(resource => (object?)new Dictionary<string, object?>
+                {
+                    ["name"] = resource.Name,
+                    ["type"] = resource.ClrType.Name
+                })
+                .ToList(),
+            ["systems"] = DemoGame.CreateSchedule().Systems.Select(system => (object?)system.Name).ToList(),
+            ["actions"] = DemoGame.Actions.Select(action => (object?)action).ToList(),
+            ["querySyntax"] = "entity.Component.field (example: player.Health.Hp)",
+            ["watchSyntax"] = "entity.Component.field <op> number (ops: < <= > >= == !=)"
+        };
+    }
+
+    /// <summary>Crash bundle: snapshot + inputs + events + version info in one JSON object.</summary>
+    public Dictionary<string, object?> CrashBundle()
+    {
+        RequireStarted();
+        return CrashBundleBuilder.Build(
+            _session,
+            Seed,
+            _watches.Select(watch => watch.Text).ToList(),
+            _inputs.UpToTick(_session.Tick).Events);
+    }
+
+    private WatchExpression ParseWatch(string expression)
+    {
+        try
+        {
+            return WatchExpression.Parse(expression);
+        }
+        catch (FormatException exception)
+        {
+            throw new DebugException("invalid_expression", exception.Message, -32602);
+        }
+    }
+
+    private void RequireStarted()
+    {
+        if (!Started)
+            throw new DebugException("no_session", "no active session; call debug/start or debug/restore first");
+    }
+
+    private Dictionary<string, object?> Summary(
+        int tick,
+        string hash,
+        int ticksExecuted,
+        string? stopReason,
+        string? stopDetail)
+    {
+        var output = new Dictionary<string, object?>
+        {
+            ["game"] = Game,
+            ["seed"] = Seed,
+            ["tick"] = tick,
+            ["ticksExecuted"] = ticksExecuted,
+            ["hash"] = hash,
+            ["playerHp"] = PlayerHp(),
+            ["score"] = _world.GetResource<int>("score"),
+            ["entityCount"] = _world.EntityCount,
+            ["eventCount"] = _session.Events.Events.Count
+        };
+        if (stopReason is not null) output["stopReason"] = stopReason;
+        if (stopDetail is not null) output["stopDetail"] = stopDetail;
+        return output;
+    }
+
+    private int PlayerHp()
+    {
+        var player = _world.FindByName("player");
+        return _world.TryGet<Health>(player, out var health) ? health.Hp : 0;
+    }
+
+    private static Dictionary<string, object?> EventToDictionary(SimEvent simEvent) => new()
+    {
+        ["id"] = simEvent.Id,
+        ["tick"] = simEvent.Tick,
+        ["type"] = simEvent.Type,
+        ["source"] = simEvent.Source,
+        ["causedBy"] = simEvent.CausedBy,
+        ["data"] = simEvent.Data
+    };
+}

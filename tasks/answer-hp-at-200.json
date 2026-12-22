@@ -1,0 +1,18 @@
+﻿{
+  "id": "answer-hp-at-200",
+  "kind": "answer",
+  "prompt": "按示例输入（下附 inputs）跑到 tick 200 时，player.Health.Hp 是多少？只提交数字。",
+  "seed": 42,
+  "untilTick": 200,
+  "inputs": [
+    { "tick": 1, "action": "move.right", "down": true },
+    { "tick": 10, "action": "move.right", "down": false },
+    { "tick": 10, "action": "move.up", "down": true },
+    { "tick": 30, "action": "move.up", "down": false },
+    { "tick": 30, "action": "move.left", "down": true },
+    { "tick": 60, "action": "move.left", "down": false }
+  ],
+  "checks": [
+    { "type": "query", "path": "player.Health.Hp", "expect": 10 }
+  ]
+}

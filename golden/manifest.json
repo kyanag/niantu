@@ -1,0 +1,11 @@
+{
+  "comment": "Golden frames of the software reference renderer. Regenerate with NIANTU_UPDATE_GOLDEN=1.",
+  "frames": [
+    { "name": "demo-t0", "description": "demo world at tick 0", "width": 320, "height": 180, "hash": "1befff7255cf25a5" },
+    { "name": "demo-t120", "description": "demo world after 120 ticks (seed 42, no inputs)", "width": 320, "height": 180, "hash": "d6b7246f5fccc345" },
+    { "name": "demo-death", "description": "demo world at the death tick (seed 42, no inputs)", "width": 320, "height": 180, "hash": "8ea722438da8d14d" },
+    { "name": "text-labels", "description": "bitmap font labels at scale 1 and 2", "width": 320, "height": 180, "hash": "092e443e621f8535" },
+    { "name": "textured-sprites", "description": "sprite-sheet quads incl. missing-asset fallback", "width": 320, "height": 180, "hash": "05078820b6b3dc65" },
+    { "name": "translucent-blend", "description": "overlapping translucent quads incl. fractional bounds", "width": 320, "height": 180, "hash": "ed19da146256cad6" }
+  ]
+}

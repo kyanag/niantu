@@ -1,0 +1,10 @@
+﻿{
+  "id": "answer-pixel-owner",
+  "kind": "answer",
+  "prompt": "跑到 tick 120（无输入），逻辑像素 (44,94) 属于哪个实体？提交实体名（例如 player）；背景提交 null。",
+  "seed": 42,
+  "untilTick": 120,
+  "checks": [
+    { "type": "pixel", "x": 44, "y": 94, "expect": "player" }
+  ]
+}

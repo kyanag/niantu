@@ -1,0 +1,139 @@
+using System.Text.Json;
+using Niantu.Core;
+
+namespace Niantu.Headless;
+
+public sealed class InputEvent
+{
+    public int Tick { get; set; }
+    public string Action { get; set; } = string.Empty;
+    public bool Down { get; set; }
+}
+
+/// <summary>One pointer state change (logical viewport pixels).</summary>
+public sealed class InputPointerEvent
+{
+    public int Tick { get; set; }
+    public int X { get; set; }
+    public int Y { get; set; }
+    public bool Down { get; set; }
+}
+
+/// <summary>One quantized analog channel change (0..255).</summary>
+public sealed class InputAnalogEvent
+{
+    public int Tick { get; set; }
+    public string Channel { get; set; } = string.Empty;
+    public byte Value { get; set; }
+}
+
+/// <summary>
+/// Action-level inputs keyed by absolute tick. This is both the replay log
+/// and the hand-written script format used to drive tests.
+/// </summary>
+public sealed class InputScript
+{
+    public static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        WriteIndented = false
+    };
+
+    public List<InputEvent> Events { get; set; } = new();
+    public List<InputPointerEvent> PointerEvents { get; set; } = new();
+    public List<InputAnalogEvent> AnalogEvents { get; set; } = new();
+
+    public static InputScript Load(string path) =>
+        FromJson(File.ReadAllText(path), path);
+
+    public static InputScript FromJson(string json, string source = "<memory>")
+    {
+        var script = JsonSerializer.Deserialize(json, NiantuJsonContext.Compact.InputScript)
+            ?? throw new InvalidDataException($"{source}: input script JSON is empty");
+        script.Validate(source);
+        return script;
+    }
+
+    public string ToJson(bool indented = false)
+    {
+        return JsonSerializer.Serialize(
+            this,
+            (indented ? NiantuJsonContext.Indented : NiantuJsonContext.Compact).InputScript);
+    }
+
+    public InputScript UpToTick(int tick)
+    {
+        var copy = new InputScript();
+        foreach (var item in Events)
+        {
+            if (item.Tick <= tick)
+            {
+                copy.Events.Add(new InputEvent { Tick = item.Tick, Action = item.Action, Down = item.Down });
+            }
+        }
+        foreach (var item in PointerEvents)
+        {
+            if (item.Tick <= tick)
+            {
+                copy.PointerEvents.Add(new InputPointerEvent { Tick = item.Tick, X = item.X, Y = item.Y, Down = item.Down });
+            }
+        }
+        foreach (var item in AnalogEvents)
+        {
+            if (item.Tick <= tick)
+            {
+                copy.AnalogEvents.Add(new InputAnalogEvent { Tick = item.Tick, Channel = item.Channel, Value = item.Value });
+            }
+        }
+        return copy;
+    }
+
+    /// <summary>Applies events of one tick in file order (actions, pointer, analogs).</summary>
+    public void Apply(InputState state, int tick)
+    {
+        foreach (var item in Events)
+        {
+            if (item.Tick == tick) state.Set(item.Action, item.Down);
+        }
+        foreach (var item in PointerEvents)
+        {
+            if (item.Tick == tick) state.SetPointer(item.X, item.Y, item.Down);
+        }
+        foreach (var item in AnalogEvents)
+        {
+            if (item.Tick == tick) state.SetAnalog(item.Channel, item.Value);
+        }
+    }
+
+    public void Validate(string source = "input")
+    {
+        for (var i = 0; i < Events.Count; i++)
+        {
+            var item = Events[i];
+            if (item is null)
+                throw new InvalidDataException($"{source}: events[{i}] is null");
+            if (item.Tick < 1)
+                throw new InvalidDataException($"{source}: events[{i}].tick must be >= 1 (got {item.Tick})");
+            if (string.IsNullOrWhiteSpace(item.Action))
+                throw new InvalidDataException($"{source}: events[{i}].action is required");
+        }
+        for (var i = 0; i < PointerEvents.Count; i++)
+        {
+            var item = PointerEvents[i];
+            if (item is null)
+                throw new InvalidDataException($"{source}: pointerEvents[{i}] is null");
+            if (item.Tick < 1)
+                throw new InvalidDataException($"{source}: pointerEvents[{i}].tick must be >= 1 (got {item.Tick})");
+        }
+        for (var i = 0; i < AnalogEvents.Count; i++)
+        {
+            var item = AnalogEvents[i];
+            if (item is null)
+                throw new InvalidDataException($"{source}: analogEvents[{i}] is null");
+            if (item.Tick < 1)
+                throw new InvalidDataException($"{source}: analogEvents[{i}].tick must be >= 1 (got {item.Tick})");
+            if (string.IsNullOrWhiteSpace(item.Channel))
+                throw new InvalidDataException($"{source}: analogEvents[{i}].channel is required");
+        }
+    }
+}

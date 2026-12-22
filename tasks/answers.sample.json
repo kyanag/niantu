@@ -1,0 +1,19 @@
+﻿{
+  "answers": {
+    "answer-death-tick": 416,
+    "answer-death-chain": ["contact", "damage", "died"],
+    "answer-ghost-reason": "Invisible",
+    "answer-offscreen-reason": "Offscreen",
+    "answer-pixel-owner": "player",
+    "answer-hp-at-200": 10,
+    "session-debug-ghost": [
+      { "method": "debug/start", "params": { "seed": 42 }, "result": { "ok": true, "tick": 0 } },
+      { "method": "debug/state", "result": { "tick": 0, "playerHp": 10, "entityCount": 9 } },
+      {
+        "method": "debug/why-not-visible",
+        "params": { "entity": "ghost" },
+        "result": { "entity": "ghost", "drawn": false, "code": "Invisible", "message": "Sprite.Visible = false" }
+      }
+    ]
+  }
+}

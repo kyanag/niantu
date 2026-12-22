@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- SDL3-CS is a raw pointer-based binding; unsafe stays confined to this adapter. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Niantu.Abstractions\Niantu.Abstractions.csproj" />
+    <ProjectReference Include="..\Niantu.Headless\Niantu.Headless.csproj" />
+    <ProjectReference Include="..\Niantu.Input\Niantu.Input.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="ppy.SDL3-CS" Version="2026.1217.0" />
+  </ItemGroup>
+</Project>

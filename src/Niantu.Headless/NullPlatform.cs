@@ -1,0 +1,60 @@
+using Niantu.Abstractions;
+
+namespace Niantu.Headless;
+
+/// <summary>Real OS filesystem for native hosts. A web host would implement the same port differently.</summary>
+public sealed class SystemFileSystem : IFileSystem
+{
+    public bool Exists(string path) => File.Exists(path);
+
+    public string ReadAllText(string path) => File.ReadAllText(path);
+
+    public byte[] ReadAllBytes(string path) => File.ReadAllBytes(path);
+
+    public void WriteAllText(string path, string text)
+    {
+        EnsureDirectory(path);
+        File.WriteAllText(path, text);
+    }
+
+    public void WriteAllBytes(string path, byte[] data)
+    {
+        EnsureDirectory(path);
+        File.WriteAllBytes(path, data);
+    }
+
+    private static void EnsureDirectory(string path)
+    {
+        var directory = Path.GetDirectoryName(Path.GetFullPath(path));
+        if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
+    }
+}
+
+public sealed class NullInputSource : IInputSource
+{
+    private static readonly Dictionary<string, bool> Empty = new(StringComparer.Ordinal);
+    public IReadOnlyDictionary<string, bool> SampleActions() => Empty;
+}
+
+public sealed class NullAudio : IAudio
+{
+    public List<string> Played { get; } = new();
+
+    public void Play(string cue, float volume = 1f) => Played.Add(cue);
+
+    public void StopAll() => Played.Clear();
+}
+
+/// <summary>A complete platform with no window, no sound card and no OS input.</summary>
+public sealed class NullPlatform : IPlatform
+{
+    public NullPlatform(IFileSystem? files = null)
+    {
+        Files = files ?? new SystemFileSystem();
+    }
+
+    public string Name => "headless";
+    public IInputSource Input { get; } = new NullInputSource();
+    public IAudio Audio { get; } = new NullAudio();
+    public IFileSystem Files { get; }
+}

@@ -1,0 +1,18 @@
+﻿{
+  "id": "behavior-hash-lock",
+  "kind": "behavior",
+  "prompt": "回归锁定：以下输入跑到 tick 200 的最终状态哈希必须保持不变。这是确定性契约，任何哈希变化都必须是显式的版本化决定。",
+  "seed": 42,
+  "untilTick": 200,
+  "inputs": [
+    { "tick": 1, "action": "move.right", "down": true },
+    { "tick": 10, "action": "move.right", "down": false },
+    { "tick": 10, "action": "move.up", "down": true },
+    { "tick": 30, "action": "move.up", "down": false },
+    { "tick": 30, "action": "move.left", "down": true },
+    { "tick": 60, "action": "move.left", "down": false }
+  ],
+  "checks": [
+    { "type": "final-hash", "expect": "3540e32c5b1fd5ae" }
+  ]
+}

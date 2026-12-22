@@ -1,0 +1,456 @@
+using System.Globalization;
+using System.Text.Json;
+using Niantu.Debug;
+using Niantu.Headless;
+
+namespace Niantu.Eval;
+
+/// <summary>
+/// Grades evaluation tasks against the current build.
+///
+/// Answer tasks compare a submitted answer with the expected value (the
+/// grader also computes the ground truth for diagnostics). Behaviour tasks
+/// run the game and assert on the result — so "fix the bug, then re-run the
+/// eval" is the whole workflow: a green suite means the fix landed and the
+/// determinism checks still hold. Session tasks grade a submitted debugging
+/// transcript (a JSON array of { "method": ..., "result": ... } calls):
+/// which tools were used, in which order, within which call budget.
+/// </summary>
+public static class TaskGrader
+{
+    /// <summary>Answer file format: { "answers": { "task-id": value } }.</summary>
+    public static Dictionary<string, JsonElement?> LoadAnswers(string path)
+    {
+        using var document = JsonDocument.Parse(File.ReadAllText(path));
+        var answers = new Dictionary<string, JsonElement?>(StringComparer.Ordinal);
+        if (document.RootElement.TryGetProperty("answers", out var entries) && entries.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var pair in entries.EnumerateObject())
+            {
+                answers[pair.Name] = pair.Value.Clone();
+            }
+        }
+        return answers;
+    }
+
+    public static Dictionary<string, object?> Grade(
+        IReadOnlyList<TaskSpec> tasks,
+        IReadOnlyDictionary<string, JsonElement?>? answers = null)
+    {
+        var results = new List<object?>();
+        var passed = 0;
+        var failed = 0;
+        var unanswered = 0;
+        var errors = 0;
+
+        foreach (var task in tasks)
+        {
+            var result = GradeOne(task, answers, ref passed, ref failed, ref unanswered, ref errors);
+            results.Add(result);
+        }
+
+        return new Dictionary<string, object?>
+        {
+            ["ok"] = failed == 0 && unanswered == 0 && errors == 0,
+            ["total"] = tasks.Count,
+            ["passed"] = passed,
+            ["failed"] = failed,
+            ["unanswered"] = unanswered,
+            ["errors"] = errors,
+            ["results"] = results
+        };
+    }
+
+    private static Dictionary<string, object?> GradeOne(
+        TaskSpec task,
+        IReadOnlyDictionary<string, JsonElement?>? answers,
+        ref int passed,
+        ref int failed,
+        ref int unanswered,
+        ref int errors)
+    {
+        var result = new Dictionary<string, object?>
+        {
+            ["id"] = task.Id,
+            ["kind"] = task.Kind,
+            ["source"] = task.Source
+        };
+
+        try
+        {
+            if (task.Kind == "answer")
+            {
+                var check = task.Checks[0];
+                var expected = RequireExpect(check, task);
+
+                if (answers is null || !answers.TryGetValue(task.Id, out var answer) || answer is null)
+                {
+                    result["status"] = "unanswered";
+                    unanswered++;
+                    return result;
+                }
+
+                // Ground truth is diagnostic feedback for submitted answers
+                // only: showing it for unanswered tasks would leak the key.
+                result["expected"] = expected;
+                result["groundTruth"] = RunCheck(RunSession(task), check, task);
+                result["actual"] = answer;
+                if (ValuesEqual(expected, answer.Value))
+                {
+                    result["status"] = "passed";
+                    passed++;
+                }
+                else
+                {
+                    result["status"] = "failed";
+                    failed++;
+                }
+                return result;
+            }
+
+            if (task.Kind == "session")
+            {
+                if (answers is null || !answers.TryGetValue(task.Id, out var answer) || answer is null)
+                {
+                    result["status"] = "unanswered";
+                    unanswered++;
+                    return result;
+                }
+
+                if (answer.Value.ValueKind != JsonValueKind.Array)
+                    throw new InvalidDataException(
+                        $"{task.Source}: session task '{task.Id}' expects a transcript array " +
+                        "of {\"method\": ..., \"result\": ...} entries");
+
+                var allPassed = true;
+                var checks = new List<object?>();
+                foreach (var check in task.Checks)
+                {
+                    var expected = RequireExpect(check, task);
+                    var actual = RunTranscriptCheck(answer.Value, check, task);
+                    var ok = ValuesEqual(expected, actual);
+                    if (!ok) allPassed = false;
+                    checks.Add(new Dictionary<string, object?>
+                    {
+                        ["type"] = check.GetProperty("type").GetString(),
+                        ["expected"] = expected,
+                        ["actual"] = actual,
+                        ["ok"] = ok
+                    });
+                }
+
+                result["checks"] = checks;
+                result["status"] = allPassed ? "passed" : "failed";
+                if (allPassed) passed++;
+                else failed++;
+                return result;
+            }
+
+            var run = RunSession(task);
+            var behaviourPassed = true;
+            var behaviourChecks = new List<object?>();
+            foreach (var check in task.Checks)
+            {
+                var expected = RequireExpect(check, task);
+                var actual = RunCheck(run, check, task);
+                var ok = ValuesEqual(expected, actual);
+                if (!ok) behaviourPassed = false;
+                behaviourChecks.Add(new Dictionary<string, object?>
+                {
+                    ["type"] = check.GetProperty("type").GetString(),
+                    ["expected"] = expected,
+                    ["actual"] = actual,
+                    ["ok"] = ok
+                });
+            }
+
+            result["checks"] = behaviourChecks;
+            result["status"] = behaviourPassed ? "passed" : "failed";
+            if (behaviourPassed) passed++;
+            else failed++;
+            return result;
+        }
+        catch (Exception exception)
+        {
+            result["status"] = "error";
+            result["message"] = exception.Message;
+            errors++;
+            return result;
+        }
+    }
+
+    private static SessionRun RunSession(TaskSpec task)
+    {
+        var session = new DebugSession();
+        if (task.Scenario is not null) session.Restore(task.Scenario.Snapshot, task.Inputs);
+        else session.Start(task.Seed, task.Inputs);
+        var startTick = session.Tick;
+
+        var startedAt = System.Diagnostics.Stopwatch.GetTimestamp();
+        if (task.UntilTick is not null || task.StopWhen is not null)
+            session.Continue(task.UntilTick, task.StopWhen);
+        var elapsedMs = System.Diagnostics.Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds;
+
+        return new SessionRun(session, elapsedMs, session.Tick - startTick);
+    }
+
+    /// <summary>One graded run: the session plus its wall-clock cost.</summary>
+    private sealed record SessionRun(DebugSession Session, double ElapsedMs, int TicksExecuted);
+
+    /// <summary>Computes one check's actual value at the task's stop state.</summary>
+    private static JsonElement RunCheck(SessionRun run, JsonElement check, TaskSpec task)
+    {
+        var session = run.Session;
+        var type = RequireString(check, "type", task);
+        switch (type)
+        {
+            case "watch-stop":
+                return Element(session.State()["tick"]);
+
+            case "query":
+                return Element(session.Query(RequireString(check, "path", task))["value"]);
+
+            case "event-chain":
+            {
+                var target = OptionalString(check, "target") ?? "player";
+                var types = session.WhyDied(target).Select(e => (object?)e["type"]).ToList();
+                return Element(types);
+            }
+
+            case "events":
+            {
+                var filter = OptionalString(check, "type");
+                var source = OptionalString(check, "source");
+                return Element(session.Events(limit: null, filter, source).Count);
+            }
+
+            case "visibility":
+            {
+                var report = session.WhyNotVisible(RequireString(check, "entity", task));
+                return Element((bool)report["drawn"]! ? "drawn" : report["code"]);
+            }
+
+            case "pixel":
+            {
+                var hit = session.WhatAt(
+                    RequireInt(check, "x", task),
+                    RequireInt(check, "y", task));
+                return Element(hit["entityName"]);
+            }
+
+            case "final-hash":
+                return Element(session.State()["hash"]);
+
+            case "state":
+            {
+                var value = Convert.ToDouble(
+                    session.Query(RequireString(check, "path", task))["value"],
+                    CultureInfo.InvariantCulture);
+                return Element(CompareOp(RequireString(check, "op", task), value, check.GetProperty("value").GetDouble(), task));
+            }
+
+            case "duration":
+                return Element(CompareOp(
+                    RequireString(check, "op", task),
+                    run.ElapsedMs,
+                    check.GetProperty("value").GetDouble(),
+                    task));
+
+            case "throughput":
+            {
+                var ticksPerSecond = run.ElapsedMs <= 0.0
+                    ? double.PositiveInfinity
+                    : run.TicksExecuted * 1000.0 / run.ElapsedMs;
+                return Element(CompareOp(
+                    RequireString(check, "op", task),
+                    ticksPerSecond,
+                    check.GetProperty("value").GetDouble(),
+                    task));
+            }
+
+            case "event-budget":
+            {
+                var filter = OptionalString(check, "type");
+                var source = OptionalString(check, "source");
+                var count = session.Events(limit: null, filter, source).Count;
+                return Element(CompareOp(
+                    RequireString(check, "op", task),
+                    count,
+                    check.GetProperty("value").GetDouble(),
+                    task));
+            }
+
+            case "frame-stats":
+            {
+                var field = RequireString(check, "field", task);
+                var stats = session.FrameStats();
+                if (!stats.TryGetValue(field, out var raw) || raw is null)
+                    throw new InvalidDataException($"{task.Source}: frame-stats has no field '{field}'");
+                var value = Convert.ToDouble(raw, CultureInfo.InvariantCulture);
+                return Element(CompareOp(
+                    RequireString(check, "op", task),
+                    value,
+                    check.GetProperty("value").GetDouble(),
+                    task));
+            }
+
+            case "replay":
+            {
+                var path = Resolve(task, RequireString(check, "path", task));
+                var replay = ReplayFile.FromJson(File.ReadAllText(path), path);
+                return Element((bool)DebugSession.VerifyReplay(replay)["hashMatches"]!);
+            }
+
+            default:
+                throw new InvalidDataException($"{task.Source}: unknown check type '{type}'");
+        }
+    }
+
+    /// <summary>Grades one check against a submitted debugging transcript.</summary>
+    private static JsonElement RunTranscriptCheck(JsonElement transcript, JsonElement check, TaskSpec task)
+    {
+        var type = RequireString(check, "type", task);
+        var methods = new List<string>();
+        var results = new List<JsonElement?>();
+        foreach (var entry in transcript.EnumerateArray())
+        {
+            if (entry.ValueKind != JsonValueKind.Object ||
+                !entry.TryGetProperty("method", out var method) ||
+                method.ValueKind != JsonValueKind.String)
+                throw new InvalidDataException($"{task.Source}: transcript entries need a string 'method'");
+
+            methods.Add(NormaliseMethod(method.GetString()!));
+            results.Add(entry.TryGetProperty("result", out var payload) ? payload.Clone() : null);
+        }
+
+        switch (type)
+        {
+            case "used-methods":
+            {
+                var used = new HashSet<string>(methods, StringComparer.Ordinal);
+                foreach (var item in check.GetProperty("methods").EnumerateArray())
+                {
+                    if (!used.Contains(NormaliseMethod(item.GetString()!))) return Element(false);
+                }
+                return Element(true);
+            }
+
+            case "call-order":
+            {
+                var sequence = check.GetProperty("sequence").EnumerateArray()
+                    .Select(item => NormaliseMethod(item.GetString()!))
+                    .ToList();
+                var index = 0;
+                foreach (var method in methods)
+                {
+                    if (index < sequence.Count && method == sequence[index]) index++;
+                }
+                return Element(index == sequence.Count);
+            }
+
+            case "call-budget":
+                return Element(CompareOp(
+                    RequireString(check, "op", task),
+                    methods.Count,
+                    check.GetProperty("value").GetDouble(),
+                    task));
+
+            case "last-result":
+            {
+                var wanted = NormaliseMethod(RequireString(check, "method", task));
+                var field = OptionalString(check, "field") ?? "value";
+                for (var i = methods.Count - 1; i >= 0; i--)
+                {
+                    if (methods[i] != wanted || results[i] is null) continue;
+                    var payload = results[i]!.Value;
+                    if (payload.ValueKind != JsonValueKind.Object || !payload.TryGetProperty(field, out var value))
+                        throw new InvalidDataException(
+                            $"{task.Source}: last '{wanted}' result has no '{field}' field");
+                    return value.Clone();
+                }
+
+                // No such call at all: fail the check gracefully (null never
+                // equals a meaningful expect) instead of erroring the task.
+                return Element(null);
+            }
+
+            default:
+                throw new InvalidDataException($"{task.Source}: unknown session check type '{type}'");
+        }
+    }
+
+    /// <summary>
+    /// Forgiving method naming: transcripts log either JSON-RPC methods
+    /// ("debug/why-died") or MCP tool names ("why_died"); both compare equal.
+    /// </summary>
+    private static string NormaliseMethod(string method)
+    {
+        var normalised = method.Trim().ToLowerInvariant().Replace('/', '-').Replace('_', '-');
+        if (!normalised.StartsWith("debug-", StringComparison.Ordinal) &&
+            normalised is not ("initialize" or "tools-list" or "tools-call" or "ping"))
+        {
+            normalised = "debug-" + normalised;
+        }
+        return normalised;
+    }
+
+    private static bool CompareOp(string op, double value, double threshold, TaskSpec task) => op switch
+    {
+        "<" => value < threshold,
+        "<=" => value <= threshold,
+        ">" => value > threshold,
+        ">=" => value >= threshold,
+        "==" => Math.Abs(value - threshold) < 1e-6,
+        "!=" => Math.Abs(value - threshold) >= 1e-6,
+        _ => throw new InvalidDataException($"{task.Source}: unknown comparison op '{op}'")
+    };
+
+    private static JsonElement RequireExpect(JsonElement check, TaskSpec task) =>
+        check.TryGetProperty("expect", out var expect)
+            ? expect.Clone()
+            : throw new InvalidDataException($"{task.Source}: check '{check.GetProperty("type").GetString()}' needs 'expect'");
+
+    private static bool ValuesEqual(JsonElement expected, JsonElement actual)
+    {
+        if (expected.ValueKind == JsonValueKind.Number && actual.ValueKind == JsonValueKind.Number)
+            return Math.Abs(expected.GetDouble() - actual.GetDouble()) < 1e-6;
+
+        if (expected.ValueKind == JsonValueKind.Array && actual.ValueKind == JsonValueKind.Array)
+        {
+            if (expected.GetArrayLength() != actual.GetArrayLength()) return false;
+            var index = 0;
+            foreach (var item in expected.EnumerateArray())
+            {
+                if (!ValuesEqual(item, actual[index++])) return false;
+            }
+            return true;
+        }
+
+        return expected.ValueKind == actual.ValueKind &&
+               string.Equals(expected.GetRawText(), actual.GetRawText(), StringComparison.Ordinal);
+    }
+
+    private static JsonElement Element(object? value) =>
+        JsonDocument.Parse(JsonOutput.WriteValue(value)).RootElement.Clone();
+
+    private static string Resolve(TaskSpec task, string relative)
+    {
+        if (Path.IsPathRooted(relative)) return relative;
+        var directory = Path.GetDirectoryName(Path.GetFullPath(task.Source)) ?? ".";
+        return Path.GetFullPath(Path.Combine(directory, relative));
+    }
+
+    private static string RequireString(JsonElement check, string name, TaskSpec task) =>
+        OptionalString(check, name)
+        ?? throw new InvalidDataException($"{task.Source}: check needs '{name}'");
+
+    private static string? OptionalString(JsonElement check, string name) =>
+        check.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
+
+    private static int RequireInt(JsonElement check, string name, TaskSpec task) =>
+        check.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number
+            ? value.GetInt32()
+            : throw new InvalidDataException($"{task.Source}: check needs number '{name}'");
+}

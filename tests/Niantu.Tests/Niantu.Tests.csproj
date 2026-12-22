@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Niantu.Abstractions\Niantu.Abstractions.csproj" />
+    <ProjectReference Include="..\..\src\Niantu.Assets\Niantu.Assets.csproj" />
+    <ProjectReference Include="..\..\src\Niantu.Core\Niantu.Core.csproj" />
+    <ProjectReference Include="..\..\src\Niantu.Headless\Niantu.Headless.csproj" />
+    <ProjectReference Include="..\..\src\Niantu.Std2D\Niantu.Std2D.csproj" />
+    <ProjectReference Include="..\..\src\Niantu.Demo\Niantu.Demo.csproj" />
+    <ProjectReference Include="..\..\src\Niantu.Debug\Niantu.Debug.csproj" />
+    <ProjectReference Include="..\..\src\Niantu.Eval\Niantu.Eval.csproj" />
+    <ProjectReference Include="..\..\src\Niantu.Cli\Niantu.Cli.csproj" />
+    <ProjectReference Include="..\..\src\Niantu.Platform.SDL3\Niantu.Platform.SDL3.csproj" />
+  </ItemGroup>
+</Project>

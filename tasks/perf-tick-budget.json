@@ -1,0 +1,13 @@
+﻿{
+  "id": "perf-tick-budget",
+  "kind": "behavior",
+  "prompt": "性能预算：以 seed 42、无输入跑满 10000 tick。验收：① 全程事件数不超过 60（确定性预算）② 最终帧的绘制调用数不超过 12（确定性预算）③ 吞吐不低于 2000 tick/s ④ 总耗时不超过 5000ms。③④ 是宽松的墙钟容错，仅防止灾难性退化；若在很慢的机器上失败，请注明环境后重测。",
+  "seed": 42,
+  "untilTick": 10000,
+  "checks": [
+    { "type": "event-budget", "op": "<=", "value": 60, "expect": true },
+    { "type": "frame-stats", "field": "drawCalls", "op": "<=", "value": 12, "expect": true },
+    { "type": "throughput", "op": ">=", "value": 2000, "expect": true },
+    { "type": "duration", "op": "<=", "value": 5000, "expect": true }
+  ]
+}

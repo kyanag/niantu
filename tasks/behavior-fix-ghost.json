@@ -1,0 +1,12 @@
+﻿{
+  "id": "behavior-fix-ghost",
+  "kind": "behavior",
+  "prompt": "场景 scenarios/ghost-bug.json 里 ghost 本应被画出，但它带着一个数据 bug（精灵尺寸为 0，被 ZeroSize 拦下）。修复场景文件，使 ghost 在 tick 120 被画出，同时玩家必须仍然存活（player.Health.Hp > 0）。修复后重新运行评测，本任务应当通过。",
+  "scenario": "scenarios/ghost-bug.json",
+  "seed": 42,
+  "untilTick": 120,
+  "checks": [
+    { "type": "visibility", "entity": "ghost", "expect": "drawn" },
+    { "type": "state", "path": "player.Health.Hp", "op": ">", "value": 0, "expect": true }
+  ]
+}

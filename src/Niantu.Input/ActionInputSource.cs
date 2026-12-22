@@ -1,0 +1,310 @@
+using Niantu.Abstractions;
+
+namespace Niantu.Input;
+
+/// <summary>
+/// Held-action state derived from every input source: pressed keys, gamepad
+/// buttons, held axis directions, multi-touch regions, swipe pulses and
+/// quantized analog channels. Several sources may drive one action; the action
+/// is down while any of its sources is active. The pointer channel (position +
+/// down) is tracked alongside. Everything this class emits is deterministic
+/// event data: swipes are pure geometry (no timing), analogs are quantized.
+/// </summary>
+public sealed class ActionInputSource : IInputSource
+{
+    private readonly HashSet<string> _pressedKeys = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _pressedButtons = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _heldAxisDirections = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _heldTouches = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, bool> _held = new(StringComparer.Ordinal);
+
+    private readonly Dictionary<int, (int X, int Y)> _touches = new();
+    private readonly Dictionary<int, (int X, int Y)> _touchOrigins = new();
+    private readonly Dictionary<string, byte> _analogValues = new(StringComparer.Ordinal);
+    private readonly List<string> _pendingPulses = new();
+    private readonly List<AnalogChange> _pendingAnalogs = new();
+
+    private int _pointerX;
+    private int _pointerY;
+    private bool _pointerDown;
+
+    /// <summary>Current primary pointer state (logical viewport pixels).</summary>
+    public PointerSample Pointer => new(_pointerX, _pointerY, _pointerDown);
+
+    /// <summary>All active touches (id -> position), for multi-touch hosts.</summary>
+    public IReadOnlyDictionary<int, (int X, int Y)> Touches => _touches;
+
+    /// <summary>
+    /// Updates one key and returns the resulting action transition, or null
+    /// when the action state did not change (unbound key, or a second key of
+    /// an action that is already held).
+    /// </summary>
+    public InputTransition? UpdateKey(ActionMap map, string keyName, bool down)
+    {
+        var action = map.ActionFor(keyName);
+        if (action is null) return null;
+
+        if (down) _pressedKeys.Add(keyName);
+        else _pressedKeys.Remove(keyName);
+
+        return Apply(map, action);
+    }
+
+    /// <summary>Updates one gamepad button (device name such as "a", "dpleft").</summary>
+    public InputTransition? UpdateGamepadButton(ActionMap map, string button, bool down)
+    {
+        var action = map.ButtonActionFor(button);
+        if (action is null) return null;
+
+        if (down) _pressedButtons.Add(button);
+        else _pressedButtons.Remove(button);
+
+        return Apply(map, action);
+    }
+
+    /// <summary>
+    /// Applies one gamepad axis sample (normalized to -1..1) and returns the
+    /// action transitions it caused. A direction presses at the binding
+    /// threshold and releases below its release threshold (hysteresis), so a
+    /// wobbling stick near the edge cannot flap. Analog channel changes are
+    /// queued separately (drain with <see cref="TakeAnalogChanges"/>).
+    /// </summary>
+    public IReadOnlyList<InputTransition> UpdateGamepadAxis(ActionMap map, string axis, float value)
+    {
+        foreach (var analog in map.Analogs)
+        {
+            if (!string.Equals(analog.Axis, axis, StringComparison.OrdinalIgnoreCase)) continue;
+            var quantized = Quantize(analog, value);
+            if (_analogValues.TryGetValue(analog.Channel, out var previous) && previous == quantized) continue;
+            _analogValues[analog.Channel] = quantized;
+            _pendingAnalogs.Add(new AnalogChange(analog.Channel, quantized));
+        }
+
+        var binding = map.AxisBindingFor(axis);
+        if (binding is null) return Array.Empty<InputTransition>();
+
+        List<InputTransition>? transitions = null;
+        var axisBinding = binding.Value;
+
+        void ApplyDirection(string directionKey, string? action, bool positive)
+        {
+            if (action is null) return;
+            var held = _heldAxisDirections.Contains(directionKey);
+            var now = positive
+                ? value >= (held ? axisBinding.Release : axisBinding.Threshold)
+                : value <= -(held ? axisBinding.Release : axisBinding.Threshold);
+            if (now == held) return;
+
+            if (now) _heldAxisDirections.Add(directionKey);
+            else _heldAxisDirections.Remove(directionKey);
+
+            var transition = Apply(map, action);
+            if (transition is not null) (transitions ??= new List<InputTransition>()).Add(transition.Value);
+        }
+
+        ApplyDirection(axis + "-", axisBinding.NegativeAction, positive: false);
+        ApplyDirection(axis + "+", axisBinding.PositiveAction, positive: true);
+
+        return (IReadOnlyList<InputTransition>?)transitions ?? Array.Empty<InputTransition>();
+    }
+
+    /// <summary>Pointer press: starts touch-region actions at the point (touch id 0).</summary>
+    public IReadOnlyList<InputTransition> PointerDown(ActionMap map, int x, int y) =>
+        PointerDown(map, 0, x, y);
+
+    /// <summary>Pointer move: while held, touch-region actions follow the point.</summary>
+    public IReadOnlyList<InputTransition> PointerMove(ActionMap map, int x, int y) =>
+        PointerMove(map, 0, x, y);
+
+    /// <summary>Pointer release: touch-region actions of this touch come up.</summary>
+    public IReadOnlyList<InputTransition> PointerUp(ActionMap map) => PointerUp(map, 0);
+
+    /// <summary>Multi-touch press: an independent touch with its own id.</summary>
+    public IReadOnlyList<InputTransition> PointerDown(ActionMap map, int id, int x, int y)
+    {
+        _pointerX = x;
+        _pointerY = y;
+        _pointerDown = true;
+        _touches[id] = (x, y);
+        _touchOrigins[id] = (x, y);
+        return ApplyTouch(map);
+    }
+
+    /// <summary>Multi-touch move for one touch id.</summary>
+    public IReadOnlyList<InputTransition> PointerMove(ActionMap map, int id, int x, int y)
+    {
+        _pointerX = x;
+        _pointerY = y;
+        if (!_touches.ContainsKey(id)) return Array.Empty<InputTransition>();
+        _touches[id] = (x, y);
+        return ApplyTouch(map);
+    }
+
+    /// <summary>
+    /// Multi-touch release. If the touch travelled a swipe gesture (pure
+    /// geometry: dominant axis over the binding's min distance), matching
+    /// bindings queue one-tick action pulses (drain with
+    /// <see cref="TakeSwipePulses"/>).
+    /// </summary>
+    public IReadOnlyList<InputTransition> PointerUp(ActionMap map, int id)
+    {
+        if (_touches.Remove(id, out var position) &&
+            _touchOrigins.Remove(id, out var origin))
+        {
+            var dx = position.X - origin.X;
+            var dy = position.Y - origin.Y;
+            var direction = SwipeDirection(dx, dy);
+            if (direction is not null)
+            {
+                foreach (var swipe in map.Swipes)
+                {
+                    if (swipe.Direction == direction &&
+                        Math.Max(Math.Abs(dx), Math.Abs(dy)) >= swipe.MinDistance)
+                    {
+                        _pendingPulses.Add(swipe.Action);
+                    }
+                }
+            }
+        }
+
+        _pointerDown = _touches.Count > 0;
+        if (_touches.Count > 0)
+        {
+            var primary = _touches.OrderBy(pair => pair.Key).First().Value;
+            _pointerX = primary.X;
+            _pointerY = primary.Y;
+        }
+
+        return ApplyTouch(map);
+    }
+
+    /// <summary>
+    /// One-tick action pulses queued by swipe gestures since the last drain.
+    /// The host records them as a press at the effective tick and a release at
+    /// the next one, so games observe exactly one held tick.
+    /// </summary>
+    public IReadOnlyList<string> TakeSwipePulses()
+    {
+        var pulses = _pendingPulses.ToArray();
+        _pendingPulses.Clear();
+        return pulses;
+    }
+
+    /// <summary>Quantized analog channel changes since the last drain.</summary>
+    public IReadOnlyList<AnalogChange> TakeAnalogChanges()
+    {
+        var changes = _pendingAnalogs.ToArray();
+        _pendingAnalogs.Clear();
+        return changes;
+    }
+
+    private static string? SwipeDirection(int dx, int dy)
+    {
+        var ax = Math.Abs(dx);
+        var ay = Math.Abs(dy);
+        if (ax < 4 && ay < 4) return null;
+        return ax >= ay
+            ? dx < 0 ? "left" : "right"
+            : dy < 0 ? "up" : "down";
+    }
+
+    private static byte Quantize(ActionMap.AnalogBinding binding, float raw)
+    {
+        if (binding.Invert) raw = -raw;
+        var magnitude = MathF.Abs(raw);
+        if (magnitude <= binding.Deadzone)
+        {
+            raw = 0f;
+        }
+        else
+        {
+            raw = Math.Sign(raw) * (magnitude - binding.Deadzone) / (1f - binding.Deadzone);
+        }
+
+        var normalized = binding.Range == "unsigned"
+            ? Math.Clamp(raw, 0f, 1f)
+            : (Math.Clamp(raw, -1f, 1f) + 1f) / 2f;
+        return (byte)Math.Clamp((int)MathF.Round(normalized * 255f), 0, 255);
+    }
+
+    /// <summary>
+    /// Recomputes touch-region actions from every active touch (an action is
+    /// held while any touch is inside one of its regions) and returns the
+    /// transitions. Releases come first, both sides in stable action order.
+    /// </summary>
+    private IReadOnlyList<InputTransition> ApplyTouch(ActionMap map)
+    {
+        var wanted = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var touch in _touches.Values)
+        {
+            foreach (var action in map.TouchActionsAt(touch.X, touch.Y)) wanted.Add(action);
+        }
+
+        List<InputTransition>? transitions = null;
+
+        void Emit(InputTransition transition) =>
+            (transitions ??= new List<InputTransition>()).Add(transition);
+
+        foreach (var action in _heldTouches.Where(action => !wanted.Contains(action))
+                     .OrderBy(action => action, StringComparer.Ordinal).ToList())
+        {
+            _heldTouches.Remove(action);
+            var transition = Apply(map, action);
+            if (transition is not null) Emit(transition.Value);
+        }
+
+        foreach (var action in wanted.Where(action => !_heldTouches.Contains(action))
+                     .OrderBy(action => action, StringComparer.Ordinal))
+        {
+            _heldTouches.Add(action);
+            var transition = Apply(map, action);
+            if (transition is not null) Emit(transition.Value);
+        }
+
+        return (IReadOnlyList<InputTransition>?)transitions ?? Array.Empty<InputTransition>();
+    }
+
+    private InputTransition? Apply(ActionMap map, string action)
+    {
+        var down = IsDown(map, action);
+        var was = _held.TryGetValue(action, out var held) && held;
+        if (was == down) return null;
+
+        if (down) _held[action] = true;
+        else _held.Remove(action);
+        return new InputTransition(action, down);
+    }
+
+    private bool IsDown(ActionMap map, string action)
+    {
+        foreach (var pair in map.Bindings)
+            if (pair.Value == action && _pressedKeys.Contains(pair.Key)) return true;
+        foreach (var pair in map.Buttons)
+            if (pair.Value == action && _pressedButtons.Contains(pair.Key)) return true;
+        foreach (var direction in _heldAxisDirections)
+            if (map.AxisDirectionAction(direction) == action) return true;
+        return _heldTouches.Contains(action);
+    }
+
+    public IReadOnlyDictionary<string, bool> SampleActions() => _held;
+
+    public void Clear()
+    {
+        _pressedKeys.Clear();
+        _pressedButtons.Clear();
+        _heldAxisDirections.Clear();
+        _heldTouches.Clear();
+        _held.Clear();
+        _touches.Clear();
+        _touchOrigins.Clear();
+        _analogValues.Clear();
+        _pendingPulses.Clear();
+        _pendingAnalogs.Clear();
+        _pointerX = 0;
+        _pointerY = 0;
+        _pointerDown = false;
+    }
+}
+
+/// <summary>One quantized analog channel change (0..255).</summary>
+public readonly record struct AnalogChange(string Channel, byte Value);

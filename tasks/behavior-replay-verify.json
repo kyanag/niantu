@@ -1,0 +1,8 @@
+﻿{
+  "id": "behavior-replay-verify",
+  "kind": "behavior",
+  "prompt": "复现契约：fixtures/demo-200.replay.json 描述的运行必须能回放出相同的最终哈希（hashMatches 为 true）。",
+  "checks": [
+    { "type": "replay", "path": "fixtures/demo-200.replay.json", "expect": true }
+  ]
+}

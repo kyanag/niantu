@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Niantu.Core\Niantu.Core.csproj" />
+    <ProjectReference Include="..\Niantu.Headless\Niantu.Headless.csproj" />
+    <ProjectReference Include="..\Niantu.Demo\Niantu.Demo.csproj" />
+    <ProjectReference Include="..\Niantu.Debug\Niantu.Debug.csproj" />
+  </ItemGroup>
+</Project>

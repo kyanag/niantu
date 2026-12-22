@@ -1,0 +1,2510 @@
+using System.Buffers.Binary;
+using System.Buffers;
+using System.Text;
+using System.Text.Json;
+using Niantu.Abstractions;
+using Niantu.Core;
+using Niantu.Debug;
+using Niantu.Eval;
+using Niantu.Assets;
+using Niantu.Headless;
+using Niantu.Input;
+using Niantu.Demo;
+using Niantu.Generated;
+using Niantu.Platform.SDL3;
+using Niantu.Std2D;
+
+namespace Niantu.Tests;
+
+internal static class Program
+{
+    private static int Main()
+    {
+        var tests = new List<(string Name, Action Body)>
+        {
+            ("determinism: same seed + inputs produce the same hash", Determinism),
+            ("snapshot: canonical roundtrip and resume match uninterrupted run", SnapshotRoundtripAndResume),
+            ("replay: replay file reproduces hash and catches seed mismatch", ReplayHash),
+            ("watch: stops at death; why-died returns causal chain", WatchAndWhyDied),
+            ("watch/query: parser, evaluation and helpful errors", WatchAndQuery),
+            ("render: draw list reasons, software renderer, id buffer, PNG", Rendering),
+            ("input: held-action semantics and validation", InputScriptBehavior),
+            ("rng: deterministic stream", RngDeterminism),
+            ("schedule: fixed order and duplicate rejection", ScheduleRules),
+            ("action map: defaults, rebinding and JSON roundtrip", ActionMapRules),
+            ("tick clock: fixed-step accumulator stays locked to the tick rate", TickClockRules),
+            ("recording: live key transitions recorded as a script replay identically", RecordingSymmetry),
+            ("sdl: key events become actions and renderer output matches the software renderer", SdlRendererParity),
+            ("input: gamepad buttons and axes map to actions with hysteresis", GamepadMapping),
+            ("canonical: snapshot envelope format and hashes are frozen", CanonicalFormatFrozen),
+            ("codecs: generated component codec writes canonical JSON and accesses fields", GeneratedCodecs),
+            ("debug session: step/continue/watch/query semantics at tick boundaries", DebugSessionSemantics),
+            ("debug protocol: JSON-RPC dispatch, notifications and stable error codes", DebugProtocolRpc),
+            ("mcp: initialize, tools/list and tools/call map onto debug methods", McpTools),
+            ("crash bundle: snapshot, inputs, events and version in one object", CrashBundleContents),
+            ("collision: overlap tests and minimal push vectors", CollisionRules),
+            ("spatial hash: canonical queries independent of insertion order", SpatialHashRules),
+            ("tilemap: tile queries and resource codec roundtrip", TilemapRules),
+            ("camera: extraction shifts bounds and flips offscreen reasons", CameraExtraction),
+            ("systems: movement and animation advance deterministically", StdSystems),
+            ("text: bitmap font extraction, rendering and not-drawn reasons", TextRendering),
+            ("audio: cues queue per tick, drain into hosts and never touch state", AudioCues),
+            ("textures: png decode, sprite-sheet extraction and nearest sampling", TexturesAndSheets),
+            ("particles: movement, lifetime expiry and animation frame events", ParticlesAndFrameEvents),
+            ("golden frames: reference renderer output is frozen against a manifest", GoldenFrames),
+            ("render: diagnostics counts and integer shot scaling", RenderDiagnosticsAndScaling),
+            ("query: paths cover fields, scalar resources and resource watch terms", ResourceQueries),
+            ("input: touch regions, pointer channel and pointer snapshot determinism", InputHardening),
+            ("images: bmp/gif/tga pixels and jpeg approx through TextureLoader", ImageFormats),
+            ("input: swipe pulses, analog channels and multi-touch regions", InputGesturesAndAnalog),
+            ("scenario: file state reproduces the built-in demo run hash", ScenarioLoading),
+            ("eval: suite grades answers, behaviour checks and the fix loop", EvalSuite),
+            ("debug transport: multi-session routing, breakpoints and TCP serving", DebugTransport),
+            ("cli json: run output shapes for why-died, trace, visibility and what-at", CliRunOutputShapes),
+            ("cli json: error envelope and stable error codes", CliErrorEnvelope),
+            ("cli json: replay verification and mismatch exit codes", CliReplayShapes),
+            ("replay: mid-run start, checkpoint verification and full input streams", ReplayMidRunAndCheckpoints)
+        };
+
+        var passed = 0;
+        var skipped = 0;
+        foreach (var (name, body) in tests)
+        {
+            try
+            {
+                body();
+                passed++;
+                Console.WriteLine($"PASS  {name}");
+            }
+            catch (TestSkippedException skip)
+            {
+                skipped++;
+                Console.WriteLine($"SKIP  {name}");
+                Console.WriteLine($"      {skip.Message}");
+            }
+            catch (Exception exception)
+            {
+                Console.WriteLine($"FAIL  {name}");
+                Console.WriteLine($"      {exception.GetType().Name}: {exception.Message}");
+            }
+        }
+
+        Console.WriteLine();
+        Console.WriteLine(skipped == 0
+            ? $"{passed}/{tests.Count} tests passed"
+            : $"{passed}/{tests.Count} tests passed, {skipped} skipped");
+        return passed + skipped == tests.Count ? 0 : 1;
+    }
+
+    private static void Determinism()
+    {
+        var script = new InputScript
+        {
+            Events =
+            {
+                new InputEvent { Tick = 1, Action = "move.right", Down = true },
+                new InputEvent { Tick = 10, Action = "move.right", Down = false },
+                new InputEvent { Tick = 20, Action = "move.up", Down = true },
+                new InputEvent { Tick = 35, Action = "move.up", Down = false },
+                new InputEvent { Tick = 60, Action = "move.left", Down = true },
+                new InputEvent { Tick = 130, Action = "move.left", Down = false }
+            }
+        };
+
+        var first = RunFresh(200, 42, script);
+        var second = RunFresh(200, 42, script);
+
+        AssertEqual(first.Result.FinalHash, second.Result.FinalHash, "final hash");
+        AssertEqual(
+            SnapshotSerializer.ToJson(first.Result.FinalSnapshot),
+            SnapshotSerializer.ToJson(second.Result.FinalSnapshot),
+            "snapshot JSON");
+        AssertEqual(first.Session.Events.Events.Count, second.Session.Events.Events.Count, "event count");
+        Assert(first.Session.World.GetResource<int>("score") >= 1, "expected the script to collect at least one gem");
+    }
+
+    private static void SnapshotRoundtripAndResume()
+    {
+        var script = new InputScript
+        {
+            Events =
+            {
+                new InputEvent { Tick = 1, Action = "move.right", Down = true },
+                new InputEvent { Tick = 10, Action = "move.right", Down = false },
+                new InputEvent { Tick = 20, Action = "move.up", Down = true },
+                new InputEvent { Tick = 35, Action = "move.up", Down = false },
+                new InputEvent { Tick = 60, Action = "move.left", Down = true },
+                new InputEvent { Tick = 130, Action = "move.left", Down = false }
+            }
+        };
+
+        var full = RunFresh(200, 42, script);
+        var partial = RunFresh(100, 42, script);
+
+        Assert(partial.Result.FinalSnapshot.HeldActions.Contains("move.left"),
+            "test precondition: an action should be held across the snapshot tick");
+
+        var json = SnapshotSerializer.ToJson(partial.Result.FinalSnapshot);
+        var reloaded = SnapshotSerializer.FromJson(json);
+        AssertEqual(json, SnapshotSerializer.ToJson(reloaded), "snapshot JSON after roundtrip");
+
+        var resumedWorld = DemoGame.CreateWorld();
+        var resumedSession = HeadlessSession.FromSnapshot(
+            resumedWorld,
+            DemoGame.CreateSchedule(),
+            reloaded,
+            script);
+        var resumed = resumedSession.Run(new RunOptions { UntilTick = 200 });
+
+        AssertEqual(full.Result.FinalHash, resumed.FinalHash, "resumed final hash");
+        AssertEqual(full.Result.FinalSnapshot.Entities.Count, resumed.FinalSnapshot.Entities.Count, "entity count");
+        AssertEqual(
+            full.Session.World.GetResource<int>("score"),
+            resumedSession.World.GetResource<int>("score"),
+            "score resource");
+        AssertEqual(100, partial.Result.FinalTick, "partial final tick");
+        AssertEqual(200, resumed.FinalTick, "resumed final tick");
+    }
+
+    private static void ReplayHash()
+    {
+        var script = new InputScript
+        {
+            Events =
+            {
+                new InputEvent { Tick = 1, Action = "move.right", Down = true },
+                new InputEvent { Tick = 10, Action = "move.right", Down = false },
+                new InputEvent { Tick = 40, Action = "move.down", Down = true },
+                new InputEvent { Tick = 80, Action = "move.down", Down = false }
+            }
+        };
+
+        var run = RunFresh(150, 7, script);
+        var replay = new ReplayFile
+        {
+            Game = DemoGame.Id,
+            Seed = 7,
+            FinalTick = 150,
+            FinalHash = run.Result.FinalHash,
+            Inputs = run.Result.EffectiveInputs.Events
+        };
+
+        var parsed = ReplayFile.FromJson(replay.ToJson());
+        AssertEqual(DemoGame.Id, parsed.Game, "replay game");
+        AssertEqual(7UL, parsed.Seed, "replay seed");
+
+        var replayed = RunFresh(parsed.FinalTick, parsed.Seed, parsed.ToInputScript());
+        AssertEqual(parsed.FinalHash, replayed.Result.FinalHash, "replayed hash");
+
+        var wrongSeed = RunFresh(parsed.FinalTick, parsed.Seed + 1, parsed.ToInputScript());
+        Assert(wrongSeed.Result.FinalHash != parsed.FinalHash,
+            "a different seed should not reproduce the recorded hash");
+
+        AssertThrows<InvalidDataException>(() =>
+            ReplayFile.FromJson("{\"game\":\"niantu.demo.slimes\",\"finalTick\":10,\"finalHash\":\"abc\",\"startTick\":5}"));
+    }
+
+    private static void WatchAndWhyDied()
+    {
+        var watch = WatchExpression.Parse("player.Health.Hp <= 0");
+        var (session, result) = RunFresh(2000, 42, new InputScript(), watch);
+
+        AssertEqual("watch", result.StopReason, "stop reason");
+        AssertEqual(watch.Text, result.StopDetail, "stop detail");
+        Assert(result.FinalTick > 0 && result.FinalTick < 2000, "watch should stop before the tick limit");
+        AssertEqual(0, (int)session.World.GetPathValue("player.Health.Hp")!, "player hp");
+
+        var chain = DemoGame.WhyDied(session.Events);
+        Assert(chain is not null, "expected a death chain");
+        AssertEqual(3, chain!.Count, "chain length");
+        AssertEqual("contact", chain[0].Type, "chain[0]");
+        AssertEqual("damage", chain[1].Type, "chain[1]");
+        AssertEqual("died", chain[2].Type, "chain[2]");
+        AssertEqual(chain[0].Id, chain[1].CausedBy, "damage parent");
+        AssertEqual(chain[1].Id, chain[2].CausedBy, "died parent");
+        AssertEqual("player", chain[2].Source, "died source");
+    }
+
+    private static void WatchAndQuery()
+    {
+        var watch = WatchExpression.Parse("player.Health.Hp<=0");
+        AssertEqual("player.Health.Hp<=0", watch.Text, "text");
+
+        var world = DemoGame.CreateWorld();
+        DemoGame.Populate(world);
+        Assert(!watch.Evaluate(world), "not yet dead");
+        AssertEqual(10, (int)world.GetPathValue("player.Health.Hp")!, "query hp");
+        AssertEqual(2, (int)world.GetPathValue("player.Sprite.Layer")!, "query layer");
+        AssertEqual("player", (string)world.GetPathValue("player.Name.Value")!, "query name");
+
+        var player = world.FindByName("player");
+        world.Set(player, new Health { Hp = 0, Max = 10, Invuln = 0 });
+        Assert(watch.Evaluate(world), "watch should hold at hp 0");
+
+        AssertThrows<FormatException>(() => WatchExpression.Parse("player.Health.Hp"));
+        AssertThrows<FormatException>(() => WatchExpression.Parse("player.Health.Hp ~ 0"));
+        AssertThrows<FormatException>(() => WatchExpression.Parse(""));
+
+        AssertThrows<GameQueryException>(() => world.GetPathValue("nobody.Health.Hp"));
+        AssertThrows<GameQueryException>(() => world.GetPathValue("player.Nope.Hp"));
+        AssertThrows<GameQueryException>(() => world.GetPathValue("player.Health"));
+        AssertThrows<GameQueryException>(() => world.GetPathValue("player.Health.nope"));
+    }
+
+    private static void Rendering()
+    {
+        var world = DemoGame.CreateWorld();
+        DemoGame.Populate(world);
+
+        var frame = DemoGame.ExtractFrame(world);
+        AssertEqual(320, frame.Width, "frame width");
+        AssertEqual(180, frame.Height, "frame height");
+
+        var player = DemoGame.DiagnoseVisibility(world, frame, "player");
+        Assert(player.Drawn && player.Command is not null, "player should be drawn");
+        AssertEqual(1, player.Command!.Value.EntityId, "player draw id");
+
+        var ghost = DemoGame.DiagnoseVisibility(world, frame, "ghost");
+        Assert(!ghost.Drawn && ghost.Code == "Invisible", $"ghost should be Invisible, got {ghost.Code}");
+
+        var offscreen = DemoGame.DiagnoseVisibility(world, frame, "offscreen.sign");
+        Assert(!offscreen.Drawn && offscreen.Code == "Offscreen", $"offscreen.sign should be Offscreen, got {offscreen.Code}");
+
+        var transparent = world.Create();
+        world.Set(transparent, new Name { Value = "transparent" });
+        world.Set(transparent, new Position { X = 10, Y = 10 });
+        world.Set(transparent, new Size { W = 4, H = 4 });
+        world.Set(transparent, new Sprite { Color = 0xFFFFFFFF, Layer = 1, Visible = true, Alpha = 0f });
+        var noSprite = world.Create();
+        world.Set(noSprite, new Name { Value = "no-sprite" });
+        world.Set(noSprite, new Position { X = 20, Y = 20 });
+        world.Set(noSprite, new Size { W = 4, H = 4 });
+
+        var frame2 = DemoGame.ExtractFrame(world);
+        AssertEqual("AlphaZero", DemoGame.DiagnoseVisibility(world, frame2, "transparent").Code, "alpha reason");
+        AssertEqual("NoSprite", DemoGame.DiagnoseVisibility(world, frame2, "no-sprite").Code, "sprite reason");
+        AssertEqual("NoEntity", DemoGame.DiagnoseVisibility(world, frame2, "missing").Code, "missing entity reason");
+
+        var renderer = new SoftwareRenderer(frame.Width, frame.Height);
+        renderer.Submit(frame);
+
+        var hit = renderer.HitAt(44, 94);
+        AssertEqual(1, hit.EntityId, "pixel entity id");
+        AssertEqual("player", hit.EntityName, "pixel entity name");
+
+        var background = renderer.HitAt(10, 10);
+        AssertEqual(0, background.EntityId, "background id");
+        Assert(background.EntityName is null, "background name");
+
+        var png = renderer.EncodePng();
+        Assert(png.Length > 24, "PNG should have content");
+        var signature = new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 };
+        for (var i = 0; i < signature.Length; i++)
+            AssertEqual(signature[i], png[i], $"png signature byte {i}");
+        AssertEqual(320, BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(16, 4)), "png width");
+        AssertEqual(180, BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(20, 4)), "png height");
+    }
+
+    private static void InputScriptBehavior()
+    {
+        var script = new InputScript
+        {
+            Events =
+            {
+                new InputEvent { Tick = 1, Action = "move.right", Down = true },
+                new InputEvent { Tick = 3, Action = "move.right", Down = false },
+                new InputEvent { Tick = 3, Action = "move.left", Down = true }
+            }
+        };
+
+        var state = new InputState();
+        script.Apply(state, 1);
+        Assert(state.IsDown("move.right") && !state.IsDown("move.left"), "tick 1");
+        script.Apply(state, 2);
+        Assert(state.IsDown("move.right"), "held at tick 2");
+        script.Apply(state, 3);
+        Assert(!state.IsDown("move.right") && state.IsDown("move.left"), "tick 3");
+
+        var effective = script.UpToTick(2);
+        AssertEqual(1, effective.Events.Count, "effective inputs up to tick 2");
+
+        AssertThrows<InvalidDataException>(() =>
+            InputScript.FromJson("{\"events\":[{\"tick\":0,\"action\":\"x\",\"down\":true}]}"));
+        AssertThrows<InvalidDataException>(() =>
+            InputScript.FromJson("{\"events\":[{\"tick\":1,\"action\":\"\",\"down\":true}]}"));
+    }
+
+    private static void RngDeterminism()
+    {
+        var first = new SimRng(123);
+        var second = new SimRng(123);
+        for (var i = 0; i < 10; i++)
+            AssertEqual(first.NextUInt64(), second.NextUInt64(), $"draw {i}");
+
+        var ranged = new SimRng(999);
+        for (var i = 0; i < 100; i++)
+        {
+            var value = ranged.NextInt(5, 10);
+            Assert(value >= 5 && value < 10, $"ranged value {value}");
+        }
+    }
+
+    private static void ScheduleRules()
+    {
+        var schedule = DemoGame.CreateSchedule();
+        var names = string.Join(",", schedule.Systems.Select(system => system.Name));
+        AssertEqual("input.move,gem.spawn,slime.chase,gem.pickup,damage", names, "system order");
+        AssertThrows<InvalidOperationException>(() => schedule.Add(new InputMoveSystem()));
+    }
+
+    private static void ActionMapRules()
+    {
+        var map = ActionMap.Default();
+        AssertEqual("move.left", map.ActionFor("Left"), "left arrow");
+        AssertEqual("move.left", map.ActionFor("A"), "A key");
+        AssertEqual("move.down", map.ActionFor("s"), "key names are case-insensitive");
+        Assert(map.ActionFor("Space") is null, "unbound key has no action");
+        Assert(map.ActionFor(null) is null, "null key has no action");
+
+        map.Bind("Z", "move.up");
+        map.Unbind("A");
+        AssertEqual("move.up", map.ActionFor("Z"), "rebound key");
+        Assert(map.ActionFor("A") is null, "unbound key");
+
+        var parsed = ActionMap.FromJson(map.ToJson());
+        AssertEqual("move.up", parsed.ActionFor("z"), "JSON roundtrip keeps bindings");
+        AssertEqual("move.right", parsed.ActionFor("D"), "JSON roundtrip keeps defaults");
+        AssertEqual(map.Bindings.Count, parsed.Bindings.Count, "JSON roundtrip binding count");
+
+        AssertThrows<ArgumentException>(() => map.Bind("", "move.up"));
+        AssertThrows<ArgumentException>(() => map.Bind("Q", " "));
+        AssertThrows<InvalidDataException>(() => ActionMap.FromJson("not json"));
+        AssertThrows<InvalidDataException>(() => ActionMap.FromJson("{\"bindings\":{\"A\":\"x\",\"a\":\"y\"}}"));
+        AssertThrows<InvalidDataException>(() => ActionMap.FromJson("{}"));
+    }
+
+    private static void TickClockRules()
+    {
+        var clock = new TickClock(60.0, maxTicksPerAdvance: 8);
+        AssertEqual(0, clock.Advance(0.001), "sub-tick time accumulates");
+        AssertEqual(1, clock.Advance(1.0 / 60.0 - 0.001), "one tick per tick duration");
+        AssertEqual(5, clock.Advance(5.0 / 60.0), "five tick durations give five ticks");
+
+        AssertEqual(8, clock.Advance(10.0), "a long stall is clamped");
+        AssertEqual(0, clock.Advance(0.001), "the dropped backlog does not resurface");
+
+        AssertThrows<ArgumentOutOfRangeException>(() => new TickClock(0));
+        AssertThrows<ArgumentOutOfRangeException>(() => clock.Advance(-1));
+    }
+
+    private static void RecordingSymmetry()
+    {
+        // Two keys bound to one action: the action is down while either key is.
+        var map = ActionMap.Default();
+        var multiKey = new ActionInputSource();
+        multiKey.UpdateKey(map, "A", true);
+        multiKey.UpdateKey(map, "Left", true);
+        Assert(multiKey.SampleActions().TryGetValue("move.left", out var held) && held, "action held via two keys");
+        Assert(multiKey.UpdateKey(map, "A", false) is null, "no transition while the second key is down");
+        Assert(multiKey.SampleActions().TryGetValue("move.left", out held) && held, "still held via the second key");
+        Assert(multiKey.UpdateKey(map, "Left", false) is not null, "release of the last key is a transition");
+        Assert(!multiKey.SampleActions().ContainsKey("move.left"), "released when the last key goes up");
+
+        // Simulate a windowed session: keys arrive through the platform action
+        // map, transitions are recorded at the tick where they take effect.
+        var input = new ActionInputSource();
+        var world = DemoGame.CreateWorld();
+        DemoGame.Populate(world);
+        var recorder = new InputRecorder();
+        var session = new HeadlessSession(world, DemoGame.CreateSchedule(), recorder.Script, startTick: 0, seed: 42);
+
+        void Press(string key, bool down)
+        {
+            var transition = input.UpdateKey(map, key, down);
+            if (transition is not null)
+                recorder.Record(session.Tick + 1, transition.Value.Action, transition.Value.Down);
+        }
+
+        while (session.Tick < 120)
+        {
+            switch (session.Tick + 1)
+            {
+                case 1: Press("Right", true); break;
+                case 10: Press("Right", false); Press("Up", true); break;
+                case 30: Press("Up", false); break;
+            }
+            session.Step();
+        }
+
+        var snapshot = session.ExportSnapshot();
+        var hash = SnapshotSerializer.HashHex(snapshot);
+        AssertEqual(4, recorder.Script.Events.Count, "recorded transitions (no key repeats, no no-ops)");
+
+        var replay = new ReplayFile
+        {
+            Game = DemoGame.Id,
+            Seed = 42,
+            StartTick = 0,
+            FinalTick = session.Tick,
+            FinalHash = hash,
+            Inputs = recorder.Script.UpToTick(session.Tick).Events
+        };
+
+        var parsed = ReplayFile.FromJson(replay.ToJson());
+        var rerunWorld = DemoGame.CreateWorld();
+        DemoGame.Populate(rerunWorld);
+        var rerun = new HeadlessSession(rerunWorld, DemoGame.CreateSchedule(), parsed.ToInputScript(), startTick: 0, seed: parsed.Seed);
+        var result = rerun.Run(new RunOptions { UntilTick = 120 });
+
+        AssertEqual(hash, result.FinalHash, "recorded live input replays to the same hash");
+        Assert((float)rerunWorld.GetPathValue("player.Position.X")! > 40f, "player moved right from the recorded input");
+    }
+
+    private static void SdlRendererParity()
+    {
+        var world = DemoGame.CreateWorld();
+        DemoGame.Populate(world);
+        var frame = DemoGame.ExtractFrame(world);
+
+        var store = new TextureStore();
+        store.Register(new TextureData("check", 4, 4, SheetPixels()));
+
+        var software = new SoftwareRenderer(frame.Width, frame.Height, store);
+        software.Submit(frame);
+
+        Sdl3Platform platform;
+        try
+        {
+            platform = CreateSdlPlatform();
+        }
+        catch (Exception first)
+        {
+            Environment.SetEnvironmentVariable("SDL_VIDEODRIVER", "dummy");
+            try
+            {
+                platform = CreateSdlPlatform();
+            }
+            catch
+            {
+                throw new TestSkippedException($"no SDL video driver available ({first.Message})");
+            }
+        }
+
+        using (platform)
+        {
+            // Synthetic key events must translate to action transitions exactly
+            // like real ones (scancode names, key-repeat filtering, quit keys).
+            platform.PushKey("Right", true);
+            var pumped = platform.PumpEvents();
+            Assert(!pumped.QuitRequested, "movement keys must not quit");
+            AssertEqual(1, pumped.Transitions.Count, "one transition per real key change");
+            AssertEqual("move.right", pumped.Transitions[0].Action, "scancode name maps to the action");
+            Assert(pumped.Transitions[0].Down, "key down transition");
+
+            platform.PushKey("Right", true); // duplicate key-down while held
+            platform.PushKey("Right", false);
+            pumped = platform.PumpEvents();
+            AssertEqual(1, pumped.Transitions.Count, "a duplicate key-down produces no extra transition");
+            Assert(!pumped.Transitions[0].Down, "key up transition");
+
+            platform.PushKey("Escape", true);
+            pumped = platform.PumpEvents();
+            Assert(pumped.QuitRequested, "Esc quits");
+            AssertEqual(0, pumped.Transitions.Count, "quit keys produce no action transition");
+
+            // Gamepad buttons and axes translate through the same pipeline
+            // into the same action-level transitions the recorder captures.
+            platform.PushGamepadButton("dpup", true);
+            platform.PushGamepadButton("dpup", true); // duplicate down while held
+            pumped = platform.PumpEvents();
+            AssertEqual(1, pumped.Transitions.Count, "one transition per button change");
+            AssertEqual("move.up", pumped.Transitions[0].Action, "gamepad button maps to the action");
+
+            platform.PushGamepadButton("dpup", false);
+            pumped = platform.PumpEvents();
+            AssertEqual(1, pumped.Transitions.Count, "button up transition");
+            Assert(!pumped.Transitions[0].Down, "button released");
+
+            platform.PushGamepadAxis("leftx", 0.75f);
+            pumped = platform.PumpEvents();
+            AssertEqual(1, pumped.Transitions.Count, "axis press crosses the threshold");
+            AssertEqual("move.right", pumped.Transitions[0].Action, "positive axis direction");
+            platform.PushGamepadAxis("leftx", 0.2f);
+            pumped = platform.PumpEvents();
+            AssertEqual(1, pumped.Transitions.Count, "axis release below the release threshold");
+            Assert(!pumped.Transitions[0].Down, "axis released");
+
+            // Pointer channel through the event pump (logical viewport pixels).
+            platform.PushPointer(40, 120, true);
+            pumped = platform.PumpEvents();
+            Assert(pumped.Pointer is not null, "pointer sample delivered");
+            Assert(pumped.Pointer!.Value.Down, "pointer down reaches the host");
+            AssertEqual(40, pumped.Pointer!.Value.X, "pointer x roundtrips to logical pixels");
+            AssertEqual(120, pumped.Pointer!.Value.Y, "pointer y roundtrips to logical pixels");
+            platform.PushPointer(40, 120, false);
+            pumped = platform.PumpEvents();
+            Assert(pumped.Pointer is { Down: false }, "pointer up reaches the host");
+
+            Sdl3Renderer renderer;
+            try
+            {
+                renderer = platform.CreateRenderer(new Sdl3RendererOptions { Textures = store });
+            }
+            catch (Exception exception)
+            {
+                throw new TestSkippedException($"no SDL renderer available ({exception.Message})");
+            }
+
+            using (renderer)
+            {
+                renderer.Submit(frame);
+                var exact = MaxChannelDiff(software.Pixels, renderer.ReadbackRgba8888(), out var at);
+                Assert(exact == 0, $"opaque demo frame must match the software renderer exactly (max diff {exact} at {at})");
+
+                // Semi-transparent commands with fractional bounds: same pixel
+                // coverage and colors, with a small tolerance for blend rounding.
+                var translucent = new DrawList(
+                    frame.Width,
+                    frame.Height,
+                    new List<DrawCommand>
+                    {
+                        new(1, "fade", 1, new RectF(10.5f, 10.5f, 3.2f, 3.2f), 0xFF000080, 0.5f),
+                        new(2, "half", 1, new RectF(16f, 12f, 20f, 8f), 0x00FF00C0, 1f),
+                        new(3, "over", 2, new RectF(22.25f, 8.75f, 12.5f, 12.5f), 0x0000FFFF, 0.25f),
+                        new(4, "zero", 3, new RectF(40f, 40f, 8f, 8f), 0xFFFFFFFF, 0f)
+                    },
+                    Array.Empty<NotDrawn>());
+
+                software.Submit(translucent);
+                renderer.Submit(translucent);
+                var blended = MaxRgbDiff(software.Pixels, renderer.ReadbackRgba8888(), out at);
+                Assert(blended <= 2, $"blended frame should match within blend rounding (max diff {blended} at {at})");
+
+                // Opaque text labels must match exactly: both renderers expand
+                // glyphs through the shared bitmap font.
+                var labelled = new DrawList(
+                    frame.Width,
+                    frame.Height,
+                    Array.Empty<DrawCommand>(),
+                    Array.Empty<NotDrawn>(),
+                    new List<TextCommand>
+                    {
+                        new(7, "hud", "SCORE 42", new RectF(20f, 30f, 71f, 8f), 0xFFFFFFFF, 1f, 1),
+                        new(8, "big", "GO", new RectF(20f, 50f, 34f, 16f), 0xFFD24AFF, 1f, 2)
+                    });
+
+                software.Submit(labelled);
+                renderer.Submit(labelled);
+                var textDiff = MaxChannelDiff(software.Pixels, renderer.ReadbackRgba8888(), out at);
+                Assert(textDiff == 0, $"text frame must match exactly (max diff {textDiff} at {at})");
+
+                // Textured quads: both backends sample nearest at pixel centres.
+                var textured = new DrawList(
+                    frame.Width,
+                    frame.Height,
+                    new List<DrawCommand>
+                    {
+                        new(3, "tex", 0, new RectF(50f, 50f, 16f, 16f), 0xFF00FFFF, 1f, "check", new RectF(0f, 0f, 4f, 4f)),
+                        new(4, "sheet", 0, new RectF(100f, 40f, 8f, 8f), 0xFF00FFFF, 1f, "check", new RectF(2f, 2f, 2f, 2f)),
+                        new(5, "missing", 0, new RectF(150f, 40f, 8f, 8f), 0x112233FF, 1f, "absent", default)
+                    },
+                    Array.Empty<NotDrawn>());
+
+                software.Submit(textured);
+                renderer.Submit(textured);
+                var textureDiff = MaxChannelDiff(software.Pixels, renderer.ReadbackRgba8888(), out at);
+                Assert(textureDiff == 0, $"textured frame must match exactly (max diff {textureDiff} at {at})");
+            }
+        }
+    }
+
+    private static Sdl3Platform CreateSdlPlatform() =>
+        Sdl3Platform.Create(new Sdl3PlatformOptions
+        {
+            Title = "niantu-parity-test",
+            Hidden = true,
+            VSync = false
+        });
+
+    private static void CanonicalFormatFrozen()
+    {
+        // The canonical snapshot bytes are the hash input and a file format.
+        // These constants freeze it: changing them is a format version change.
+        var snapshot = new WorldSnapshot
+        {
+            Tick = 5,
+            RngState = 7,
+            HeldActions = { "move.left" },
+            Generations = { 0, 1 },
+            Entities =
+            {
+                new EntitySnapshot
+                {
+                    Id = 1,
+                    Generation = 1,
+                    Components = { ["Name"] = ParseElement("{\"Value\":\"p\"}") }
+                }
+            },
+            Resources = { new ResourceSnapshot { Name = "score", Value = ParseElement("3") } }
+        };
+
+        const string CanonicalJson =
+            "{\"Version\":1,\"Tick\":5,\"RngState\":7,\"HeldActions\":[\"move.left\"]," +
+            "\"Generations\":[0,1],\"Entities\":[{\"Id\":1,\"Generation\":1," +
+            "\"Components\":{\"Name\":{\"Value\":\"p\"}}}]," +
+            "\"Resources\":[{\"Name\":\"score\",\"Value\":3}]}";
+        AssertEqual(CanonicalJson, SnapshotSerializer.ToJson(snapshot), "canonical envelope JSON");
+        AssertEqual(CanonicalJson, SnapshotSerializer.ToJson(SnapshotSerializer.FromJson(CanonicalJson)), "canonical roundtrip");
+
+        // Demo game hashes at known seeds and ticks.
+        AssertEqual("56807fc7fc3d1707", RunFresh(120, 42, new InputScript()).Result.FinalHash, "hash: 120 ticks, seed 42");
+
+        var withInput = new InputScript
+        {
+            Events =
+            {
+                new InputEvent { Tick = 1, Action = "move.right", Down = true },
+                new InputEvent { Tick = 10, Action = "move.right", Down = false },
+                new InputEvent { Tick = 10, Action = "move.up", Down = true },
+                new InputEvent { Tick = 30, Action = "move.up", Down = false },
+                new InputEvent { Tick = 30, Action = "move.left", Down = true },
+                new InputEvent { Tick = 60, Action = "move.left", Down = false }
+            }
+        };
+        AssertEqual("3540e32c5b1fd5ae", RunFresh(200, 42, withInput).Result.FinalHash, "hash: 200 ticks with input, seed 42");
+
+        var death = RunFresh(1200, 42, new InputScript(), WatchExpression.Parse("player.Health.Hp<=0"));
+        AssertEqual("a10206b32284c574", death.Result.FinalHash, "hash: death run, seed 42");
+        AssertEqual(416, death.Result.FinalTick, "death tick, seed 42");
+    }
+
+    private static void GeneratedCodecs()
+    {
+        var position = new PositionCodec();
+        AssertEqual("Position", position.Name, "codec name");
+        AssertEqual(2, position.Fields.Count, "position field count");
+        AssertEqual("X", position.Fields[0].Name, "first field is declaration order");
+        AssertEqual("float", position.Fields[0].Type, "field type name");
+        AssertEqual(
+            "Packed 0xRRGGBBAA.",
+            new SpriteCodec().Fields[0].Doc,
+            "field docs flow from XML comments into the schema");
+
+        AssertEqual("{\"X\":40,\"Y\":90}", WriteComponent(position, new Position { X = 40f, Y = 90f }), "canonical component JSON");
+        AssertEqual("{}", WriteComponent(new PlayerTagCodec(), new PlayerTag()), "empty component JSON");
+
+        var parsed = position.Read(ParseElement("{\"X\":1.5,\"Y\":2}"));
+        AssertEqual(1.5f, parsed.X, "read float");
+        AssertEqual(2f, parsed.Y, "read float (integer literal)");
+
+        Assert(position.TryGetField(new Position { X = 3f }, "X", out var field) && (float)field! == 3f, "field access");
+        Assert(!position.TryGetField(default, "Z", out field) && field is null, "unknown field");
+
+        // Query paths go through the generated field accessors.
+        var world = DemoGame.CreateWorld();
+        DemoGame.Populate(world);
+        AssertEqual(8f, (float)world.GetPathValue("player.Size.H")!, "query path via codec");
+        AssertThrows<GameQueryException>(() => world.GetPathValue("player.Position.Nope"));
+
+        // Custom resource codecs replace reflection for non-primitive resources.
+        world.DeclareResource("spawn", new Position { X = 1f, Y = 2f }, new PositionCodecResource());
+        var snapshot = world.ExportState(tick: 0, rngState: 0);
+        var restored = DemoGame.CreateWorld();
+        restored.DeclareResource("spawn", default(Position), new PositionCodecResource());
+        restored.ImportState(snapshot);
+        var spawn = restored.GetResource<Position>("spawn");
+        AssertEqual(2f, spawn.Y, "custom resource codec roundtrip");
+    }
+
+    private static void DebugSessionSemantics()
+    {
+        var session = new DebugSession();
+        AssertEqual("no_session", AssertDebugCode(() => session.State()), "no session error code");
+
+        var started = session.Start(42);
+        AssertEqual(0, (int)started["tick"]!, "start tick");
+        AssertEqual("niantu.demo.slimes", (string)started["game"]!, "game id");
+
+        var stepped = session.Step(10);
+        AssertEqual(10, (int)stepped["tick"]!, "step ticks");
+        AssertEqual(10, (int)stepped["ticksExecuted"]!, "ticks executed");
+
+        var continued = session.Continue(stopWhen: "player.Health.Hp<=0");
+        AssertEqual("watch", (string)continued["stopReason"]!, "watch stop reason");
+        AssertEqual("player.Health.Hp<=0", (string)continued["stopDetail"]!, "stop detail");
+        AssertEqual(416, (int)continued["tick"]!, "death tick");
+        AssertEqual("a10206b32284c574", (string)continued["hash"]!, "death hash matches the frozen golden");
+
+        var query = session.Query("player.Health.Hp");
+        AssertEqual(0, (int)query["value"]!, "query value");
+        AssertEqual("query_failed", AssertDebugCode(() => session.Query("player.Nope.Hp")), "query error code");
+
+        var chain = session.WhyDied();
+        AssertEqual(3, chain.Count, "why-died chain length");
+        AssertEqual("contact", chain[0]["type"], "chain root");
+        AssertEqual("died", chain[2]["type"], "chain leaf");
+
+        var explained = session.Explain(26);
+        AssertEqual(3, explained.Count, "explain chain length");
+        AssertEqual(24L, (long)explained[0]["id"]!, "explain root id");
+
+        var damage = session.Events(5, "damage");
+        AssertEqual(5, damage.Count, "filtered events");
+        foreach (var simEvent in damage) AssertEqual("damage", simEvent["type"], "event filter");
+
+        session.AddWatch("player.Health.Hp<=0");
+        AssertEqual(1, ((List<object?>)session.Watches()["watches"]!).Count, "watch registered");
+        AssertEqual("unknown_watch", AssertDebugCode(() => session.RemoveWatch("player.Health.Hp>0")), "unknown watch code");
+        session.RemoveWatch("player.Health.Hp<=0");
+        AssertEqual(0, ((List<object?>)session.Watches()["watches"]!).Count, "watch removed");
+
+        // Pixel and visibility diagnostics on a fresh frame.
+        var fresh = new DebugSession();
+        fresh.Start(0);
+        var hit = fresh.WhatAt(44, 94);
+        AssertEqual("player", hit["entityName"], "what-at hit");
+        Assert(!(bool)hit["background"]!, "what-at is not background");
+        AssertEqual("Invisible", (string)fresh.WhyNotVisible("ghost")["code"]!, "ghost invisible");
+        AssertEqual("NoEntity", (string)fresh.WhyNotVisible("missing")["code"]!, "missing entity");
+    }
+
+    private static void DebugProtocolRpc()
+    {
+        var protocol = new DebugProtocol();
+
+        var start = ParseResponse(protocol.HandleLine(
+            "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"debug/start\",\"params\":{\"seed\":42}}")!);
+        AssertEqual(1, start.RootElement.GetProperty("id").GetInt32(), "echoed id");
+        AssertEqual(
+            "niantu.demo.slimes",
+            start.RootElement.GetProperty("result").GetProperty("game").GetString(),
+            "start result");
+
+        Assert(protocol.HandleLine("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}") is null,
+            "notifications get no response");
+
+        var parseError = ParseResponse(protocol.HandleLine("not json")!);
+        AssertEqual(-32700, parseError.RootElement.GetProperty("error").GetProperty("code").GetInt32(), "parse error code");
+        AssertEqual("invalid_json", ErrorCode(parseError), "parse error app code");
+
+        var unknown = ParseResponse(protocol.HandleLine(
+            "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"debug/nope\"}")!);
+        AssertEqual(-32601, unknown.RootElement.GetProperty("error").GetProperty("code").GetInt32(), "method-not-found code");
+        AssertEqual("method_not_found", ErrorCode(unknown), "method-not-found app code");
+
+        var failed = ParseResponse(protocol.HandleLine(
+            "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"debug/query\",\"params\":{\"path\":\"player.Nope.Hp\"}}")!);
+        AssertEqual(-32000, failed.RootElement.GetProperty("error").GetProperty("code").GetInt32(), "app error code");
+        AssertEqual("query_failed", ErrorCode(failed), "app error app code");
+
+        var invalidParams = ParseResponse(protocol.HandleLine(
+            "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"debug/query\",\"params\":{}}")!);
+        AssertEqual(-32602, invalidParams.RootElement.GetProperty("error").GetProperty("code").GetInt32(), "invalid params code");
+        AssertEqual("invalid_params", ErrorCode(invalidParams), "invalid params app code");
+    }
+
+    private static void McpTools()
+    {
+        var protocol = new DebugProtocol();
+
+        var init = ParseResponse(protocol.HandleLine(
+            "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\"}}")!);
+        var initResult = init.RootElement.GetProperty("result");
+        AssertEqual("niantu-debug", initResult.GetProperty("serverInfo").GetProperty("name").GetString(), "server name");
+        AssertEqual("2025-06-18", initResult.GetProperty("protocolVersion").GetString(), "negotiated version");
+
+        var list = ParseResponse(protocol.HandleLine("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}")!);
+        var tools = list.RootElement.GetProperty("result").GetProperty("tools");
+        AssertEqual(19, tools.GetArrayLength(), "tool count");
+        foreach (var tool in tools.EnumerateArray())
+        {
+            Assert(tool.GetProperty("name").GetString()!.Length > 0, "tool name");
+            Assert(tool.GetProperty("description").GetString()!.Length > 0, "tool description");
+            AssertEqual("object", tool.GetProperty("inputSchema").GetProperty("type").GetString(), "tool schema type");
+        }
+
+        protocol.HandleLine("{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"debug/start\",\"params\":{\"seed\":42}}");
+
+        var call = ParseResponse(protocol.HandleLine(
+            "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\"," +
+            "\"params\":{\"name\":\"query\",\"arguments\":{\"path\":\"player.Health.Hp\"}}}")!);
+        var callResult = call.RootElement.GetProperty("result");
+        Assert(!callResult.GetProperty("isError").GetBoolean(), "tool call ok");
+        var text = callResult.GetProperty("content")[0].GetProperty("text").GetString()!;
+        AssertEqual(10, JsonDocument.Parse(text).RootElement.GetProperty("value").GetInt32(), "tool payload");
+
+        var badTool = ParseResponse(protocol.HandleLine(
+            "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/call\",\"params\":{\"name\":\"nope\",\"arguments\":{}}}")!);
+        Assert(badTool.RootElement.GetProperty("result").GetProperty("isError").GetBoolean(),
+            "unknown tool is a tool error, not a protocol error");
+
+        var failedTool = ParseResponse(protocol.HandleLine(
+            "{\"jsonrpc\":\"2.0\",\"id\":6,\"method\":\"tools/call\"," +
+            "\"params\":{\"name\":\"query\",\"arguments\":{\"path\":\"player.Nope.Hp\"}}}")!);
+        Assert(failedTool.RootElement.GetProperty("result").GetProperty("isError").GetBoolean(),
+            "query errors surface as tool errors with the stable code inside");
+    }
+
+    private static void CrashBundleContents()
+    {
+        var session = new DebugSession();
+        session.Start(42);
+        session.AddWatch("player.Health.Hp<=0");
+        session.Continue(stopWhen: "player.Health.Hp<=0");
+
+        var bundle = session.CrashBundle();
+        var state = (Dictionary<string, object?>)bundle["state"]!;
+        AssertEqual(416, (int)state["tick"]!, "bundle tick");
+        AssertEqual("a10206b32284c574", (string)state["hash"]!, "bundle hash");
+
+        var version = (Dictionary<string, object?>)bundle["version"]!;
+        Assert(((string)version["engine"]!).StartsWith("niantu", StringComparison.Ordinal), "engine version");
+        AssertEqual("niantu.demo.slimes", (string)version["game"]!, "game version info");
+
+        AssertEqual(0, ((List<object?>)bundle["inputs"]!).Count, "inputs up to tick (none pressed)");
+        AssertEqual(26, ((List<object?>)bundle["events"]!).Count, "all events recorded");
+        AssertEqual(3, ((List<object?>)bundle["whyDied"]!).Count, "death chain in bundle");
+        AssertEqual("player.Health.Hp<=0", (string)((List<object?>)bundle["watches"]!)[0]!, "watches in bundle");
+
+        var snapshot = (JsonElement)bundle["snapshot"]!;
+        AssertEqual(416, snapshot.GetProperty("Tick").GetInt32(), "snapshot embedded");
+
+        var path = Path.Combine(Path.GetTempPath(), "niantu-test-crash.json");
+        CrashBundleBuilder.Write(path, bundle);
+        var parsed = JsonDocument.Parse(File.ReadAllText(path));
+        AssertEqual(416, parsed.RootElement.GetProperty("state").GetProperty("tick").GetInt32(), "written bundle");
+        File.Delete(path);
+    }
+
+    private static void CollisionRules()
+    {
+        var a = new RectF(0f, 0f, 10f, 10f);
+        var b = new RectF(8f, 4f, 10f, 10f);
+        Assert(Collision.AabbAabb(a, b, out var pushX, out var pushY), "aabb overlap");
+        AssertNear(-2f, pushX, "aabb push x (smaller overlap wins)");
+        AssertNear(0f, pushY, "aabb push y");
+
+        Assert(!Collision.AabbAabb(a, new RectF(20f, 0f, 5f, 5f), out _, out _), "aabb separated");
+        Assert(Collision.AabbAabb(a, new RectF(5f, 5f, 10f, 10f), out pushX, out pushY), "aabb tie");
+        AssertNear(-5f, pushX, "equal overlaps resolve on x");
+
+        var c1 = new CircleF(0f, 0f, 5f);
+        var c2 = new CircleF(8f, 0f, 5f);
+        Assert(Collision.CircleCircle(c1, c2, out pushX, out pushY), "circle overlap");
+        AssertNear(-2f, pushX, "circle push x");
+        AssertNear(0f, pushY, "circle push y");
+        Assert(!Collision.CircleCircle(c1, new CircleF(20f, 0f, 5f), out _, out _), "circle separated");
+
+        var circle = new CircleF(12f, 5f, 4f);
+        Assert(Collision.AabbCircle(a, circle, out pushX, out pushY), "aabb-circle overlap");
+        AssertNear(-2f, pushX, "aabb-circle push x");
+        AssertNear(0f, pushY, "aabb-circle push y");
+
+        var inside = new CircleF(5f, 5f, 2f);
+        Assert(Collision.AabbCircle(a, inside, out pushX, out pushY), "circle centre inside rect");
+        AssertNear(7f, pushX, "escape over the nearest edge (tie breaks +x)");
+
+        var map = new TilemapData(4, 4, 10f);
+        map.SetTile(1, 1, 1);
+        var rect = new RectF(12f, 12f, 4f, 4f);
+        Assert(Collision.AabbTilemap(rect, map, out pushX, out pushY), "tilemap overlap");
+        AssertNear(6f, pushX, "tilemap minimal escape (tie breaks x)");
+        AssertNear(0f, pushY, "tilemap push y");
+        Assert(!Collision.AabbTilemap(new RectF(0f, 0f, 4f, 4f), map, out _, out _), "tilemap empty tile");
+    }
+
+    private static void SpatialHashRules()
+    {
+        var hash = new SpatialHash(10f);
+        hash.Insert(3, new RectF(0f, 0f, 5f, 5f));
+        hash.Insert(1, new RectF(2f, 2f, 5f, 5f));
+        hash.Insert(2, new RectF(100f, 100f, 5f, 5f));
+
+        AssertEqual("1,3", string.Join(",", hash.Query(new RectF(0f, 0f, 10f, 10f))), "query is sorted and exact");
+
+        // The same shapes inserted in another order give the same answer.
+        var shuffled = new SpatialHash(10f);
+        shuffled.Insert(2, new RectF(100f, 100f, 5f, 5f));
+        shuffled.Insert(1, new RectF(2f, 2f, 5f, 5f));
+        shuffled.Insert(3, new RectF(0f, 0f, 5f, 5f));
+        AssertEqual("1,3", string.Join(",", shuffled.Query(new RectF(0f, 0f, 10f, 10f))), "insertion order does not matter");
+
+        hash.Insert(1, new RectF(100f, 100f, 5f, 5f));
+        AssertEqual("3", string.Join(",", hash.Query(new RectF(0f, 0f, 10f, 10f))), "insert replaces");
+        Assert(hash.Remove(3), "remove");
+        AssertEqual(0, hash.Query(new RectF(0f, 0f, 10f, 10f)).Count, "empty query");
+    }
+
+    private static void TilemapRules()
+    {
+        var map = new TilemapData(3, 2, 16f);
+        map.SetTile(2, 1, 7);
+
+        AssertEqual(7, (int)map.TileAt(2, 1), "tile value");
+        AssertEqual(0, (int)map.TileAt(9, 9), "out of bounds is empty");
+        Assert(map.SolidAt(2, 1) && !map.SolidAt(0, 0), "solid checks");
+        Assert(map.SolidAtWorld(33f, 17f) && !map.SolidAtWorld(5f, 5f), "world coordinate lookup");
+        AssertEqual("32,16 16x16", $"{map.TileRect(2, 1).X},{map.TileRect(2, 1).Y} {map.TileRect(2, 1).Width}x{map.TileRect(2, 1).Height}", "tile rect");
+
+        var json = WriteResource(TilemapData.Codec, map);
+        Assert(json.StartsWith("{\"Width\":3,\"Height\":2,\"TileSize\":16,\"Tiles\":[0,0,0,0,0,7]}", StringComparison.Ordinal),
+            "canonical tilemap JSON");
+        var restored = TilemapData.Codec.Read(ParseElement(json));
+        AssertEqual(7, (int)restored.TileAt(2, 1), "codec roundtrip");
+
+        // Tilemaps are world resources: the whole grid is snapshot state.
+        var world = DemoGame.CreateWorld();
+        world.DeclareResource("tilemap", map, TilemapData.Codec);
+        var snapshot = world.ExportState(tick: 0, rngState: 0);
+        var resumed = DemoGame.CreateWorld();
+        resumed.DeclareResource("tilemap", new TilemapData(3, 2, 16f), TilemapData.Codec);
+        resumed.ImportState(snapshot);
+        AssertEqual(7, (int)resumed.GetResource<TilemapData>("tilemap").TileAt(2, 1), "tilemap survives snapshots");
+    }
+
+    private static void CameraExtraction()
+    {
+        var world = DemoGame.CreateWorld();
+        DemoGame.Populate(world);
+
+        var origin = FrameExtractor.Extract(world, 320, 180, default);
+        var shifted = FrameExtractor.Extract(world, 320, 180, new Camera { X = 40f, Y = 0f });
+
+        var before = DemoGame.DiagnoseVisibility(world, origin, "player");
+        var after = DemoGame.DiagnoseVisibility(world, shifted, "player");
+        AssertNear(40f, before.Command!.Value.Bounds.X, "world x at camera origin");
+        AssertNear(0f, after.Command!.Value.Bounds.X, "screen x after camera shift");
+
+        AssertEqual("Offscreen", DemoGame.DiagnoseVisibility(world, origin, "offscreen.sign").Code, "offscreen at camera origin");
+        Assert(DemoGame.DiagnoseVisibility(world, shifted, "offscreen.sign").Drawn, "camera brings it on screen");
+    }
+
+    private static void StdSystems()
+    {
+        var catalog = new ComponentCatalog();
+        catalog.Register(new PositionCodec());
+        catalog.Register(new VelocityCodec());
+        catalog.Register(new AnimatorCodec());
+        var world = new World(catalog);
+
+        var mover = world.Create();
+        world.Set(mover, new Name { Value = "mover" });
+        world.Set(mover, new Position { X = 1f, Y = 2f });
+        world.Set(mover, new Velocity { X = 3f, Y = -1f });
+
+        var looped = world.Create();
+        world.Set(looped, new Name { Value = "looped" });
+        world.Set(looped, new Animator { FrameCount = 3, TicksPerFrame = 2, Loop = true });
+        var once = world.Create();
+        world.Set(once, new Name { Value = "once" });
+        world.Set(once, new Animator { FrameCount = 3, TicksPerFrame = 2, Loop = false });
+
+        var schedule = new Schedule().Add(new MovementSystem()).Add(new AnimationSystem());
+        var session = new HeadlessSession(world, schedule, null, startTick: 0, seed: 0);
+        for (var i = 0; i < 6; i++) session.Step();
+
+        var position = world.Get<Position>(mover);
+        AssertNear(19f, position.X, "movement x after 6 ticks");
+        AssertNear(-4f, position.Y, "movement y after 6 ticks");
+
+        var looping = world.Get<Animator>(looped);
+        AssertEqual(0, looping.Frame, "looping frame wraps");
+        Assert(!looping.Finished, "looping never finishes");
+
+        var oneShot = world.Get<Animator>(once);
+        AssertEqual(2, oneShot.Frame, "non-looping frame clamps at the last frame");
+        Assert(oneShot.Finished, "non-looping finished");
+        AssertEqual(1, session.Events.Events.Count(e => e.Type == "animation.finished"), "one finish event");
+        AssertEqual("once", session.Events.Events.First(e => e.Type == "animation.finished").Source, "finish event source");
+    }
+
+    private static void ScenarioLoading()
+    {
+        var root = FindRepoRoot();
+        if (root is null) throw new TestSkippedException("repository root not found");
+
+        var scenario = Niantu.Headless.Scenario.Load(Path.Combine(root, "examples", "scenario.json"));
+        AssertEqual(DemoGame.Id, scenario.Game, "scenario game");
+        AssertEqual(5, scenario.Systems.Count, "scenario systems");
+
+        // The scenario carries the built-in demo's initial state, so the same
+        // inputs must produce the exact same run (hash lock).
+        var world = DemoGame.CreateWorld();
+        var script = new InputScript
+        {
+            Events =
+            {
+                new InputEvent { Tick = 1, Action = "move.right", Down = true },
+                new InputEvent { Tick = 10, Action = "move.right", Down = false },
+                new InputEvent { Tick = 10, Action = "move.up", Down = true },
+                new InputEvent { Tick = 30, Action = "move.up", Down = false },
+                new InputEvent { Tick = 30, Action = "move.left", Down = true },
+                new InputEvent { Tick = 60, Action = "move.left", Down = false }
+            }
+        };
+        var session = HeadlessSession.FromSnapshot(world, DemoGame.CreateSchedule(scenario.Systems), scenario.Snapshot, script);
+        var result = session.Run(new RunOptions { UntilTick = 200 });
+        AssertEqual("3540e32c5b1fd5ae", result.FinalHash, "scenario run matches the built-in demo run");
+
+        AssertThrows<GameQueryException>(() => DemoGame.CreateSchedule(new[] { "nope" }));
+    }
+
+    private static void EvalSuite()
+    {
+        var root = FindRepoRoot();
+        if (root is null) throw new TestSkippedException("repository root not found");
+        var tasksDir = Path.Combine(root, "tasks");
+
+        var tasks = TaskSpec.Load(tasksDir);
+        AssertEqual(11, tasks.Count, "task count");
+        AssertEqual(6, tasks.Count(task => task.Kind == "answer"), "answer task count");
+        AssertEqual(1, tasks.Count(task => task.Kind == "session"), "session task count");
+
+        var answers = TaskGrader.LoadAnswers(Path.Combine(tasksDir, "answers.sample.json"));
+        var report = TaskGrader.Grade(tasks, answers);
+        AssertEqual(10, (int)report["passed"]!, "passed with sample answers");
+        AssertEqual(1, (int)report["failed"]!, "the seeded bug task fails until fixed (by design)");
+        AssertEqual(0, (int)report["unanswered"]!, "unanswered");
+        Assert(!(bool)report["ok"]!, "suite is not ok while the bug task fails");
+        AssertEqual("passed", TaskStatus(report, 10), "session task grades the sample transcript");
+
+        var blank = TaskGrader.Grade(tasks);
+        AssertEqual(7, (int)blank["unanswered"]!, "answer and session tasks are unanswered without answers");
+        AssertEqual(3, (int)blank["passed"]!, "behaviour tasks are graded without answers");
+        AssertEqual(1, (int)blank["failed"]!, "the bug task still fails");
+
+        var wrong = new Dictionary<string, JsonElement?>
+        {
+            ["answer-death-tick"] = JsonDocument.Parse("1").RootElement.Clone()
+        };
+        var wrongReport = TaskGrader.Grade(tasks, wrong);
+        AssertEqual(2, (int)wrongReport["failed"]!, "wrong answer fails on top of the bug task");
+        AssertEqual(6, (int)wrongReport["unanswered"]!, "the rest stay unanswered");
+
+        var badTranscript = new Dictionary<string, JsonElement?>
+        {
+            ["session-debug-ghost"] = JsonDocument.Parse("[{\"method\":\"debug/query\"}]").RootElement.Clone()
+        };
+        var transcriptReport = TaskGrader.Grade(tasks, badTranscript);
+        AssertEqual(2, (int)transcriptReport["failed"]!, "a transcript missing the required calls fails");
+
+        // The fix loop: repairing the seeded bug in a copy of the scenario
+        // turns its task green.
+        var temp = Path.Combine(Path.GetTempPath(), "niantu-eval-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(temp);
+        try
+        {
+            var scenario = Niantu.Headless.Scenario.Load(Path.Combine(tasksDir, "scenarios", "ghost-bug.json"));
+            var ghost = scenario.Snapshot.Entities.First(entity =>
+                entity.Components.TryGetValue("Name", out var name) &&
+                name.GetProperty("Value").GetString() == "ghost");
+            ghost.Components["Size"] = JsonDocument.Parse("{\"W\":8,\"H\":8}").RootElement.Clone();
+            File.WriteAllText(Path.Combine(temp, "ghost-fixed.json"), scenario.ToJson());
+
+            var taskPath = Path.Combine(temp, "fix-task.json");
+            File.WriteAllText(taskPath,
+                "{\"id\":\"fix\",\"kind\":\"behavior\",\"scenario\":\"ghost-fixed.json\",\"untilTick\":120," +
+                "\"checks\":[{\"type\":\"visibility\",\"entity\":\"ghost\",\"expect\":\"drawn\"}]}");
+
+            var fixedReport = TaskGrader.Grade(new[] { TaskSpec.LoadFile(taskPath) });
+            AssertEqual("passed", TaskStatus(fixedReport, 0), "fixing the bug turns the task green");
+        }
+        finally
+        {
+            Directory.Delete(temp, recursive: true);
+        }
+    }
+
+    private static void GamepadMapping()
+    {
+        // Buttons and axes are pure mapping logic (no SDL involved).
+        var map = ActionMap.Default();
+        var input = new ActionInputSource();
+
+        // Buttons map like keys.
+        var pressed = input.UpdateGamepadButton(map, "dpleft", true);
+        Assert(pressed is not null, "button maps to an action");
+        AssertEqual("move.left", pressed!.Value.Action, "button action");
+        Assert(pressed.Value.Down, "button down transition");
+        Assert(input.UpdateGamepadButton(map, "dpleft", false) is { Down: false }, "button up transition");
+
+        // Key + button merging: the action stays down until every source is released.
+        input.UpdateKey(map, "Left", true);
+        Assert(input.UpdateGamepadButton(map, "dpleft", true) is null, "already down via the key");
+        Assert(input.UpdateGamepadButton(map, "dpleft", false) is null, "still held by the key");
+        var freed = input.UpdateKey(map, "Left", false);
+        Assert(freed is { Down: false }, "released after the last source");
+
+        // Axis hysteresis: presses at threshold, releases below release.
+        var axisDown = input.UpdateGamepadAxis(map, "leftx", 0.6f);
+        AssertEqual(1, axisDown.Count, "axis press");
+        AssertEqual("move.right", axisDown[0].Action, "positive direction action");
+        AssertEqual(0, input.UpdateGamepadAxis(map, "leftx", 0.45f).Count, "inside the hysteresis band stays held");
+        var axisUp = input.UpdateGamepadAxis(map, "leftx", 0.3f);
+        AssertEqual(1, axisUp.Count, "axis release below the release threshold");
+        Assert(!axisUp[0].Down, "axis release transition");
+
+        // A direction flip presses the other side in one sample.
+        var flipped = input.UpdateGamepadAxis(map, "leftx", -0.9f);
+        AssertEqual(1, flipped.Count, "flip presses the negative side");
+        AssertEqual("move.left", flipped[0].Action, "negative direction action");
+
+        // Stick Y maps up/down (negative = up).
+        var vertical = input.UpdateGamepadAxis(map, "lefty", -1f);
+        AssertEqual(1, vertical.Count, "vertical press");
+        AssertEqual("move.up", vertical[0].Action, "stick up");
+
+        // Unknown buttons/axes are ignored gracefully.
+        AssertEqual(0, input.UpdateGamepadAxis(map, "touchpadx", 1f).Count, "unknown axis ignored");
+        Assert(input.UpdateGamepadButton(map, "paddle3", true) is null, "unknown button ignored");
+
+        // JSON roundtrip and backward compatibility with v1 files.
+        var restored = ActionMap.FromJson(map.ToJson());
+        AssertEqual(map.Bindings.Count, restored.Bindings.Count, "keys roundtrip");
+        AssertEqual(map.Buttons.Count, restored.Buttons.Count, "buttons roundtrip");
+        AssertEqual(map.Axes.Count, restored.Axes.Count, "axes roundtrip");
+        AssertEqual("move.right", restored.AxisBindingFor("leftx")?.PositiveAction, "axis action roundtrip");
+        AssertNear(0.5f, restored.AxisBindingFor("leftx")!.Value.Threshold, "threshold roundtrip");
+        var legacy = ActionMap.FromJson("{\"bindings\":{\"Left\":\"move.left\"}}");
+        AssertEqual(0, legacy.Buttons.Count, "v1 files load without buttons");
+        AssertEqual(0, legacy.Axes.Count, "v1 files load without axes");
+
+        // Validation errors are explicit.
+        AssertThrows<ArgumentOutOfRangeException>(() => map.BindAxis("rightx", "a", "b", threshold: 0f));
+        AssertThrows<ArgumentException>(() => map.BindAxis("rightx", null, null));
+        AssertThrows<InvalidDataException>(() =>
+            ActionMap.FromJson("{\"bindings\":{},\"axes\":[{\"positive\":\"move.right\"}]}"));
+    }
+
+    private static void GoldenFrames()
+    {
+        var root = FindRepoRoot();
+        if (root is null) throw new TestSkippedException("repository root not found");
+        var goldenDir = Path.Combine(root, "golden");
+        var manifestPath = Path.Combine(goldenDir, "manifest.json");
+        var update = Environment.GetEnvironmentVariable("NIANTU_UPDATE_GOLDEN") == "1";
+
+        var scenes = new Dictionary<string, (string Description, Func<SoftwareRenderer> Render)>(StringComparer.Ordinal)
+        {
+            ["demo-t0"] = ("demo world at tick 0", () =>
+            {
+                var world = DemoGame.CreateWorld();
+                DemoGame.Populate(world);
+                return RenderFrameOf(world);
+            }),
+            ["demo-t120"] = ("demo world after 120 ticks (seed 42, no inputs)", () =>
+                RenderFrameOf(RunFresh(120, 42, new InputScript(), null).Session.World)),
+            ["demo-death"] = ("demo world at the death tick (seed 42, no inputs)", () =>
+                RenderFrameOf(RunFresh(1200, 42, new InputScript(), WatchExpression.Parse("player.Health.Hp<=0")).Session.World)),
+            ["text-labels"] = ("bitmap font labels at scale 1 and 2", () =>
+            {
+                var renderer = new SoftwareRenderer(320, 180);
+                renderer.Submit(new DrawList(320, 180, Array.Empty<DrawCommand>(), Array.Empty<NotDrawn>(),
+                    new List<TextCommand>
+                    {
+                        new(7, "hud", "SCORE 42", new RectF(20f, 30f, 71f, 8f), 0xFFFFFFFF, 1f, 1),
+                        new(8, "big", "GO", new RectF(20f, 50f, 34f, 16f), 0xFFD24AFF, 1f, 2)
+                    }));
+                return renderer;
+            }),
+            ["textured-sprites"] = ("sprite-sheet quads incl. missing-asset fallback", () =>
+            {
+                var store = new TextureStore();
+                store.Register(new TextureData("check", 4, 4, SheetPixels()));
+                var renderer = new SoftwareRenderer(320, 180, store);
+                renderer.Submit(new DrawList(320, 180, new List<DrawCommand>
+                {
+                    new(3, "tex", 0, new RectF(50f, 50f, 16f, 16f), 0xFF00FFFF, 1f, "check", new RectF(0f, 0f, 4f, 4f)),
+                    new(4, "sheet", 0, new RectF(100f, 40f, 8f, 8f), 0xFF00FFFF, 1f, "check", new RectF(2f, 2f, 2f, 2f)),
+                    new(5, "missing", 0, new RectF(150f, 40f, 8f, 8f), 0x112233FF, 1f, "absent", default)
+                }, Array.Empty<NotDrawn>()));
+                return renderer;
+            }),
+            ["translucent-blend"] = ("overlapping translucent quads incl. fractional bounds", () =>
+            {
+                var renderer = new SoftwareRenderer(320, 180);
+                renderer.Submit(new DrawList(320, 180, new List<DrawCommand>
+                {
+                    new(1, "back", 0, new RectF(40f, 40f, 64f, 64f), 0x204060FF, 0.75f),
+                    new(2, "front", 1, new RectF(60f, 60f, 64f, 64f), 0xC08020FF, 0.5f),
+                    new(3, "edge", 2, new RectF(40.5f, 120.5f, 30.5f, 20.5f), 0xFFFFFFFF, 0.25f)
+                }, Array.Empty<NotDrawn>()));
+                return renderer;
+            })
+        };
+
+        if (update)
+        {
+            Directory.CreateDirectory(goldenDir);
+            var entries = new List<string>();
+            foreach (var (name, scene) in scenes)
+            {
+                var renderer = scene.Render();
+                File.WriteAllBytes(Path.Combine(goldenDir, name + ".png"), renderer.EncodePng());
+                entries.Add(
+                    $"    {{ \"name\": \"{name}\", \"description\": \"{scene.Description}\", " +
+                    $"\"width\": {renderer.Width}, \"height\": {renderer.Height}, \"hash\": \"{renderer.ComputeFrameHash()}\" }}");
+            }
+
+            File.WriteAllText(
+                manifestPath,
+                "{\n  \"comment\": \"Golden frames of the software reference renderer. " +
+                "Regenerate with NIANTU_UPDATE_GOLDEN=1.\",\n  \"frames\": [\n" +
+                string.Join(",\n", entries) + "\n  ]\n}\n");
+            Console.WriteLine($"      golden frames updated: {scenes.Count} frames in golden/");
+            return;
+        }
+
+        Assert(File.Exists(manifestPath), "golden manifest missing; run tests with NIANTU_UPDATE_GOLDEN=1 to create it");
+        using var manifest = JsonDocument.Parse(File.ReadAllText(manifestPath));
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var entry in manifest.RootElement.GetProperty("frames").EnumerateArray())
+        {
+            var name = entry.GetProperty("name").GetString()!;
+            seen.Add(name);
+            Assert(scenes.ContainsKey(name), $"golden '{name}' has no scene (drop it from the manifest or add a scene)");
+            var expected = entry.GetProperty("hash").GetString()!;
+            var renderer = scenes[name].Render();
+            AssertEqual(entry.GetProperty("width").GetInt32(), renderer.Width, $"golden '{name}' width");
+            AssertEqual(entry.GetProperty("height").GetInt32(), renderer.Height, $"golden '{name}' height");
+            var actual = renderer.ComputeFrameHash();
+            if (actual != expected)
+            {
+                renderer.WritePng(Path.Combine("out", $"golden-fail-{name}.png"));
+                throw new InvalidOperationException(
+                    $"golden frame '{name}': expected {expected}, got {actual} " +
+                    $"(actual frame written to out/golden-fail-{name}.png)");
+            }
+        }
+
+        foreach (var name in scenes.Keys)
+            Assert(seen.Contains(name), $"scene '{name}' is missing from the manifest (regenerate with NIANTU_UPDATE_GOLDEN=1)");
+    }
+
+    private static SoftwareRenderer RenderFrameOf(World world)
+    {
+        var frame = DemoGame.ExtractFrame(world);
+        var renderer = new SoftwareRenderer(frame.Width, frame.Height);
+        renderer.Submit(frame);
+        return renderer;
+    }
+
+    private static void RenderDiagnosticsAndScaling()
+    {
+        var store = new TextureStore();
+        store.Register(new TextureData("check", 4, 4, SheetPixels()));
+
+        var frame = new DrawList(320, 180, new List<DrawCommand>
+        {
+            new(1, "a", 0, new RectF(0f, 0f, 8f, 8f), 0xFFFFFFFF, 1f),
+            new(2, "b", 0, new RectF(16f, 0f, 8f, 8f), 0xFFFFFFFF, 1f, "check", new RectF(0f, 0f, 4f, 4f))
+        }, Array.Empty<NotDrawn>(), new List<TextCommand>
+        {
+            new(3, "t", "HI", new RectF(0f, 20f, 17f, 8f), 0xFFFFFFFF, 1f, 1)
+        });
+
+        var renderer = new SoftwareRenderer(320, 180, store);
+        renderer.Submit(frame);
+
+        var stats = renderer.LastStats;
+        AssertEqual(2, stats.Commands, "commands counted");
+        AssertEqual(1, stats.TexturedQuads, "textured quads counted");
+        AssertEqual(1, stats.TextRuns, "text runs counted");
+        Assert(stats.GlyphRects > 0, "glyph rects counted");
+        AssertEqual(2 + stats.GlyphRects, stats.DrawCalls, "draw calls = quads + glyph rects");
+        Assert(stats.SubmitMilliseconds >= 0d, "submit timing present");
+        AssertEqual(16, renderer.ComputeFrameHash().Length, "frame hash is 16 hex chars");
+
+        // Integer scaling: nearest-neighbour upscale roundtrips through our PNG codec.
+        var scaled = TextureLoader.Decode(renderer.EncodePngScaled(3), "scaled");
+        AssertEqual(320 * 3, scaled.Width, "scaled width");
+        AssertEqual(180 * 3, scaled.Height, "scaled height");
+        AssertEqual(renderer.Pixels[0], scaled.Pixel(0, 0), "scaled pixel 0,0");
+        AssertEqual(renderer.Pixels[0], scaled.Pixel(2, 2), "3x block is uniform");
+        AssertEqual(renderer.Pixels[1], scaled.Pixel(3, 0), "nearest mapping at block edge");
+        AssertThrows<ArgumentOutOfRangeException>(() => renderer.EncodePngScaled(0));
+        AssertThrows<ArgumentOutOfRangeException>(() => renderer.EncodePngScaled(17));
+    }
+
+    private static void DebugTransport()
+    {
+        var protocol = new DebugProtocol();
+
+        // Multi-session registry: the first start uses "s1"; an explicit
+        // sessionId opens another session and calls route per session.
+        var started = Rpc(protocol, "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"debug/start\",\"params\":{\"seed\":42}}");
+        AssertEqual("s1", started.GetProperty("result").GetProperty("sessionId").GetString(), "first session id");
+        var second = Rpc(protocol, "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"debug/start\",\"params\":{\"seed\":7,\"sessionId\":\"s2\"}}");
+        AssertEqual("s2", second.GetProperty("result").GetProperty("sessionId").GetString(), "named session id");
+
+        Rpc(protocol, "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"debug/continue\",\"params\":{\"untilTick\":50,\"sessionId\":\"s1\"}}");
+        var state2 = Rpc(protocol, "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"debug/state\",\"params\":{\"sessionId\":\"s2\"}}");
+        AssertEqual(0, state2.GetProperty("result").GetProperty("tick").GetInt32(), "s2 untouched by s1 stepping");
+        var state1 = Rpc(protocol, "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"debug/state\",\"params\":{\"sessionId\":\"s1\"}}");
+        AssertEqual(50, state1.GetProperty("result").GetProperty("tick").GetInt32(), "s1 tick");
+
+        var sessions = Rpc(protocol, "{\"jsonrpc\":\"2.0\",\"id\":6,\"method\":\"debug/sessions\"}");
+        AssertEqual(2, sessions.GetProperty("result").GetProperty("sessions").GetArrayLength(), "two sessions listed");
+
+        var closed = Rpc(protocol, "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"debug/close\",\"params\":{\"sessionId\":\"s1\"}}");
+        AssertEqual("s1", closed.GetProperty("result").GetProperty("closed").GetString(), "closed session id");
+        var unknown = Rpc(protocol, "{\"jsonrpc\":\"2.0\",\"id\":8,\"method\":\"debug/state\",\"params\":{\"sessionId\":\"s1\"}}");
+        AssertEqual(
+            "unknown_session",
+            unknown.GetProperty("error").GetProperty("data").GetProperty("code").GetString(),
+            "closed sessions become unknown_session");
+
+        // Breakpoints: event breakpoints and && conjunctions.
+        Rpc(protocol, "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"debug/start\",\"params\":{\"seed\":42,\"sessionId\":\"s3\"}}");
+        var eventStop = Rpc(protocol, "{\"jsonrpc\":\"2.0\",\"id\":10,\"method\":\"debug/continue\",\"params\":{\"stopOnEvent\":\"died\",\"sessionId\":\"s3\"}}");
+        AssertEqual(416, eventStop.GetProperty("result").GetProperty("tick").GetInt32(), "event breakpoint tick");
+        AssertEqual("event", eventStop.GetProperty("result").GetProperty("stopReason").GetString(), "event stop reason");
+
+        Rpc(protocol, "{\"jsonrpc\":\"2.0\",\"id\":11,\"method\":\"debug/start\",\"params\":{\"seed\":42,\"sessionId\":\"s4\"}}");
+        var compound = Rpc(protocol, "{\"jsonrpc\":\"2.0\",\"id\":12,\"method\":\"debug/continue\",\"params\":{\"stopWhen\":\"player.Health.Hp<=0 && player.Position.X>0\",\"sessionId\":\"s4\"}}");
+        AssertEqual(416, compound.GetProperty("result").GetProperty("tick").GetInt32(), "compound watch tick");
+        AssertEqual("watch", compound.GetProperty("result").GetProperty("stopReason").GetString(), "compound watch reason");
+
+        // CLI surface for both breakpoint kinds.
+        var run = RunCli("run", "--ticks", "1200", "--seed", "42", "--stop-on-event", "died", "--json");
+        var runJson = JsonDocument.Parse(run.StdOut).RootElement;
+        AssertEqual(416, runJson.GetProperty("finalTick").GetInt32(), "cli event breakpoint tick");
+        AssertEqual("event", runJson.GetProperty("stopReason").GetString(), "cli event stop reason");
+
+        var compoundRun = RunCli(
+            "run", "--ticks", "1200", "--seed", "42",
+            "--stop-when", "player.Health.Hp<=0 && player.Position.X>0", "--json");
+        AssertEqual(
+            416,
+            JsonDocument.Parse(compoundRun.StdOut).RootElement.GetProperty("finalTick").GetInt32(),
+            "cli compound watch tick");
+
+        // TCP transport: same protocol over a socket, sessions shared.
+        using (var server = new DebugTcpServer(protocol, 0))
+        {
+            server.Start();
+            using var client = new System.Net.Sockets.TcpClient();
+            client.Connect(System.Net.IPAddress.Loopback, server.Port);
+            using var stream = client.GetStream();
+            using var reader = new StreamReader(stream);
+            using var writer = new StreamWriter(stream) { AutoFlush = true, NewLine = "\n" };
+
+            writer.WriteLine("{\"jsonrpc\":\"2.0\",\"id\":100,\"method\":\"debug/state\",\"params\":{\"sessionId\":\"s3\"}}");
+            var line = reader.ReadLine();
+            Assert(line is not null, "tcp response arrives");
+            var tcpState = JsonDocument.Parse(line!).RootElement;
+            AssertEqual(416, tcpState.GetProperty("result").GetProperty("tick").GetInt32(), "tcp sees the shared session");
+
+            writer.WriteLine("{\"jsonrpc\":\"2.0\",\"id\":101,\"method\":\"debug/query\",\"params\":{\"paths\":[\"player.Health.Hp\",\"player.Position.X\"],\"sessionId\":\"s3\"}}");
+            var reply = JsonDocument.Parse(reader.ReadLine()!).RootElement;
+            var values = reply.GetProperty("result").GetProperty("values");
+            AssertEqual(2, values.EnumerateObject().Count(), "tcp batch query answers both paths");
+            AssertEqual(0, values.GetProperty("player.Health.Hp").GetInt32(), "tcp batch query works");
+        }
+    }
+
+    private static JsonElement Rpc(DebugProtocol protocol, string request)
+    {
+        var response = protocol.HandleLine(request);
+        Assert(response is not null, "request produces a response");
+        return JsonDocument.Parse(response!).RootElement;
+    }
+
+    private static void ImageFormats()
+    {
+        // Real-world sample files for every format family the loader claims:
+        // 8x8 images with four 4x4 colour quadrants (red / green / blue /
+        // white), frozen under tests/fixtures/image-samples.
+        void AssertQuadrants(TextureData texture, bool exact, string label)
+        {
+            AssertEqual(8, texture.Width, label + " width");
+            AssertEqual(8, texture.Height, label + " height");
+
+            void Near(int x, int y, uint expected, string what)
+            {
+                var actual = texture.Pixel(x, y);
+                if (exact)
+                {
+                    AssertEqual(expected, actual, label + " " + what);
+                    return;
+                }
+
+                // Lossy formats keep a generous tolerance, but must still
+                // catch gross errors: all black, swapped channels, bad format.
+                for (var shift = 0; shift <= 24; shift += 8)
+                {
+                    var delta = Math.Abs((int)((actual >> shift) & 0xFF) - (int)((expected >> shift) & 0xFF));
+                    Assert(delta <= 64, label + " " + what + $" channel {shift / 8} off by {delta}");
+                }
+            }
+
+            Near(1, 1, 0xFF0000FFu, "top-left red");
+            Near(6, 1, 0x00FF00FFu, "top-right green");
+            Near(1, 6, 0x0000FFFFu, "bottom-left blue");
+            Near(6, 6, 0xFFFFFFFFu, "bottom-right white");
+        }
+
+        AssertQuadrants(TextureLoader.LoadFile("tests/fixtures/image-samples/sample.bmp"), exact: true, "bmp");
+        AssertQuadrants(TextureLoader.LoadFile("tests/fixtures/image-samples/sample.gif"), exact: true, "gif");
+        AssertQuadrants(TextureLoader.LoadFile("tests/fixtures/image-samples/sample.tga"), exact: true, "tga");
+        AssertQuadrants(TextureLoader.LoadFile("tests/fixtures/image-samples/sample.jpg"), exact: false, "jpeg");
+
+        // LoadFile derives the texture name from the file name.
+        var named = TextureLoader.LoadFile("tests/fixtures/image-samples/sample.bmp");
+        AssertEqual("sample", named.Name, "texture name from file name");
+    }
+
+    private static void InputHardening()
+    {
+        // Touch regions: a held pointer inside a region holds the action;
+        // crossing a border releases one region and presses the other.
+        var map = ActionMap.Default();
+        map.BindTouch(0, 90, 160, 90, "move.left");
+        map.BindTouch(160, 90, 160, 90, "move.right");
+        map.BindTouch(0, 0, 320, 90, "fire");
+        var input = new ActionInputSource();
+
+        var pressed = input.PointerDown(map, 40, 120);
+        AssertEqual(1, pressed.Count, "one region activates per point");
+        AssertEqual("move.left", pressed[0].Action, "region action");
+        Assert(input.Pointer.Down, "pointer press is tracked");
+        AssertEqual(40, input.Pointer.X, "pointer x");
+        AssertEqual(120, input.Pointer.Y, "pointer y");
+
+        var crossed = input.PointerMove(map, 200, 120);
+        AssertEqual(2, crossed.Count, "crossing regions releases one and presses one");
+        AssertEqual("move.left", crossed[0].Action, "releases come first");
+        Assert(!crossed[0].Down, "old region released");
+        AssertEqual("move.right", crossed[1].Action, "presses come second");
+        Assert(crossed[1].Down, "new region pressed");
+
+        var gone = input.PointerUp(map);
+        AssertEqual(1, gone.Count, "pointer up releases the region");
+        Assert(!gone[0].Down, "released on up");
+        Assert(!input.Pointer.Down, "pointer up state");
+
+        // Multi-region points activate every containing region.
+        map.BindTouch(180, 100, 60, 40, "fire");
+        input.PointerDown(map, 200, 120);
+        AssertEqual(2, input.SampleActions().Count, "overlapping regions both hold");
+
+        // JSON roundtrip and v1 compatibility.
+        var restored = ActionMap.FromJson(map.ToJson());
+        AssertEqual(4, restored.Touches.Count, "touches roundtrip");
+        var v1 = ActionMap.FromJson("{\"bindings\":{\"Left\":\"move.left\"}}");
+        AssertEqual(0, v1.Touches.Count, "v1 files load without touches");
+        AssertThrows<InvalidDataException>(() => ActionMap.FromJson(
+            "{\"bindings\":{},\"touches\":[{\"x\":0,\"y\":0,\"width\":0,\"height\":10,\"action\":\"a\"}]}"));
+
+        // Pointer channel determinism: the pointer is input state, it enters
+        // the snapshot (only when non-default) and a resumed run reproduces
+        // the uninterrupted hash.
+        var script = new InputScript();
+        script.PointerEvents.Add(new InputPointerEvent { Tick = 1, X = 40, Y = 120, Down = true });
+        var world = DemoGame.CreateWorld();
+        DemoGame.Populate(world);
+        var session = new HeadlessSession(world, DemoGame.CreateSchedule(), script, startTick: 0, seed: 42);
+        session.Step();
+
+        var snapshot = session.ExportSnapshot();
+        AssertEqual(40, snapshot.PointerX, "pointer enters the snapshot");
+        Assert(snapshot.PointerDown, "pointer down state in the snapshot");
+        var json = SnapshotSerializer.ToJson(snapshot);
+        Assert(json.Contains("\"Pointer\""), "non-default pointer is serialized");
+
+        // Resumed run (pointer restored from the snapshot) matches the original.
+        var resumedWorld = DemoGame.CreateWorld();
+        var resumed = HeadlessSession.FromSnapshot(
+            resumedWorld,
+            DemoGame.CreateSchedule(),
+            SnapshotSerializer.FromJson(json),
+            new InputScript());
+        for (var i = 0; i < 19; i++) { session.Step(); resumed.Step(); }
+        AssertEqual(
+            SnapshotSerializer.HashHex(session.ExportSnapshot()),
+            SnapshotSerializer.HashHex(resumed.ExportSnapshot()),
+            "pointer resume is deterministic");
+
+        // Untouched pointers keep the historical canonical bytes (no Pointer key).
+        var plainWorld = DemoGame.CreateWorld();
+        DemoGame.Populate(plainWorld);
+        var plain = new HeadlessSession(plainWorld, DemoGame.CreateSchedule(), null, startTick: 0, seed: 42);
+        Assert(!SnapshotSerializer.ToJson(plain.ExportSnapshot()).Contains("\"Pointer\""),
+            "default pointers are omitted from canonical bytes");
+
+        // Recorder symmetry: pointer records feed the script the live session applies.
+        var recorder = new InputRecorder();
+        recorder.RecordPointer(1, 5, 6, true);
+        recorder.RecordPointer(3, 7, 8, false);
+        AssertEqual(2, recorder.Script.PointerEvents.Count, "pointer events recorded");
+        var recorded = InputScript.FromJson(recorder.Script.ToJson());
+        var state = new InputState();
+        recorded.Apply(state, 1);
+        Assert(state.PointerDown && state.PointerX == 5, "recorded pointer applies");
+        recorded.Apply(state, 3);
+        Assert(!state.PointerDown && state.PointerX == 7, "recorded pointer release applies");
+        AssertEqual(1, recorded.UpToTick(1).PointerEvents.Count, "pointer events respect the tick window");
+    }
+
+    private static void InputGesturesAndAnalog()
+    {
+        var map = ActionMap.Default();
+        map.BindSwipe("right", "fire");
+        map.BindSwipe("up", "jump", minDistance: 10);
+        map.BindAnalog("throttle", "righttrigger", "unsigned");
+        map.BindAnalog("steer", "leftx", "signed", invert: true);
+        map.BindTouch(0, 0, 160, 180, "move.left");
+        map.BindTouch(160, 0, 160, 180, "fire");
+        var input = new ActionInputSource();
+
+        // Swipes are pure geometry: dominant axis over the min distance.
+        input.PointerDown(map, 0, 100, 100);
+        input.PointerUp(map, 0);
+        AssertEqual(0, input.TakeSwipePulses().Count, "no movement is no swipe");
+
+        input.PointerDown(map, 0, 100, 100);
+        input.PointerMove(map, 0, 140, 102);
+        input.PointerUp(map, 0);
+        var pulses = input.TakeSwipePulses();
+        AssertEqual(1, pulses.Count, "swipe queues one pulse");
+        AssertEqual("fire", pulses[0], "right swipe maps to its action");
+        AssertEqual(0, input.TakeSwipePulses().Count, "pulses drain exactly once");
+
+        input.PointerDown(map, 0, 100, 100);
+        input.PointerMove(map, 0, 103, 60);
+        input.PointerUp(map, 0);
+        AssertEqual("jump", input.TakeSwipePulses()[0], "up swipe maps to its action");
+
+        input.PointerDown(map, 0, 100, 100);
+        input.PointerMove(map, 0, 110, 100);
+        input.PointerUp(map, 0);
+        AssertEqual(0, input.TakeSwipePulses().Count, "below min distance is no swipe");
+
+        // Multi-touch: two fingers hold two regions at once (virtual gamepad).
+        input.PointerDown(map, 1, 40, 90);
+        input.PointerDown(map, 2, 200, 90);
+        AssertEqual(2, input.SampleActions().Count, "two touches hold two actions");
+        var released = input.PointerUp(map, 1);
+        AssertEqual(1, released.Count, "one touch up releases only its region");
+        Assert(input.SampleActions().ContainsKey("fire"), "the other touch keeps its action");
+        input.PointerUp(map, 2);
+
+        // Analog channels: deadzone, rescale and invert, emitted on change only.
+        input.UpdateGamepadAxis(map, "righttrigger", 1.0f);
+        var changes = input.TakeAnalogChanges();
+        AssertEqual(1, changes.Count, "analog change emitted");
+        AssertEqual("throttle", changes[0].Channel, "channel name");
+        AssertEqual((byte)255, changes[0].Value, "full trigger maps to 255");
+
+        input.UpdateGamepadAxis(map, "righttrigger", 0.5f);
+        changes = input.TakeAnalogChanges();
+        AssertEqual((byte)116, changes[0].Value, "deadzone rescales the mid value");
+
+        input.UpdateGamepadAxis(map, "righttrigger", 0.04f);
+        changes = input.TakeAnalogChanges();
+        AssertEqual((byte)0, changes[0].Value, "inside the deadzone collapses to rest");
+
+        input.UpdateGamepadAxis(map, "leftx", -1f);
+        changes = input.TakeAnalogChanges();
+        AssertEqual("steer", changes[0].Channel, "steer channel");
+        AssertEqual((byte)255, changes[0].Value, "invert flips the sign");
+        AssertEqual(0, input.TakeAnalogChanges().Count, "unchanged values do not re-emit");
+
+        // Analog channels enter the snapshot only when present and survive
+        // restore; resumed runs reproduce the uninterrupted hash.
+        var script = new InputScript();
+        script.AnalogEvents.Add(new InputAnalogEvent { Tick = 1, Channel = "throttle", Value = 200 });
+        var world = DemoGame.CreateWorld();
+        DemoGame.Populate(world);
+        var session = new HeadlessSession(world, DemoGame.CreateSchedule(), script, startTick: 0, seed: 42);
+        session.Step();
+        var json = SnapshotSerializer.ToJson(session.ExportSnapshot());
+        Assert(json.Contains("\"Analogs\""), "analogs are serialized when present");
+        AssertEqual((byte)200, SnapshotSerializer.FromJson(json).Analogs["throttle"], "analog survives the snapshot");
+
+        var resumed = HeadlessSession.FromSnapshot(
+            DemoGame.CreateWorld(),
+            DemoGame.CreateSchedule(),
+            SnapshotSerializer.FromJson(json),
+            new InputScript());
+        for (var i = 0; i < 19; i++) { session.Step(); resumed.Step(); }
+        AssertEqual(
+            SnapshotSerializer.HashHex(session.ExportSnapshot()),
+            SnapshotSerializer.HashHex(resumed.ExportSnapshot()),
+            "analog resume is deterministic");
+
+        var plainWorld = DemoGame.CreateWorld();
+        DemoGame.Populate(plainWorld);
+        var plain = new HeadlessSession(plainWorld, DemoGame.CreateSchedule(), null, startTick: 0, seed: 42);
+        Assert(!SnapshotSerializer.ToJson(plain.ExportSnapshot()).Contains("\"Analogs\""),
+            "analog-less games keep the historical canonical bytes");
+
+        // JSON roundtrips and v1 compatibility for the new vocabularies.
+        var restored = ActionMap.FromJson(map.ToJson());
+        AssertEqual(2, restored.Swipes.Count, "swipes roundtrip");
+        AssertEqual(2, restored.Analogs.Count, "analogs roundtrip");
+        AssertEqual(true, restored.Analogs[1].Invert, "analog invert roundtrip");
+        var v1 = ActionMap.FromJson("{\"bindings\":{\"Left\":\"move.left\"}}");
+        AssertEqual(0, v1.Swipes.Count + v1.Analogs.Count, "v1 files load without swipes/analogs");
+        AssertThrows<InvalidDataException>(() => ActionMap.FromJson(
+            "{\"bindings\":{},\"swipes\":[{\"direction\":\"diagonal\",\"action\":\"a\"}]}"));
+        AssertThrows<InvalidDataException>(() => ActionMap.FromJson(
+            "{\"bindings\":{},\"analogs\":[{\"channel\":\"c\",\"axis\":\"leftx\",\"range\":\"weird\"}]}"));
+    }
+
+    private static void ResourceQueries()
+    {
+        var root = FindRepoRoot();
+        if (root is null) throw new TestSkippedException("repository root not found");
+        var inputs = Path.Combine(root, "examples", "inputs.json");
+
+        // Scalar resources are addressable as single-segment query paths.
+        var run = RunCli(
+            "run", "--ticks", "200", "--seed", "42", "--input", inputs,
+            "--get", "score", "--get", "player.Health.Hp", "--json");
+        AssertEqual(0, run.ExitCode, "resource query exit");
+        var values = JsonDocument.Parse(run.StdOut).RootElement.GetProperty("values");
+        AssertEqual(1, values.GetProperty("score").GetInt32(), "resource query returns the value");
+        AssertEqual(10, values.GetProperty("player.Health.Hp").GetInt32(), "field query still works");
+
+        // Watch terms compare resources too: stop at the gem pickup tick.
+        var stopped = RunCli(
+            "run", "--ticks", "200", "--seed", "42", "--input", inputs,
+            "--stop-when", "score >= 1", "--get", "score", "--json");
+        var stoppedJson = JsonDocument.Parse(stopped.StdOut).RootElement;
+        AssertEqual("watch", stoppedJson.GetProperty("stopReason").GetString(), "resource watch stops the run");
+        AssertEqual(
+            1,
+            stoppedJson.GetProperty("values").GetProperty("score").GetInt32(),
+            "run stopped right at the pickup");
+
+        // Unknown resources fail helpfully and list the known ones.
+        var missing = RunCli("run", "--ticks", "1", "--get", "nosuch", "--json");
+        AssertEqual(1, missing.ExitCode, "unknown resource exit code");
+        var message = JsonDocument.Parse(missing.StdOut).RootElement
+            .GetProperty("error").GetProperty("message").GetString()!;
+        Assert(message.Contains("score"), "error lists the known resources");
+    }
+
+    private static void CliRunOutputShapes()
+    {
+        // Regression for the shapes agents parse: a hand-written JSON writer
+        // silently used to drop or crash on diagnostic objects.
+        var run = RunCli(
+            "run", "--ticks", "1200", "--seed", "42",
+            "--stop-when", "player.Health.Hp<=0",
+            "--why-died", "--trace",
+            "--why-not-visible", "ghost", "--why-not-visible", "offscreen.sign",
+            "--what-at", "44,94", "--what-at", "10,10",
+            "--get", "player.Health.Hp",
+            "--json");
+        AssertEqual(0, run.ExitCode, "run exit code");
+
+        var json = JsonDocument.Parse(run.StdOut).RootElement;
+        AssertEqual(416, json.GetProperty("finalTick").GetInt32(), "watch stop tick");
+
+        var chain = json.GetProperty("whyDied").GetProperty("chain");
+        AssertEqual(3, chain.GetArrayLength(), "why-died chain length");
+        AssertEqual("contact", chain[0].GetProperty("type").GetString(), "chain root");
+        AssertEqual("died", chain[2].GetProperty("type").GetString(), "chain leaf");
+        AssertEqual(24L, chain[1].GetProperty("causedBy").GetInt64(), "chain parent link");
+        AssertEqual("player", chain[2].GetProperty("source").GetString(), "chain source");
+
+        var events = json.GetProperty("events");
+        Assert(events.GetArrayLength() > 0, "trace events present");
+        AssertEqual("gem.spawned", events[0].GetProperty("type").GetString(), "event shape");
+        Assert(events[0].TryGetProperty("data", out _), "event data present");
+
+        var visibility = json.GetProperty("visibility");
+        AssertEqual(2, visibility.GetArrayLength(), "repeatable why-not-visible");
+        AssertEqual("Invisible", visibility[0].GetProperty("code").GetString(), "ghost reason");
+        AssertEqual("Offscreen", visibility[1].GetProperty("code").GetString(), "sign reason");
+
+        var whatAt = json.GetProperty("whatAt");
+        AssertEqual(2, whatAt.GetArrayLength(), "repeatable what-at");
+        Assert(whatAt[0].GetProperty("entityId").GetInt32() > 0, "pixel hit has an entity id");
+        Assert(whatAt[0].GetProperty("entityName").GetString() is not null, "pixel hit has an entity name");
+        Assert(!whatAt[0].GetProperty("background").GetBoolean(), "pixel hit is not background");
+        Assert(whatAt[1].GetProperty("background").GetBoolean(), "pixel background");
+
+        AssertEqual(0, json.GetProperty("values").GetProperty("player.Health.Hp").GetInt32(), "get value");
+
+        // Render diagnostics ride along whenever a frame is rendered.
+        var renderStats = json.GetProperty("renderStats");
+        Assert(renderStats.GetProperty("drawCalls").GetInt32() > 0, "render stats report draw calls");
+        Assert(renderStats.GetProperty("submitMs").GetDouble() >= 0d, "render stats report timing");
+        AssertEqual(16, json.GetProperty("frameHash").GetString()!.Length, "frame hash in run output");
+
+        var all = RunCli("run", "--ticks", "120", "--seed", "42", "--why-not-visible", "all", "--json");
+        var allVisibility = JsonDocument.Parse(all.StdOut).RootElement.GetProperty("visibility");
+        Assert(allVisibility.GetArrayLength() >= 5, "all reports every named entity");
+        AssertEqual("player", allVisibility[0].GetProperty("entity").GetString(), "all starts at the player");
+        Assert(allVisibility[0].GetProperty("drawn").GetBoolean(), "player is drawn");
+    }
+
+    private static void CliErrorEnvelope()
+    {
+        var usage = RunCli("run", "--ticks", "abc", "--json");
+        AssertEqual(2, usage.ExitCode, "usage exit code");
+        var usageError = JsonDocument.Parse(usage.StdOut).RootElement;
+        Assert(!usageError.GetProperty("ok").GetBoolean(), "usage ok flag");
+        AssertEqual("usage", usageError.GetProperty("error").GetProperty("code").GetString(), "usage code");
+
+        var unknown = RunCli("nope", "--json");
+        AssertEqual(2, unknown.ExitCode, "unknown command exit code");
+        AssertEqual("usage", JsonDocument.Parse(unknown.StdOut).RootElement.GetProperty("error").GetProperty("code").GetString(), "unknown command code");
+
+        var query = RunCli("run", "--ticks", "1", "--get", "player.Nope.Hp", "--json");
+        AssertEqual(1, query.ExitCode, "query error exit code");
+        AssertEqual(
+            "query_failed",
+            JsonDocument.Parse(query.StdOut).RootElement.GetProperty("error").GetProperty("code").GetString(),
+            "query error code");
+    }
+
+    private static void CliReplayShapes()
+    {
+        var root = FindRepoRoot();
+        if (root is null) throw new TestSkippedException("repository root not found");
+        var fixture = Path.Combine(root, "tasks", "fixtures", "demo-200.replay.json");
+
+        var ok = RunCli("replay", fixture, "--json");
+        AssertEqual(0, ok.ExitCode, "replay exit code");
+        var okJson = JsonDocument.Parse(ok.StdOut).RootElement;
+        AssertEqual(true, okJson.GetProperty("hashMatches").GetBoolean(), "replay matches");
+        AssertEqual("3540e32c5b1fd5ae", okJson.GetProperty("expectedHash").GetString(), "replay hash");
+
+        // A corrupted expected hash must be reported as a mismatch with exit 3.
+        var broken = File.ReadAllText(fixture).Replace("3540e32c5b1fd5ae", "deadbeefdeadbeef");
+        var brokenPath = Path.Combine(Path.GetTempPath(), "niantu-broken-replay.json");
+        File.WriteAllText(brokenPath, broken);
+        try
+        {
+            var mismatch = RunCli("replay", brokenPath, "--json");
+            AssertEqual(3, mismatch.ExitCode, "mismatch exit code");
+            var mismatchJson = JsonDocument.Parse(mismatch.StdOut).RootElement;
+            AssertEqual(false, mismatchJson.GetProperty("hashMatches").GetBoolean(), "mismatch flag");
+            AssertEqual(
+                "replay_mismatch",
+                mismatchJson.GetProperty("error").GetProperty("code").GetString(),
+                "mismatch code");
+        }
+        finally
+        {
+            File.Delete(brokenPath);
+        }
+    }
+
+    private static void ReplayMidRunAndCheckpoints()
+    {
+        var outDir = Path.Combine(Path.GetTempPath(), "niantu-replay-a3");
+        Directory.CreateDirectory(outDir);
+        try
+        {
+            // One uninterrupted run with all three input streams and
+            // checkpoints every 10 ticks.
+            var inputs = new InputScript();
+            inputs.Events.Add(new InputEvent { Tick = 5, Action = "move.right", Down = true });
+            inputs.Events.Add(new InputEvent { Tick = 20, Action = "move.right", Down = false });
+            inputs.PointerEvents.Add(new InputPointerEvent { Tick = 10, X = 40, Y = 90, Down = true });
+            inputs.PointerEvents.Add(new InputPointerEvent { Tick = 30, X = 41, Y = 91, Down = false });
+            inputs.AnalogEvents.Add(new InputAnalogEvent { Tick = 15, Channel = "throttle", Value = 200 });
+
+            var world = DemoGame.CreateWorld();
+            DemoGame.Populate(world);
+            var session = new HeadlessSession(world, DemoGame.CreateSchedule(), inputs, startTick: 0, seed: 42);
+            var result = session.Run(new RunOptions { UntilTick = 40, CheckpointEvery = 10 });
+            AssertEqual(4, result.Checkpoints.Count, "checkpoints captured every 10 ticks");
+            AssertEqual(10, result.Checkpoints[0].Tick, "first checkpoint tick");
+            AssertEqual(16, result.Checkpoints[0].Hash.Length, "checkpoint hash shape");
+
+            // The replay file keeps every input stream and the checkpoints.
+            var replay = new ReplayFile
+            {
+                Game = DemoGame.Id,
+                Seed = 42,
+                StartTick = 0,
+                FinalTick = result.FinalTick,
+                FinalHash = result.FinalHash,
+                Inputs = result.EffectiveInputs.Events,
+                PointerInputs = result.EffectiveInputs.PointerEvents,
+                AnalogInputs = result.EffectiveInputs.AnalogEvents,
+                Checkpoints = result.Checkpoints
+            };
+            var restored = ReplayFile.FromJson(replay.ToJson());
+            AssertEqual(2, restored.Inputs.Count, "action inputs survive the replay file");
+            AssertEqual(2, restored.PointerInputs.Count, "pointer inputs survive the replay file");
+            AssertEqual(1, restored.AnalogInputs.Count, "analog inputs survive the replay file");
+            AssertEqual(4, restored.Checkpoints.Count, "checkpoints survive the replay file");
+
+            // CLI replay verifies the run and reports the checkpoint count.
+            var replayPath = Path.Combine(outDir, "full.replay.json");
+            File.WriteAllText(replayPath, replay.ToJson());
+            var ok = RunCli("replay", replayPath, "--json");
+            AssertEqual(0, ok.ExitCode, "full replay exit code");
+            var okJson = JsonDocument.Parse(ok.StdOut).RootElement;
+            AssertEqual(true, okJson.GetProperty("hashMatches").GetBoolean(), "full replay matches");
+            AssertEqual(4, okJson.GetProperty("checkpointsVerified").GetInt32(), "checkpoints verified");
+
+            // A tampered checkpoint is caught at its tick, before the final hash.
+            var tampered = ReplayFile.FromJson(replay.ToJson());
+            tampered.Checkpoints[1].Hash = "0123456789abcdef";
+            var tamperedPath = Path.Combine(outDir, "tampered.replay.json");
+            File.WriteAllText(tamperedPath, tampered.ToJson());
+            var bad = RunCli("replay", tamperedPath, "--json");
+            AssertEqual(3, bad.ExitCode, "tampered checkpoint exit code");
+            var badJson = JsonDocument.Parse(bad.StdOut).RootElement;
+            AssertEqual(
+                "replay_mismatch",
+                badJson.GetProperty("error").GetProperty("code").GetString(),
+                "tampered checkpoint code");
+            Assert(
+                badJson.GetProperty("error").GetProperty("message").GetString()!.Contains("checkpoint hash mismatch at tick 20"),
+                "tampered checkpoint names its tick");
+            AssertEqual(1, badJson.GetProperty("checkpointsVerified").GetInt32(), "checkpoints before the bad one");
+
+            // Mid-run start: a replay carrying the tick-20 snapshot and the
+            // same absolute-tick inputs reproduces the uninterrupted hash.
+            var midWorld = DemoGame.CreateWorld();
+            DemoGame.Populate(midWorld);
+            var mid = new HeadlessSession(midWorld, DemoGame.CreateSchedule(), inputs, startTick: 0, seed: 42);
+            mid.Run(new RunOptions { UntilTick = 20 });
+            var midReplay = new ReplayFile
+            {
+                Game = DemoGame.Id,
+                StartTick = 20,
+                StartSnapshot = SnapshotSerializer.ToJson(mid.ExportSnapshot()),
+                FinalTick = result.FinalTick,
+                FinalHash = result.FinalHash,
+                Inputs = result.EffectiveInputs.Events,
+                PointerInputs = result.EffectiveInputs.PointerEvents,
+                AnalogInputs = result.EffectiveInputs.AnalogEvents
+            };
+            var midPath = Path.Combine(outDir, "mid.replay.json");
+            File.WriteAllText(midPath, midReplay.ToJson());
+            var midOk = RunCli("replay", midPath, "--json");
+            AssertEqual(0, midOk.ExitCode, "mid-run replay exit code");
+            var midJson = JsonDocument.Parse(midOk.StdOut).RootElement;
+            AssertEqual(true, midJson.GetProperty("hashMatches").GetBoolean(), "mid-run replay matches");
+            AssertEqual(20, midJson.GetProperty("startTick").GetInt32(), "mid-run start tick");
+
+            // Validation: the two start modes are mutually exclusive and
+            // mid-run starts must carry their snapshot.
+            AssertThrows<InvalidDataException>(() => ReplayFile.FromJson(
+                "{\"game\":\"x\",\"startTick\":0,\"finalTick\":1,\"finalHash\":\"0123456789abcdef\"," +
+                "\"startSnapshot\":\"{}\"}"));
+            AssertThrows<InvalidDataException>(() => ReplayFile.FromJson(
+                "{\"game\":\"x\",\"startTick\":5,\"finalTick\":6,\"finalHash\":\"0123456789abcdef\"}"));
+            AssertThrows<InvalidDataException>(() => ReplayFile.FromJson(
+                "{\"game\":\"x\",\"startTick\":0,\"finalTick\":2,\"finalHash\":\"0123456789abcdef\"," +
+                "\"checkpoints\":[{\"tick\":3,\"hash\":\"0123456789abcdef\",\"snapshot\":\"{}\"}]}"));
+        }
+        finally
+        {
+            Directory.Delete(outDir, recursive: true);
+        }
+    }
+
+    private static (int ExitCode, string StdOut, string StdErr) RunCli(params string[] args)
+    {
+        var originalOut = Console.Out;
+        var originalError = Console.Error;
+        var stdout = new StringWriter();
+        var stderr = new StringWriter();
+        try
+        {
+            Console.SetOut(stdout);
+            Console.SetError(stderr);
+            var exitCode = global::Niantu.Cli.Program.Main(args);
+            return (exitCode, stdout.ToString(), stderr.ToString());
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+            Console.SetError(originalError);
+        }
+    }
+
+    private static string TaskStatus(Dictionary<string, object?> report, int index)
+    {
+        var results = (List<object?>)report["results"]!;
+        var entry = (Dictionary<string, object?>)results[index]!;
+        return (string)entry["status"]!;
+    }
+
+    private static string? FindRepoRoot()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "Niantu.slnx"))) return directory.FullName;
+            directory = directory.Parent;
+        }
+        return null;
+    }
+
+    private static void TextRendering()
+    {
+        var catalog = new ComponentCatalog();
+        catalog.Register(new PositionCodec());
+        catalog.Register(new SizeCodec());
+        catalog.Register(new SpriteCodec());
+        catalog.Register(new TextCodec());
+        var world = new World(catalog);
+
+        Entity MakeLabel(string name, float x, float y, string value, float alpha = 1f, int scale = 1)
+        {
+            var entity = world.Create();
+            world.Set(entity, new Name { Value = name });
+            world.Set(entity, new Position { X = x, Y = y });
+            world.Set(entity, new Text { Value = value, Color = 0xFFFFFFFF, Alpha = alpha, Scale = scale });
+            return entity;
+        }
+
+        MakeLabel("label", 4f, 4f, "HP 10");
+        MakeLabel("empty", 40f, 4f, "");
+        MakeLabel("faded", 60f, 4f, "x", alpha: 0f);
+        MakeLabel("offscreen", 500f, 4f, "x");
+        var hidden = MakeLabel("hidden", 80f, 4f, "x");
+        world.Set(hidden, new Sprite { Color = 0xFFFFFFFF, Layer = 1, Visible = false, Alpha = 1f });
+
+        var frame = FrameExtractor.Extract(world, 320, 180, default);
+        AssertEqual(1, frame.Texts.Count, "one text command");
+        var command = frame.Texts[0];
+        AssertEqual("HP 10", command.Text, "text payload");
+        AssertNear(4f, command.Bounds.X, "label x");
+        AssertNear(4f, command.Bounds.Y, "label y");
+        AssertEqual(
+            BitmapFont.Measure("HP 10", 1).Width,
+            command.Bounds.Width,
+            "bounds follow the font metrics");
+
+        AssertEqual("EmptyText", DemoGame.DiagnoseVisibility(world, frame, "empty").Code, "empty text reason");
+        AssertEqual("AlphaZero", DemoGame.DiagnoseVisibility(world, frame, "faded").Code, "zero alpha reason");
+        AssertEqual("Offscreen", DemoGame.DiagnoseVisibility(world, frame, "offscreen").Code, "offscreen reason");
+        AssertEqual("Invisible", DemoGame.DiagnoseVisibility(world, frame, "hidden").Code, "hidden sprite reason");
+
+        // Glyph pixels hit-test to the label entity through the id buffer.
+        var renderer = new SoftwareRenderer(frame.Width, frame.Height);
+        renderer.Submit(frame);
+        var owned = 0;
+        for (var y = 4; y < 4 + BitmapFont.GlyphHeight; y++)
+        {
+            for (var x = 4; x < 60; x++)
+            {
+                if (renderer.HitAt(x, y).EntityName == "label") owned++;
+            }
+        }
+        Assert(owned > 10, $"glyph pixels belong to the label (got {owned})");
+        AssertEqual(0, renderer.HitAt(39, 12).EntityId, "the blank column between glyphs is background");
+
+        // Glyph sanity: space is empty, a letter is not, tofu draws a box.
+        Assert(!BitmapFont.Pixel(' ', 3, 3), "space glyph is empty");
+        var lit = 0;
+        for (var y = 0; y < 8; y++)
+            for (var x = 0; x < 8; x++)
+                if (BitmapFont.Pixel('A', x, y)) lit++;
+        Assert(lit > 8, "letter glyph has pixels");
+        Assert(BitmapFont.Pixel('你', 0, 0) && !BitmapFont.Pixel('你', 3, 3), "unsupported glyphs render as a box");
+
+        // Orientation: row bytes are LSB-left. 'L' leans its stem to the left
+        // and 'S' opens top-right - mirrored glyphs would flip these (the
+        // "HP 10" style symmetric samples cannot catch mirroring).
+        Assert(BitmapFont.Pixel('L', 0, 0) && !BitmapFont.Pixel('L', 7, 0), "glyphs are not mirrored (L orientation)");
+        Assert(BitmapFont.Pixel('S', 1, 0) && !BitmapFont.Pixel('S', 6, 0), "glyphs are not mirrored (S orientation)");
+
+        renderer.WritePng(Path.Combine("out", "text-sample.png"));
+    }
+
+    private static void AudioCues()
+    {
+        // Cue pipeline: system -> tick context -> session drain -> host.
+        var catalog = new ComponentCatalog();
+        catalog.Register(new PositionCodec());
+        var world = new World(catalog);
+        var session = new HeadlessSession(world, new Schedule().Add(new CueSystem()), null, startTick: 0, seed: 0);
+        session.Step();
+        session.Step();
+        var cues = session.DrainCues();
+        AssertEqual(2, cues.Count, "one cue per tick");
+        AssertEqual("tick", cues[0].Cue, "cue name in order");
+        AssertNear(0.5f, cues[1].Volume, "cue volume");
+        AssertEqual(0, session.DrainCues().Count, "drain clears the queue");
+
+        // Demo wiring: the death run plays nine hits and one die cue. None of
+        // it touches state — the frozen hashes prove that independently.
+        var death = RunFresh(1200, 42, new InputScript(), WatchExpression.Parse("player.Health.Hp<=0"));
+        var played = death.Session.DrainCues().Select(cue => cue.Cue).ToList();
+        AssertEqual(10, played.Count, "damage cues on the death run");
+        AssertEqual(9, played.Count(cue => cue == "hit"), "hit cues");
+        AssertEqual(1, played.Count(cue => cue == "die"), "die cue");
+        AssertEqual("a10206b32284c574", death.Result.FinalHash, "audio commands never touch state");
+
+        // SDL3 backend: pipeline and missing-asset failure mode (headless-safe).
+        var assetRoot = Path.Combine(Path.GetTempPath(), "niantu-audio-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(assetRoot);
+        try
+        {
+            File.WriteAllBytes(Path.Combine(assetRoot, "blip.wav"), TestWav());
+
+            var audio = new Sdl3Audio(assetRoot);
+            using (audio)
+            {
+                audio.Play("blip");
+                audio.Play("missing");
+                AssertEqual(2, audio.Played.Count, "cues are recorded regardless of assets");
+                AssertEqual(1, audio.Misses.Count, "missing asset is recorded, never fatal");
+                audio.StopAll();
+            }
+        }
+        finally
+        {
+            Directory.Delete(assetRoot, recursive: true);
+        }
+
+        // The shipped cue assets (audio/*.wav) load through the real pipeline.
+        var root = FindRepoRoot();
+        if (root is not null)
+        {
+            using var shipped = new Sdl3Audio(Path.Combine(root, "audio"));
+            shipped.Play("gem.collected");
+            shipped.Play("hit");
+            shipped.Play("die");
+            AssertEqual(3, shipped.Played.Count, "shipped cue assets load");
+            AssertEqual(0, shipped.Misses.Count, "no shipped cue asset is missing");
+        }
+    }
+
+    private sealed class CueSystem : ISystem
+    {
+        public string Name => "cue";
+
+        public void Tick(World world, TickContext ctx) =>
+            ctx.PlayCue("tick", volume: ctx.Tick == 2 ? 0.5f : 1f);
+    }
+
+    /// <summary>Minimal 16-bit stereo WAV: header plus 100 silent frames.</summary>
+    private static byte[] TestWav()
+    {
+        var dataLength = 100 * 2 * 2;
+        var wav = new byte[44 + dataLength];
+        void WriteAscii(int offset, string text)
+        {
+            for (var i = 0; i < text.Length; i++) wav[offset + i] = (byte)text[i];
+        }
+
+        WriteAscii(0, "RIFF");
+        BitConverter.TryWriteBytes(wav.AsSpan(4), 36 + dataLength);
+        WriteAscii(8, "WAVEfmt ");
+        BitConverter.TryWriteBytes(wav.AsSpan(16), 16);
+        BitConverter.TryWriteBytes(wav.AsSpan(20), (short)1);
+        BitConverter.TryWriteBytes(wav.AsSpan(22), (short)2);
+        BitConverter.TryWriteBytes(wav.AsSpan(24), 44100);
+        BitConverter.TryWriteBytes(wav.AsSpan(28), 44100 * 2 * 2);
+        BitConverter.TryWriteBytes(wav.AsSpan(32), (short)4);
+        BitConverter.TryWriteBytes(wav.AsSpan(34), (short)16);
+        WriteAscii(36, "data");
+        BitConverter.TryWriteBytes(wav.AsSpan(40), dataLength);
+        return wav;
+    }
+
+    private static void ParticlesAndFrameEvents()
+    {
+        var catalog = new ComponentCatalog();
+        catalog.Register(new PositionCodec());
+        catalog.Register(new VelocityCodec());
+        catalog.Register(new ParticleCodec());
+        catalog.Register(new AnimatorCodec());
+        var world = new World(catalog);
+
+        void MakeParticle(string name, float x, float vx, int life)
+        {
+            var entity = world.Create();
+            world.Set(entity, new Name { Value = name });
+            world.Set(entity, new Position { X = x, Y = 0f });
+            world.Set(entity, new Velocity { X = vx, Y = 0f });
+            world.Set(entity, new Particle { Life = life });
+        }
+
+        MakeParticle("short", 0f, 1f, 1);
+        MakeParticle("long", 10f, 2f, 3);
+        var fx = world.Create();
+        world.Set(fx, new Name { Value = "fx" });
+        world.Set(fx, new Animator { FrameCount = 2, TicksPerFrame = 1, Loop = true });
+
+        var schedule = new Schedule().Add(new ParticleSystem()).Add(new AnimationSystem());
+        var session = new HeadlessSession(world, schedule, null, startTick: 0, seed: 0);
+
+        session.Step();
+        Assert(!world.IsAlive(world.FindByName("short")), "short-lived particle expired");
+        var survivor = world.FindByName("long");
+        Assert(world.IsAlive(survivor), "long-lived particle alive");
+        AssertNear(12f, world.Get<Position>(survivor).X, "particles move by their velocity");
+
+        session.Step();
+        session.Step();
+        Assert(!world.IsAlive(survivor), "particle destroyed when its lifetime ran out");
+        AssertEqual(1, world.EntityCount, "only the animator survives");
+
+        // TicksPerFrame=1 advances the frame every tick: three frame events,
+        // no finish event for the looping animator.
+        AssertEqual(3, session.Events.Events.Count(e => e.Type == "animation.frame"), "frame events");
+        AssertEqual(0, session.Events.Events.Count(e => e.Type == "animation.finished"), "looping never finishes");
+        AssertEqual("fx", session.Events.Events.First(e => e.Type == "animation.frame").Source, "frame event source");
+    }
+
+    private static void TexturesAndSheets()
+    {
+        // PNG decode: our own writer's output roundtrips exactly.
+        var pixels = new uint[8 * 4];
+        for (var i = 0; i < pixels.Length; i++) pixels[i] = (uint)(0x01020304 + i * 0x0305070B);
+        var decoded = TextureLoader.Decode(SoftwareRenderer.EncodePng(8, 4, pixels), "src");
+        AssertEqual(8, decoded.Width, "roundtrip width");
+        for (var i = 0; i < pixels.Length; i++)
+            AssertEqual(pixels[i], decoded.Pixel(i % 8, i / 8), $"roundtrip pixel {i}");
+
+        // Hand-built PNGs exercise the unfilter paths (Sub/Up/Average/Paeth),
+        // RGB and palette colour types.
+        var rgb = TextureLoader.Decode(BuildPng(2, 2, colorType: 2, palette: null,
+            rows: new byte[][]
+            {
+                new byte[] { 255, 0, 0, 0, 255, 0 },
+                new byte[] { 0, 0, 255, 10, 20, 30 }
+            },
+            filters: new byte[] { 1, 4 }), "rgb");
+        AssertEqual(0xFF0000FFu, rgb.Pixel(0, 0), "rgb sub-filter pixel");
+        AssertEqual(0x00FF00FFu, rgb.Pixel(1, 0), "rgb sub-filter pixel 2");
+        AssertEqual(0x0000FFFFu, rgb.Pixel(0, 1), "rgb paeth-filter pixel 1");
+        AssertEqual(0x0A141EFFu, rgb.Pixel(1, 1), "rgb paeth-filter pixel 2");
+
+        var palette = TextureLoader.Decode(BuildPng(2, 1, colorType: 3,
+            palette: new byte[] { 1, 2, 3, 200, 100, 50 },
+            rows: new byte[][] { new byte[] { 0, 1 } },
+            filters: new byte[] { 0 }), "pal");
+        AssertEqual(0x010203FFu, palette.Pixel(0, 0), "palette pixel 0");
+        AssertEqual(0xC86432FFu, palette.Pixel(1, 0), "palette pixel 1");
+
+        AssertThrows<InvalidDataException>(() => TextureLoader.Decode(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 }, "bad"));
+        AssertThrows<InvalidDataException>(() => TextureLoader.Decode(Array.Empty<byte>(), "empty"));
+
+        // Variants the old hand-written reader rejected now decode: gray,
+        // 16-bit samples and interlacing (a 1x1 interlaced PNG is exactly one
+        // valid Adam7 pass, so the old fixture becomes a success case).
+        var gray = TextureLoader.Decode(BuildPng(2, 1, colorType: 0, palette: null,
+            rows: new[] { new byte[] { 0, 128 } },
+            filters: new byte[] { 0 }), "gray");
+        AssertEqual(0x000000FFu, gray.Pixel(0, 0), "gray 0 pixel");
+        AssertEqual(0x808080FFu, gray.Pixel(1, 0), "gray expands to rgb");
+
+        var deep = TextureLoader.Decode(BuildPng(1, 1, colorType: 2, palette: null,
+            rows: new[] { new byte[] { 0x12, 0x34, 0x56, 0x78, 0x9A, 0xBC } },
+            filters: new byte[] { 0 }, bitDepth: 16), "deep");
+        AssertEqual(0x12569AFFu, deep.Pixel(0, 0), "16-bit samples collapse to their high bytes");
+
+        var interlaced = TextureLoader.Decode(
+            BuildPng(1, 1, 2, null, new[] { new byte[] { 0, 0, 0 } }, new byte[] { 0 }, interlace: 1), "interlaced");
+        AssertEqual(0x000000FFu, interlaced.Pixel(0, 0), "interlaced 1x1 decodes");
+
+        // Extraction: sprite sheets carry the texture name and source rect.
+        var store = new TextureStore();
+        store.Register(new TextureData("sheet", 4, 4, SheetPixels()));
+
+        var catalog = new ComponentCatalog();
+        catalog.Register(new PositionCodec());
+        catalog.Register(new SizeCodec());
+        catalog.Register(new SpriteCodec());
+        catalog.Register(new TextureRefCodec());
+        var world = new World(catalog);
+
+        void MakeSprite(string name, float x, string texture, float sourceW = 0f)
+        {
+            var entity = world.Create();
+            world.Set(entity, new Name { Value = name });
+            world.Set(entity, new Position { X = x, Y = 0f });
+            world.Set(entity, new Size { W = 4f, H = 4f });
+            world.Set(entity, new Sprite { Color = 0xFF00FFFF, Layer = 1, Visible = true, Alpha = 1f });
+            world.Set(entity, new TextureRef { Name = texture, SourceX = 2f, SourceY = 2f, SourceW = sourceW, SourceH = 2f });
+        }
+
+        MakeSprite("whole", 0f, "sheet");
+        MakeSprite("sub", 20f, "sheet", sourceW: 2f);
+        MakeSprite("unnamed", 40f, "");
+        MakeSprite("absent", 60f, "missing");
+
+        var frame = FrameExtractor.Extract(world, 320, 180, default, store);
+        AssertEqual(2, frame.Commands.Count, "two textured commands");
+        AssertEqual("sheet", frame.Commands[0].Texture, "texture name");
+        AssertEqual(0f, frame.Commands[0].Source.Width, "zero source means the whole texture");
+        AssertEqual(2f, frame.Commands[1].Source.Width, "sprite sheet source rect");
+        AssertEqual("NoTexture", DemoGame.DiagnoseVisibility(world, frame, "unnamed").Code, "empty texture name");
+        AssertEqual("MissingTexture", DemoGame.DiagnoseVisibility(world, frame, "absent").Code, "missing asset reason");
+
+        // Nearest sampling: the 2x upscaled source rect maps texels to 2x2
+        // blocks; the whole-texture quad samples 1:1.
+        var renderer = new SoftwareRenderer(frame.Width, frame.Height, store);
+        renderer.Submit(frame);
+        var sheet = store.TryGet("sheet")!;
+        AssertEqual(sheet.Pixel(0, 0), renderer.Pixels[0], "whole-texture quad samples texel 0,0");
+        AssertEqual(sheet.Pixel(3, 3), renderer.Pixels[3 * 320 + 3], "whole-texture quad samples texel 3,3");
+        AssertEqual(sheet.Pixel(2, 2), renderer.Pixels[20], "source rect top-left texel");
+        AssertEqual(sheet.Pixel(2, 2), renderer.Pixels[21], "nearest upsampling keeps a 2x2 block");
+        AssertEqual(sheet.Pixel(3, 3), renderer.Pixels[3 * 320 + 23], "source rect bottom-right texel");
+
+        // Missing texture at render time falls back to the flat colour.
+        var fallback = new DrawList(320, 180,
+            new List<DrawCommand> { new(9, "ghost-asset", 0, new RectF(100, 100, 4, 4), 0x112233FF, 1f, "nope") },
+            Array.Empty<NotDrawn>());
+        var plain = new SoftwareRenderer(320, 180, store);
+        plain.Submit(fallback);
+        AssertEqual(0x112233FFu, plain.Pixels[100 * 320 + 100], "fallback fill uses the flat colour");
+    }
+
+    private static uint[] SheetPixels()
+    {
+        // Opaque texels so sampling comparisons are exact (alpha blending is
+        // covered by the translucent parity case).
+        var pixels = new uint[16];
+        for (var i = 0; i < 16; i++) pixels[i] = (uint)((0x10203040u + i * 0x01010101u) | 0xFFu);
+        return pixels;
+    }
+
+    /// <summary>Builds a minimal PNG with per-row scanline filters (tests the decoder).</summary>
+    private static byte[] BuildPng(
+        int width,
+        int height,
+        byte colorType,
+        byte[]? palette,
+        byte[][] rows,
+        byte[] filters,
+        byte interlace = 0,
+        byte bitDepth = 8)
+    {
+        var channels = colorType switch { 0 or 3 => 1, 2 => 3, _ => 4 };
+        var bytesPerSample = bitDepth / 8;
+        var stride = width * channels * bytesPerSample;
+        using var raw = new MemoryStream();
+        var previous = new byte[stride];
+        for (var y = 0; y < height; y++)
+        {
+            var row = rows[y];
+            var filtered = new byte[row.Length];
+            var bpp = channels * bytesPerSample;
+            for (var i = 0; i < row.Length; i++)
+            {
+                var left = i >= bpp ? row[i - bpp] : (byte)0;
+                var up = previous[i];
+                var upLeft = i >= bpp ? previous[i - bpp] : (byte)0;
+                filtered[i] = filters[y] switch
+                {
+                    0 => row[i],
+                    1 => (byte)(row[i] - left),
+                    2 => (byte)(row[i] - up),
+                    3 => (byte)(row[i] - ((left + up) >> 1)),
+                    _ => (byte)(row[i] - Paeth(left, up, upLeft))
+                };
+            }
+            raw.WriteByte(filters[y]);
+            raw.Write(filtered);
+            previous = row;
+        }
+
+        using var png = new MemoryStream();
+        png.Write(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 });
+
+        var ihdr = new byte[13];
+        BinaryPrimitives.WriteInt32BigEndian(ihdr.AsSpan(0), width);
+        BinaryPrimitives.WriteInt32BigEndian(ihdr.AsSpan(4), height);
+        ihdr[8] = bitDepth;
+        ihdr[9] = colorType;
+        ihdr[12] = interlace;
+        WriteChunk(png, "IHDR", ihdr);
+        if (palette is not null) WriteChunk(png, "PLTE", palette);
+
+        using (var compressed = new MemoryStream())
+        {
+            using (var zlib = new System.IO.Compression.ZLibStream(compressed, System.IO.Compression.CompressionLevel.Fastest))
+            {
+                zlib.Write(raw.ToArray());
+            }
+            WriteChunk(png, "IDAT", compressed.ToArray());
+        }
+        WriteChunk(png, "IEND", Array.Empty<byte>());
+        return png.ToArray();
+    }
+
+    private static byte Paeth(byte left, byte up, byte upLeft)
+    {
+        var p = left + up - upLeft;
+        var pa = Math.Abs(p - left);
+        var pb = Math.Abs(p - up);
+        var pc = Math.Abs(p - upLeft);
+        return pa <= pb && pa <= pc ? left : pb <= pc ? up : upLeft;
+    }
+
+    private static void WriteChunk(Stream output, string type, byte[] data)
+    {
+        Span<byte> length = stackalloc byte[4];
+        BinaryPrimitives.WriteInt32BigEndian(length, data.Length);
+        output.Write(length);
+        var typeBytes = System.Text.Encoding.ASCII.GetBytes(type);
+        output.Write(typeBytes);
+        output.Write(data);
+
+        var crcInput = typeBytes.Concat(data).ToArray();
+        var crc = Crc32(crcInput);
+        Span<byte> crcBytes = stackalloc byte[4];
+        BinaryPrimitives.WriteUInt32BigEndian(crcBytes, crc);
+        output.Write(crcBytes);
+    }
+
+    private static uint Crc32(byte[] data)
+    {
+        var crc = 0xFFFFFFFFu;
+        foreach (var value in data)
+        {
+            crc ^= value;
+            for (var bit = 0; bit < 8; bit++)
+                crc = (crc & 1) != 0 ? 0xEDB88320u ^ (crc >> 1) : crc >> 1;
+        }
+        return ~crc;
+    }
+
+    private static string WriteResource<T>(IResourceCodec<T> codec, T value)
+    {
+        var buffer = new ArrayBufferWriter<byte>();
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            codec.Write(writer, value);
+        }
+        return Encoding.UTF8.GetString(buffer.WrittenSpan);
+    }
+
+    private static void AssertNear(float expected, float actual, string what, float tolerance = 0.001f)
+    {
+        if (MathF.Abs(expected - actual) > tolerance)
+            throw new InvalidOperationException($"{what}: expected ~{expected}, got {actual}");
+    }
+
+    private static string AssertDebugCode(Action action)
+    {
+        try
+        {
+            action();
+        }
+        catch (DebugException exception)
+        {
+            return exception.Code;
+        }
+        throw new InvalidOperationException("expected DebugException, but no exception was thrown");
+    }
+
+    private static JsonDocument ParseResponse(string line) => JsonDocument.Parse(line);
+
+    private static string ErrorCode(JsonDocument response) =>
+        response.RootElement.GetProperty("error").GetProperty("data").GetProperty("code").GetString()!;
+
+    private static string WriteComponent<T>(IComponentCodec<T> codec, T value) where T : struct
+    {
+        var buffer = new ArrayBufferWriter<byte>();
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            codec.Write(writer, value);
+        }
+        return Encoding.UTF8.GetString(buffer.WrittenSpan);
+    }
+
+    private static JsonElement ParseElement(string json) =>
+        JsonDocument.Parse(json).RootElement.Clone();
+
+    private sealed class PositionCodecResource : IResourceCodec<Position>
+    {
+        public void Write(Utf8JsonWriter writer, Position value) => new PositionCodec().Write(writer, value);
+
+        public Position Read(JsonElement element) => new PositionCodec().Read(element);
+    }
+
+    private static int MaxChannelDiff(ReadOnlySpan<uint> expected, uint[] actual, out string at)
+    {
+        var worst = 0;
+        at = "n/a";
+        for (var i = 0; i < expected.Length; i++)
+        {
+            var diff = Math.Max(
+                Math.Abs((int)((expected[i] >> 24) & 0xFF) - (int)((actual[i] >> 24) & 0xFF)),
+                Math.Max(
+                    Math.Abs((int)((expected[i] >> 16) & 0xFF) - (int)((actual[i] >> 16) & 0xFF)),
+                    Math.Max(
+                        Math.Abs((int)((expected[i] >> 8) & 0xFF) - (int)((actual[i] >> 8) & 0xFF)),
+                        Math.Abs((int)(expected[i] & 0xFF) - (int)(actual[i] & 0xFF)))));
+            if (diff > worst)
+            {
+                worst = diff;
+                at = $"{i % 320},{i / 320}";
+            }
+        }
+        return worst;
+    }
+
+    private static int MaxRgbDiff(ReadOnlySpan<uint> expected, uint[] actual, out string at)
+    {
+        var worst = 0;
+        at = "n/a";
+        for (var i = 0; i < expected.Length; i++)
+        {
+            var diff = Math.Max(
+                Math.Abs((int)((expected[i] >> 24) & 0xFF) - (int)((actual[i] >> 24) & 0xFF)),
+                Math.Max(
+                    Math.Abs((int)((expected[i] >> 16) & 0xFF) - (int)((actual[i] >> 16) & 0xFF)),
+                    Math.Abs((int)((expected[i] >> 8) & 0xFF) - (int)((actual[i] >> 8) & 0xFF))));
+            if (diff > worst)
+            {
+                worst = diff;
+                at = $"{i % 320},{i / 320}";
+            }
+        }
+        return worst;
+    }
+
+    private static (HeadlessSession Session, RunResult Result) RunFresh(
+        int untilTick,
+        ulong seed,
+        InputScript script,
+        WatchExpression? watch = null)
+    {
+        var world = DemoGame.CreateWorld();
+        DemoGame.Populate(world);
+        var session = new HeadlessSession(world, DemoGame.CreateSchedule(), script, startTick: 0, seed: seed);
+        var result = session.Run(new RunOptions { UntilTick = untilTick, StopWhen = watch });
+        return (session, result);
+    }
+
+    private static void Assert(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+
+    private static void AssertEqual<T>(T expected, T actual, string what)
+    {
+        if (!EqualityComparer<T>.Default.Equals(expected, actual))
+            throw new InvalidOperationException($"{what}: expected '{expected}', got '{actual}'");
+    }
+
+    private static void AssertThrows<TException>(Action action) where TException : Exception
+    {
+        try
+        {
+            action();
+        }
+        catch (TException)
+        {
+            return;
+        }
+        throw new InvalidOperationException($"expected {typeof(TException).Name}, but no exception was thrown");
+    }
+}
+
+/// <summary>Raised by a test body that cannot run in this environment; counted as skipped, never as a failure.</summary>
+internal sealed class TestSkippedException : Exception
+{
+    public TestSkippedException(string message) : base(message) { }
+}

@@ -1,0 +1,22 @@
+{
+  "bindings": {
+    "Left": "move.left",
+    "A": "move.left",
+    "Right": "move.right",
+    "D": "move.right",
+    "Up": "move.up",
+    "W": "move.up",
+    "Down": "move.down",
+    "S": "move.down"
+  },
+  "buttons": {
+    "dpleft": "move.left",
+    "dpright": "move.right",
+    "dpup": "move.up",
+    "dpdown": "move.down"
+  },
+  "axes": [
+    { "axis": "leftx", "negative": "move.left", "positive": "move.right", "threshold": 0.5, "release": 0.4 },
+    { "axis": "lefty", "negative": "move.up", "positive": "move.down", "threshold": 0.5, "release": 0.4 }
+  ]
+}
