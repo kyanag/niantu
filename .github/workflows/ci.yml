@@ -1,0 +1,37 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build
+        run: dotnet build Niantu.slnx -v m
+
+      - name: Test (43 self-tests; SDL cases skip without a display)
+        run: dotnet run --project tests/Niantu.Tests/Niantu.Tests.csproj --no-build
+
+      # behavior-fix-ghost deliberately keeps its bug (it is a fix-the-bug task),
+      # so the suite is expected to grade 10/11 until an agent fixes it.
+      - name: Eval smoke (10/11 expected, 0 errors)
+        shell: bash
+        run: |
+          set -euo pipefail
+          out=$(dotnet run --project src/Niantu.Cli/Niantu.Cli.csproj --no-build -- eval tasks --answers tasks/answers.sample.json --json)
+          echo "$out"
+          echo "$out" | jq -e '.passed == 10 and .failed == 1 and .errors == 0' >/dev/null
