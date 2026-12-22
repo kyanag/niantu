@@ -190,6 +190,7 @@ internal static class Program
                     Inputs = recorded.Events,
                     PointerInputs = recorded.PointerEvents,
                     AnalogInputs = recorded.AnalogEvents,
+                    TouchInputs = recorded.TouchEvents,
                     Checkpoints = checkpoints
                 };
                 WriteTextFile(recordPath, replay.ToJson());

@@ -1,3 +1,4 @@
+using Niantu.Abstractions;
 using Niantu.Core;
 using Niantu.Games;
 using Niantu.Headless;
@@ -307,6 +308,118 @@ public sealed class DebugSession
             ["submitMs"] = Math.Round(stats.SubmitMilliseconds, 3),
             ["gpuMs"] = Math.Round(stats.GpuMilliseconds, 3),
             ["frameHash"] = renderer.ComputeFrameHash()
+        };
+    }
+
+    /// <summary>
+    /// Frame comparison between two snapshots (either side defaults to the
+    /// current session state): both render through the reference renderer and
+    /// the report lists the changed pixel count, their bounding box and up to
+    /// ten sample differences. Rendering uses this session's game. The
+    /// comparison is presentation-level: it never touches simulation state.
+    /// </summary>
+    public Dictionary<string, object?> FrameDiff(WorldSnapshot? a, WorldSnapshot? b)
+    {
+        RequireStarted();
+        var frameA = RenderSnapshot(a ?? _session.ExportSnapshot());
+        var frameB = RenderSnapshot(b ?? _session.ExportSnapshot());
+
+        var changed = 0;
+        var minX = int.MaxValue;
+        var minY = int.MaxValue;
+        var maxX = -1;
+        var maxY = -1;
+        var samples = new List<object?>();
+        for (var i = 0; i < frameA.Pixels.Length; i++)
+        {
+            if (frameA.Pixels[i] == frameB.Pixels[i]) continue;
+            changed++;
+            var x = i % frameA.Width;
+            var y = i / frameA.Width;
+            if (x < minX) minX = x;
+            if (y < minY) minY = y;
+            if (x > maxX) maxX = x;
+            if (y > maxY) maxY = y;
+            if (samples.Count < 10)
+            {
+                samples.Add(new Dictionary<string, object?>
+                {
+                    ["x"] = x,
+                    ["y"] = y,
+                    ["a"] = frameA.Pixels[i].ToString("x8"),
+                    ["b"] = frameB.Pixels[i].ToString("x8")
+                });
+            }
+        }
+
+        return new Dictionary<string, object?>
+        {
+            ["game"] = _game.Id,
+            ["width"] = frameA.Width,
+            ["height"] = frameA.Height,
+            ["frameHashA"] = FrameHash.Compute(frameA.Pixels),
+            ["frameHashB"] = FrameHash.Compute(frameB.Pixels),
+            ["changedPixels"] = changed,
+            ["bounds"] = changed == 0
+                ? null
+                : new Dictionary<string, object?>
+                {
+                    ["x"] = minX,
+                    ["y"] = minY,
+                    ["width"] = maxX - minX + 1,
+                    ["height"] = maxY - minY + 1
+                },
+            ["samples"] = samples
+        };
+    }
+
+    private (int Width, int Height, uint[] Pixels) RenderSnapshot(WorldSnapshot snapshot)
+    {
+        var world = _game.CreateWorld();
+        world.ImportState(snapshot);
+        var frame = _game.ExtractFrame(world);
+        var renderer = new SoftwareRenderer(frame.Width, frame.Height);
+        renderer.Submit(frame);
+        return (frame.Width, frame.Height, renderer.Pixels.ToArray());
+    }
+
+    /// <summary>
+    /// Verifies many replay files at once (regression sweeps). Results are in
+    /// input order; one bad file never hides the others.
+    /// </summary>
+    public static Dictionary<string, object?> VerifyReplayBatch(
+        IReadOnlyList<KeyValuePair<string, ReplayFile>> replays)
+    {
+        var results = new List<object?>();
+        var passed = 0;
+        foreach (var pair in replays)
+        {
+            try
+            {
+                var verified = VerifyReplay(pair.Value);
+                verified["file"] = pair.Key;
+                if ((bool)verified["hashMatches"]!) passed++;
+                results.Add(verified);
+            }
+            catch (Exception exception) when (
+                exception is InvalidDataException or InvalidOperationException or ArgumentException)
+            {
+                results.Add(new Dictionary<string, object?>
+                {
+                    ["file"] = pair.Key,
+                    ["ok"] = false,
+                    ["error"] = exception.Message
+                });
+            }
+        }
+
+        return new Dictionary<string, object?>
+        {
+            ["ok"] = passed == replays.Count,
+            ["total"] = replays.Count,
+            ["passed"] = passed,
+            ["failed"] = replays.Count - passed,
+            ["results"] = results
         };
     }
 

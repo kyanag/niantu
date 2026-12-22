@@ -70,7 +70,9 @@ internal static class Program
             ("eval: bank diagnose finds flaky tasks, dead checks and duplicates", EvalBankDiagnose),
             ("textures: dds and ktx compressed containers decode", CompressedTextureDecode),
             ("rendering: occlusion culling preserves pixels and reports Occluded", OcclusionCulling),
-            ("input: touch points and pressure reach the sim and survive snapshots", TouchChannel)
+            ("input: touch points and pressure reach the sim and survive snapshots", TouchChannel),
+            ("math: simulation surface is transcendental-free with locked hashes", MathContract),
+            ("debug: frame diff and replay batch tools", FrameDiffAndReplayBatch)
         };
 
         var passed = 0;
@@ -822,7 +824,7 @@ internal static class Program
 
         var list = ParseResponse(protocol.HandleLine("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}")!);
         var tools = list.RootElement.GetProperty("result").GetProperty("tools");
-        AssertEqual(19, tools.GetArrayLength(), "tool count");
+        AssertEqual(21, tools.GetArrayLength(), "tool count");
         foreach (var tool in tools.EnumerateArray())
         {
             Assert(tool.GetProperty("name").GetString()!.Length > 0, "tool name");
@@ -2132,6 +2134,140 @@ internal static class Program
         }
     }
 
+    private static void FrameDiffAndReplayBatch()
+    {
+        var game = GameCatalog.Default;
+        var world = game.CreateWorld();
+        game.Populate(world);
+        var headless = new HeadlessSession(world, game.CreateSchedule(), new InputScript(), startTick: 0, seed: 42);
+        headless.Run(new RunOptions { UntilTick = 2 });
+        var early = headless.ExportSnapshot();
+        headless.Run(new RunOptions { UntilTick = 4 });
+        var late = headless.ExportSnapshot();
+        var lateHash = SnapshotSerializer.HashHex(late);
+
+        var session = new DebugSession(game);
+        session.Start(42);
+
+        // Same snapshot twice: no differences at all.
+        var clean = session.FrameDiff(early, early);
+        AssertEqual(0, (int)clean["changedPixels"]!, "identical frames diff empty");
+        AssertEqual(clean["frameHashA"], clean["frameHashB"], "identical frame hashes");
+        Assert(clean["bounds"] is null, "no bounds without differences");
+        AssertEqual(0, ((List<object?>)clean["samples"]!).Count, "no samples without differences");
+
+        // Two ticks apart: the moving entities show up as changed pixels.
+        var moved = session.FrameDiff(early, late);
+        Assert((int)moved["changedPixels"]! > 0, "changed pixels reported");
+        Assert(moved["bounds"] is not null, "changed bounds reported");
+        Assert(((List<object?>)moved["samples"]!).Count > 0, "sample differences reported");
+        AssertEqual((object?)game.Id, moved["game"], "frame diff names the game");
+
+        // Either side defaults to the current state.
+        AssertEqual(0, (int)session.FrameDiff(null, null)["changedPixels"]!, "current state against itself");
+
+        // Replay batch: one good file and one with a wrong expected hash.
+        var good = ReplayFile.FromJson(new ReplayFile
+        {
+            Game = game.Id,
+            Seed = 42,
+            StartTick = 0,
+            FinalTick = 4,
+            FinalHash = lateHash
+        }.ToJson());
+        var bad = ReplayFile.FromJson(new ReplayFile
+        {
+            Game = game.Id,
+            Seed = 42,
+            StartTick = 0,
+            FinalTick = 4,
+            FinalHash = "0000000000000000"
+        }.ToJson());
+
+        var batch = DebugSession.VerifyReplayBatch(new List<KeyValuePair<string, ReplayFile>>
+        {
+            new("good.json", good),
+            new("bad.json", bad)
+        });
+        AssertEqual(false, (bool)batch["ok"]!, "batch reports failure");
+        AssertEqual(2, (int)batch["total"]!, "batch total");
+        AssertEqual(1, (int)batch["passed"]!, "one replay passes");
+        AssertEqual(1, (int)batch["failed"]!, "one replay fails");
+        var results = (List<object?>)batch["results"]!;
+        AssertEqual("good.json", ((Dictionary<string, object?>)results[0]!)["file"], "results keep input order");
+    }
+
+    private static void MathContract()
+    {
+        var root = FindRepoRoot();
+        if (root is null) throw new TestSkippedException("repository root not found");
+
+        // Contract: simulation math must stay cross-platform deterministic.
+        // Integer ops and + - * /, Sqrt (IEEE-754 exact rounding), Min/Max/
+        // Clamp/Floor/Abs are portable; platform transcendentals (Sin/Cos/
+        // Atan2/Pow/Log...) come from the OS libm and differ per platform, so
+        // they are forbidden in simulation code (host code may use them).
+        // A line may opt out with a "// math-contract: allow" marker comment.
+        var forbidden = new System.Text.RegularExpressions.Regex(
+            @"Math(F)?\.(Sin|Cos|Tan|Asin|Acos|Atan2?|Pow|Exp|Log2?|Log10|Sinh|Cosh|Tanh|Asinh|Acosh|Atanh)\b",
+            System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        var simDirectories = new[]
+            { "Niantu.Core", "Niantu.Std2D", "Niantu.Headless", "Niantu.Input", "Niantu.Demo", "Niantu.Games" };
+        foreach (var directory in simDirectories)
+        {
+            var full = Path.Combine(root, "src", directory);
+            if (!Directory.Exists(full)) continue;
+            foreach (var file in Directory.GetFiles(full, "*.cs", SearchOption.AllDirectories))
+            {
+                if (file.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar) ||
+                    file.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar))
+                    continue;
+                var lines = File.ReadAllLines(file);
+                for (var i = 0; i < lines.Length; i++)
+                {
+                    var trimmed = lines[i].TrimStart();
+                    if (trimmed.StartsWith("//") || trimmed.StartsWith("*")) continue;
+                    if (lines[i].Contains("math-contract: allow")) continue;
+                    if (forbidden.IsMatch(lines[i]))
+                        throw new InvalidOperationException(
+                            $"transcendental math in simulation code: {file}:{i + 1}: {lines[i].Trim()}");
+                }
+            }
+        }
+
+        // Hash corpus: frozen hashes that must match on every CI platform (the
+        // tests execute there too). A divergence means some simulation math
+        // stopped being portable.
+        var demo = GameCatalog.Default;
+        var script = new InputScript();
+        var taps = new (int Tick, string Action, bool Down)[]
+        {
+            (1, "move.right", true), (10, "move.right", false), (10, "move.up", true),
+            (30, "move.up", false), (30, "move.left", true), (60, "move.left", false)
+        };
+        foreach (var (tick, action, down) in taps)
+            script.Events.Add(new InputEvent { Tick = tick, Action = action, Down = down });
+        var demoWorld = demo.CreateWorld();
+        demo.Populate(demoWorld);
+        var demoSession = new HeadlessSession(demoWorld, demo.CreateSchedule(), script, startTick: 0, seed: 2026);
+        var demoResult = demoSession.Run(new RunOptions { UntilTick = 777 });
+        AssertEqual("c3153242b94cb775", demoResult.FinalHash, "demo 777t seed 2026 corpus hash");
+
+        // The gameover freeze: exactly one gameover event, lives stop at 0.
+        var breakout = GameCatalog.Find("niantu.games.breakout");
+        var breakoutWorld = breakout.CreateWorld();
+        breakout.Populate(breakoutWorld);
+        var breakoutSession = new HeadlessSession(
+            breakoutWorld, breakout.CreateSchedule(), new InputScript(), startTick: 0, seed: 0);
+        var breakoutResult = breakoutSession.Run(new RunOptions { UntilTick = 1000 });
+        AssertEqual("a05cd6fe13931431", breakoutResult.FinalHash, "breakout 1000t corpus hash");
+        AssertEqual(0, (int)breakout.Summary(breakoutWorld)["lives"]!, "game over freezes lives at zero");
+        AssertEqual(
+            1,
+            breakoutSession.Events.Events.Count(simEvent => simEvent.Type == "gameover"),
+            "gameover fires exactly once");
+    }
+
     private static void TouchChannel()
     {
         // InputState: active points enumerate in ascending id order with
@@ -2197,6 +2333,28 @@ internal static class Program
             freshWorld, new Schedule().Add(new TouchProbeSystem()), script, startTick: 0, seed: 7);
         var freshResult = fresh.Run(new RunOptions { UntilTick = 8 });
         AssertEqual(freshResult.FinalHash, continuedResult.FinalHash, "touch restore continues to the same hash");
+
+        // Replay files carry touch input too (record -> replay symmetry).
+        var replay = new ReplayFile
+        {
+            Game = "test.game",
+            Seed = 7,
+            StartTick = 0,
+            FinalTick = 8,
+            FinalHash = freshResult.FinalHash,
+            Inputs = script.Events,
+            PointerInputs = script.PointerEvents,
+            AnalogInputs = script.AnalogEvents,
+            TouchInputs = script.TouchEvents
+        };
+        var roundtripReplay = ReplayFile.FromJson(replay.ToJson());
+        AssertEqual(4, roundtripReplay.TouchInputs.Count, "replay files carry touch input");
+        var replayWorld = new World(catalog);
+        replayWorld.DeclareResource<int>("touchSum", 0);
+        var replayed = new HeadlessSession(
+            replayWorld, new Schedule().Add(new TouchProbeSystem()), roundtripReplay.ToInputScript(), startTick: 0, seed: 7);
+        var replayedResult = replayed.Run(new RunOptions { UntilTick = 8 });
+        AssertEqual(freshResult.FinalHash, replayedResult.FinalHash, "replay preserves touch input");
 
         // Touch-less scripts keep working (historical formats stay valid).
         var plain = InputScript.FromJson("{\"events\":[{\"tick\":1,\"action\":\"a\",\"down\":true}]}");

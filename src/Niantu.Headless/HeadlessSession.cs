@@ -277,6 +277,7 @@ public sealed class ReplayFile
     public List<InputEvent> Inputs { get; set; } = new();
     public List<InputPointerEvent> PointerInputs { get; set; } = new();
     public List<InputAnalogEvent> AnalogInputs { get; set; } = new();
+    public List<InputTouchEvent> TouchInputs { get; set; } = new();
     public List<ReplayCheckpoint> Checkpoints { get; set; } = new();
 
     public string ToJson() => JsonSerializer.Serialize(this, NiantuJsonContext.Indented.ReplayFile);
@@ -321,7 +322,8 @@ public sealed class ReplayFile
         {
             Events = replay.Inputs,
             PointerEvents = replay.PointerInputs,
-            AnalogEvents = replay.AnalogInputs
+            AnalogEvents = replay.AnalogInputs,
+            TouchEvents = replay.TouchInputs
         };
         script.Validate($"{source}: replay.inputs");
 
@@ -348,6 +350,7 @@ public sealed class ReplayFile
     {
         Events = Inputs,
         PointerEvents = PointerInputs,
-        AnalogEvents = AnalogInputs
+        AnalogEvents = AnalogInputs,
+        TouchEvents = TouchInputs
     };
 }

@@ -8,7 +8,7 @@ Niantu 是一个面向 AI coding agent 的确定性、headless 优先的 2D 游�
 目标是让 agent 能**查询状态、复现问题、停在出问题的 tick、问清"为什么"**，而不是靠截图和 print 猜。
 
 当前状态：**M0/M1 垂直切片可用**（固定 tick、ECS、快照/回放、watch、查询、因果事件链、
-draw list + 不可见原因、软件参考渲染器输出 PNG/ID buffer、CLI、headless 示例游戏、48 个自测），
+draw list + 不可见原因、软件参考渲染器输出 PNG/ID buffer、CLI、headless 示例游戏、50 个自测），
 **M2 第一步已落地**：SDL3 窗口 + 键盘动作映射 + 固定 tick 循环 + 实时输入录制回放文件
 （`niantu-play`），SDL 渲染器消费同一 draw list 并与软件渲染器逐帧对齐（读回像素断言）。
 **M3 生成器与调试服务已落地**：`Niantu.CodeGen`（Roslyn source generator）为组件生成规范 JSON 编解码器、
@@ -32,6 +32,19 @@ SDL3 后端播放 `audio/<cue>.wav`。
 "修完 bug 重跑 eval 变绿"即为完整工作流。
 
 完整设计和路线图见 [`docs/design.md`](docs/design.md)。
+
+## 稳定面（v1.0.0 起）
+
+以下契约在 v1 内**冻结**（破坏性变更 = 主版本号）：
+
+- **快照格式 v1**：规范紧凑 JSON（字段序即契约），哈希 = 其字节的 FNV-1a 64（16-hex）；新增字段一律条件写出，历史字节零改动
+- **确定性合同**：同 build + 同平台 + 同 seed/输入 → 同快照/哈希；模拟数学面只用整数、`+−×÷`、`Sqrt`、`Min/Max/Clamp/Floor/Abs`（design §3.1 第 7 条，测试扫描执法）
+- **CLI 面**：命令集（`run`/`replay`/`events`/`describe`/`eval`）、退出码 0/1/2/3、稳定错误码、`--json` 单行输出形状（只加不删）
+- **调试协议**：JSON-RPC 方法与 MCP 工具（21 个）语义稳定；多会话路由、`gameId` 会话绑定
+- **输入流格式**：动作/指针/模拟/触点四类事件与回放文件（含中段起点/检查点），加性扩展
+- **评测任务集**：answer/behavior/session 三类、17 种 check 词表
+
+明确**不承诺**的部分：真机手感/触控/听感体验（A2 挂账）、macOS CI（容量恢复后回矩阵）。
 
 ## 快速开始
 
@@ -194,7 +207,7 @@ dotnet run --project src\Niantu.Play\Niantu.Play.csproj --no-build -- --input-ch
 | `src/Niantu.Debug` | 常驻调试服务 `niantu-debug`：stdio/TCP JSON-RPC 2.0（`debug/*` 方法、多会话注册表）+ MCP 工具层 + 崩溃包 |
 | `src/Niantu.Eval` | 评测任务判分：`TaskSpec`（任务 JSON）+ `TaskGrader`（answer 比对 / behavior 断言，9 种 check） |
 | `src/Niantu.Cli` | 可执行文件 `niantu`：`run`（含 `--scenario`）、`replay`、`events`、`describe`、`eval` |
-| `tests/Niantu.Tests` | 控制台测试程序（48 个自测；SDL 相关用例在无显示环境时自动跳过） |
+| `tests/Niantu.Tests` | 控制台测试程序（50 个自测；SDL 相关用例在无显示环境时自动跳过） |
 | `tasks/` | 自带评测任务集（9 个）+ 样例答案 + 坏场景/回放 fixture（`behavior-fix-ghost` 故意留 bug） |
 | `golden/` | golden 帧库：参考渲染器 6 帧冻结 PNG + `manifest.json` 帧哈希（`NIANTU_UPDATE_GOLDEN=1` 再生） |
 | `opencode.json` | 项目级 opencode 配置：自动挂载 `niantu-debug` MCP 服务器（19 个调试工具随每个会话可用）。注意：MCP 会话运行期间会锁住 `src/Niantu.Debug/bin`，构建前先 `/mcps` 断开或结束 `niantu-debug` 进程 |

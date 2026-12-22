@@ -12,7 +12,7 @@
 > 已实现且通过测试：固定步长 tick、World/ECS、组件 schema（**Roslyn source generator 生成**）、
 > 确定性 RNG、JSON 快照与 FNV-1a 状态哈希（规范字节有冻结测试）、输入脚本回放、watch 停止条件、
 > `--get` 路径查询、事件因果链（`why-died`）、不可变 draw list、软件参考渲染器（PNG + 实体 ID buffer）、
-> `run` / `replay` / `events` / `describe` / `eval` 五个 CLI 命令、一个可玩的 headless 示例游戏和 48 个自测。
+> `run` / `replay` / `events` / `describe` / `eval` 五个 CLI 命令、一个可玩的 headless 示例游戏和 50 个自测。
 > M2：SDL3 窗口 + 键盘/手柄动作映射（`ActionMap`）+ 固定 tick 循环（`TickClock`）+ 窗口宿主
 > `niantu-play`（实时输入按生效 tick 录制为回放文件，`niantu replay` 校验同哈希）+
 > `Sdl3Renderer` 消费同一 draw list 并与 `SoftwareRenderer` 帧级对齐（读回像素断言）；
@@ -107,6 +107,12 @@ AI 写游戏代码通常不缺语法能力，缺的是观察和验证手段。�
 4. 默认产生机器可读输出，错误有稳定 code；自然语言只作为 `message` 附带。
 5. 先 headless，再窗口；先诊断，再编辑器。窗口只是同一模拟上的一个展示适配器。
 6. 事件日志、draw list 等诊断数据**不进入**模拟状态哈希；只有影响未来模拟的状态参与哈希。
+
+7. **模拟数学面合同**（M8，机械执法）：模拟代码（`Core`/`Std2D`/`Headless`/`Input`/`Demo`/`Games`）
+   只允许整数运算、`+ - * /`、`Sqrt`（IEEE-754 精确舍入）与 `Min`/`Max`/`Clamp`/`Floor`/`Abs` 这类
+   逐位可移植操作；**禁止平台 transcendentals**（`Sin`/`Cos`/`Atan2`/`Pow`/`Log` 等——libm 逐平台不同）。
+   测试 `math: simulation surface is transcendental-free with locked hashes` 扫描源码执法（确需例外的行
+   标 `// math-contract: allow`），并锁定跨平台哈希语料——CI 的 Windows/Linux 同跑同断言即"同哈希合同"的持续验证。
 
 ## 4. 核心概念与当前实现
 
@@ -225,7 +231,7 @@ Niantu/
     Niantu.Eval/                  评测任务：TaskSpec（任务 JSON）+ TaskGrader（answer/behavior 判分）
     Niantu.Cli/                   可执行文件 `niantu`：run（含 --scenario）/ replay / describe / eval
   tests/
-    Niantu.Tests/                控制台测试程序（48 个自测；SDL 用例无显示环境时跳过）
+    Niantu.Tests/                控制台测试程序（50 个自测；SDL 用例无显示环境时跳过）
   examples/
     inputs.json / scenario.json / keymap.json
   tasks/                         自带评测任务集（9 个）+ answers.sample.json + scenarios/ + fixtures/
@@ -400,7 +406,7 @@ dotnet run --project src\Niantu.Play\Niantu.Play.csproj --no-build -- `
 dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- replay out\play.replay.json --json
 ```
 
-48 个自测覆盖：相同 seed+输入哈希一致；快照规范 JSON 往返与恢复续跑一致（含跨快照 tick 的按住输入）；
+50 个自测覆盖：相同 seed+输入哈希一致；快照规范 JSON 往返与恢复续跑一致（含跨快照 tick 的按住输入）；
 回放哈希与错误 seed 不匹配检测；watch 停在死亡 tick 且 `why-died` 三级因果链正确；watch/查询解析与错误提示；
 draw list 各类原因、软件渲染器 ID buffer 命中与 PNG 头/尺寸；输入按住语义与校验；RNG 确定性；系统固定顺序与重名拒绝；
 动作映射默认/重绑定/JSON 往返与错误；手柄按钮/轴映射语义（多来源合成同一动作、轴阈值迟滞、方向翻转、未知键忽略、v1 映射文件兼容）；`TickClock` 固定步长累加器；实时输入按生效 tick 录制后回放同哈希；
@@ -434,7 +440,7 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
 | 渲染 | `Sdl3Renderer` 消费同一 `DrawList`（SDL_Renderer，本机 `direct3d11` 后端），与 `SoftwareRenderer` 帧级对齐（不透明/文本/纹理帧逐像素相等、半透明容差 ≤2，共享字形展开与最近邻采样规则）；**遮挡剔除**（后令不透明全覆盖则弃前者，像素逐位不变，`NotDrawn` 记 `Occluded` 原因码）；逻辑视口可整数缩放（`SDL_LOGICAL_PRESENTATION_INTEGER_SCALE`）；**golden 帧库**（`golden/`：6 帧冻结 PNG + `manifest.json` 帧哈希，`NIANTU_UPDATE_GOLDEN=1` 再生）；**渲染诊断**（`RenderStats`：submitMs/**gpuMs**（readback 排空代理，SDL 无 timer query）/commands/texturedQuads/textRuns/glyphRects/drawCalls，进 `--json`/`frame-stats`）+ 帧哈希 `frameHash` | `--shot-scale` 整数放大已支持（1..16） |
 | NativeAOT | **已完成（2026-12-22）**：`niantu-play`/`niantu`/`niantu-debug` 三入口 AOT 发布成功（VS Build Tools 2026 C++ 工作负载 + Windows SDK 10.0.26100，全链路 0 条 IL/裁剪警告、无任何压制）；验证矩阵全绿：AOT 二进制运行哈希 = JIT 冻结值（`56807fc7fc3d1707`/`3540e32c5b1fd5ae`）、AOT 快照与 describe 输出对 JIT 逐字节一致、AOT↔JIT 回放互认、AOT 调试服务停点哈希一致 | 发布命令 `dotnet publish <proj> -c Release -r win-x64 -p:PublishAot=true -p:WarningsNotAsErrors=NU1903`；唯一残留：SDK 10.0.201 自带 `Microsoft.DotNet.ILCompiler` 10.0.5 被 NuGet audit 标记（GHSA-p3jp-9v83-76w9），显式钉版本会破坏 SDK AOT 集成（已验证），升级 SDK 后可去掉该开关 |
 | 回放起点 | **已销账（2026-12-22）**：中段录制/回放（`run --from-snapshot X --record` 携带 `StartSnapshot`，快照起点复现同哈希）、中途检查点（`--checkpoints N` 写入 ReplayFile，`niantu replay` 逐点校验哈希、首个漂移 tick 即报）、动作/指针/模拟三类输入流全量入文件 | 无 |
-| 数学 | `SimMath` 很薄（Clamp/Abs/Sign），坐标为 float | **实证（2026-12-22）：冻结哈希在 Windows x64 / Linux x64 / macOS arm64 逐位一致**（测试断言通过；macOS 数据取自首跑，CI 矩阵现为 Windows/Linux——macOS 因免费 arm64 容量持续取消暂移出，恢复即复验）——当前数学面跨平台天然确定；跨平台契约转为"保承诺"（锁定测试 + 清点 transcendentals 等高危面），未雨绸缪而非救火 |
+| 数学 | `SimMath` 很薄（Clamp/Abs/Sign），坐标为 float | **实证（2026-12-22）：冻结哈希在 Windows x64 / Linux x64 / macOS arm64 逐位一致**（测试断言通过；macOS 数据取自首跑，CI 矩阵现为 Windows/Linux——macOS 因免费 arm64 容量持续取消暂移出，恢复即复验）——当前数学面跨平台天然确定；**保承诺已落地（2026-12-22）**：§3.1 第 7 条数学面合同（禁 transcendentals）+ 源码扫描执法测试 + 跨平台哈希语料锁定（demo 777t/breakout 1000t）|
 | wasm/浏览器 | 明确未做 | 未来独立浏览器后端或 SDL3 wasm 可行后再加，不进 v0 |
 
 ## 8. 路线图（下一步）

@@ -357,6 +357,7 @@ public static class Program
                 Inputs = result.EffectiveInputs.Events,
                 PointerInputs = result.EffectiveInputs.PointerEvents,
                 AnalogInputs = result.EffectiveInputs.AnalogEvents,
+                TouchInputs = result.EffectiveInputs.TouchEvents,
                 Checkpoints = result.Checkpoints
             };
             WriteTextFile(recordPath, replay.ToJson(), "replay");

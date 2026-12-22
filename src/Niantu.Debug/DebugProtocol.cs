@@ -123,6 +123,8 @@ public sealed class DebugProtocol
         "debug/snapshot" => Session(parameters).Snapshot(),
         "debug/restore" => Restore(parameters),
         "debug/replay" => DebugSession.VerifyReplay(ReadReplayFile(parameters)),
+        "debug/replay-batch" => ReplayBatch(parameters),
+        "debug/frame-diff" => FrameDiff(parameters),
         "debug/crash-bundle" => CrashBundle(parameters),
         "debug/sessions" => Sessions(),
         "debug/close" => Close(parameters),
@@ -371,6 +373,8 @@ public sealed class DebugProtocol
         "snapshot" => "debug/snapshot",
         "restore" => "debug/restore",
         "replay" => "debug/replay",
+        "replay_batch" => "debug/replay-batch",
+        "frame_diff" => "debug/frame-diff",
         "crash_bundle" => "debug/crash-bundle",
         _ => throw new DebugException("unknown_tool", $"unknown tool '{name}'", -32602)
     };
@@ -448,6 +452,11 @@ public sealed class DebugProtocol
     private static ReplayFile ReadReplayFile(JsonElement? parameters)
     {
         var path = RequireString(parameters, "path");
+        return ReadReplayFileAtPath(path);
+    }
+
+    private static ReplayFile ReadReplayFileAtPath(string path)
+    {
         string json;
         try
         {
@@ -467,6 +476,45 @@ public sealed class DebugProtocol
             throw new DebugException("invalid_replay", exception.Message, -32602);
         }
     }
+
+    private static Dictionary<string, object?> ReplayBatch(JsonElement? parameters)
+    {
+        if (parameters is not { } p ||
+            !p.TryGetProperty("files", out var files) ||
+            files.ValueKind != JsonValueKind.Array ||
+            files.GetArrayLength() == 0 ||
+            files.GetArrayLength() > 64)
+        {
+            throw new DebugException(
+                "invalid_params",
+                "replay-batch needs 'files': an array of 1..64 replay JSON paths",
+                -32602);
+        }
+
+        var replays = new List<KeyValuePair<string, ReplayFile>>();
+        foreach (var entry in files.EnumerateArray())
+        {
+            var path = entry.ValueKind == JsonValueKind.String ? entry.GetString() : null;
+            if (string.IsNullOrEmpty(path))
+                throw new DebugException("invalid_params", "'files' entries must be replay paths", -32602);
+            replays.Add(new KeyValuePair<string, ReplayFile>(path, ReadReplayFileAtPath(path)));
+        }
+
+        return DebugSession.VerifyReplayBatch(replays);
+    }
+
+    private Dictionary<string, object?> FrameDiff(JsonElement? parameters)
+    {
+        var session = Session(parameters);
+        return session.FrameDiff(ReadSnapshot(parameters, "a"), ReadSnapshot(parameters, "b"));
+    }
+
+    private static WorldSnapshot? ReadSnapshot(JsonElement? parameters, string name) =>
+        parameters is { } p &&
+        p.TryGetProperty(name, out var value) &&
+        value.ValueKind == JsonValueKind.Object
+            ? SnapshotSerializer.FromJson(value.GetRawText())
+            : null;
 
     // ---- wire format ----
 
@@ -605,6 +653,30 @@ public sealed class DebugProtocol
             }, "snapshot")),
         new Tool("replay", "Replays a replay file in a fresh session and verifies its final hash.",
             Schema(new() { ["path"] = StringProperty("Path to a replay JSON file.") }, "path")),
+        new Tool("replay_batch", "Verifies many replay files at once (per-file hash verification, input order).",
+            Schema(new()
+            {
+                ["files"] = new Dictionary<string, object?>
+                {
+                    ["type"] = "array",
+                    ["items"] = new Dictionary<string, object?> { ["type"] = "string" },
+                    ["description"] = "Replay JSON paths (1..64)."
+                }
+            }, "files")),
+        new Tool("frame_diff", "Renders two snapshots (default: the current state) through the reference renderer and reports the changed pixels.",
+            Schema(new()
+            {
+                ["a"] = new Dictionary<string, object?>
+                {
+                    ["type"] = "object",
+                    ["description"] = "First snapshot JSON (default: the current session state)."
+                },
+                ["b"] = new Dictionary<string, object?>
+                {
+                    ["type"] = "object",
+                    ["description"] = "Second snapshot JSON (default: the current session state)."
+                }
+            })),
         new Tool("crash_bundle", "Writes a crash bundle (snapshot + inputs + events + version info).",
             Schema(new() { ["path"] = StringProperty("Optional output file path; without it the bundle is returned inline.") }))
     };

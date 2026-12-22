@@ -99,6 +99,10 @@ public sealed class BallBounceSystem : ISystem
 
                 if (lives <= 0)
                 {
+                    // Game over: freeze the ball inside the field, so the
+                    // floor branch cannot fire again (exactly one gameover).
+                    position.X = BreakoutGame.BallStartX;
+                    position.Y = BreakoutGame.BallStartY;
                     velocity.X = 0f;
                     velocity.Y = 0f;
                     ctx.Emit("gameover", "ball");

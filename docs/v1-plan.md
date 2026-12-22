@@ -64,9 +64,9 @@
 
 | 任务 | 工作量 | 优先级 | 说明 |
 | --- | --- | --- | --- |
-| 跨平台同哈希（确定性数学） | 2–3d | P1 | **首份实证（2026-12-22）**：冻结哈希在 Windows x64 / Linux x64 / macOS arm64 逐位一致（CI run #1/#2 的测试断言）——当前数学面（+−×÷/sqrt/比较）跨平台天然确定；M8 从"修问题"转为"**保承诺**"：补跨平台哈希锁定测试、清点并收口 transcendentals 等高危数学面、写明契约边界 |
+| 跨平台同哈希（确定性数学） | 2–3d | P1 | **已完成（2026-12-22）**：**模拟数学面合同**（design §3.1 第 7 条）——只允许整数/`+−×÷`/`Sqrt`/`Min-Max-Clamp-Floor-Abs`，禁平台 transcendentals；测试 `math: ...` 扫描源码机械执法（`// math-contract: allow` 例外标记）+ 跨平台哈希语料锁定（demo 777t seed2026 = `c3153242b94cb775`、breakout 1000t = `a05cd6fe13931431`，CI Win/Linux 同跑同断言）；清点发现并修复 Breakout gameover 后地板分支重复触发的真 bug（lives 负数/事件刷屏） |
 | 切片 C：逐触点位置 + 笔压 | 0.5d | P2 | **已完成（2026-12-22，从 M8 提前清账）**：`InputState.Touches`（id 序、压感 0..255）→ `ctx.Input.Touches`；SDL 手指/笔事件入触点通道（笔压感走 PEN_AXIS_PRESSURE）；触点进快照（条件写出，历史哈希零改动）与 `touchEvents` 输入流；快照续跑同哈希测试锁定 |
-| MCP 工具扩展 | 1d | P2 | `frame-diff`（两帧差异）、`replay-batch`（批量回放验证）等 agent 高频诉求 |
+| MCP 工具扩展 | 1d | P2 | **已完成（2026-12-22）**：`frame_diff`（两快照经参考渲染器出帧、报变更像素数/包围盒/采样差异，默认可取当前状态）+ `replay_batch`（1..64 个回放批量验证、逐文件结果保序、单坏文件不掩盖）；进 JSON-RPC 与 MCP 工具面（工具数 19→21）；顺手补 `ReplayFile.TouchInputs` 缺口（切片 C 触点此前不进回放文件） |
 
 **验收**：CI 矩阵（Windows/Linux）内**跑出同一哈希**并通过全部测试与题库；
 macOS arm64 验证数据已在案（矩阵恢复后复验）；`--input-check` 展示逐触点。
