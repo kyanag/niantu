@@ -29,7 +29,7 @@
 
 | 任务 | 工作量 | 优先级 | 说明 |
 | --- | --- | --- | --- |
-| 跨平台构建验证（macOS/Linux） | 1d | P0 | **已完成（2026-12-22）**：GitHub Actions 三平台矩阵（build + 43 测试 + eval 题面断言）落地并推送 `kyanag/niantu`；首跑暴露并修复 audio 缺失资产记录依赖设备的 bug + CI eval 脚本缺陷；**三平台冻结哈希逐位一致**（Windows x64 / Linux x64 / macOS arm64，见 M8 备注）；macOS arm64 免费额度偶发排队，重跑即可 |
+| 跨平台构建验证（macOS/Linux） | 1d | P0 | **已完成（2026-12-22）**：GitHub Actions 三平台矩阵（build + 44 测试 + eval 题面断言）落地并推送 `kyanag/niantu`；首跑暴露并修复 audio 缺失资产记录依赖设备的 bug + CI eval 脚本缺陷；**三平台冻结哈希逐位一致**（Windows x64 / Linux x64 / macOS arm64，见 M8 备注）；macOS arm64 免费额度偶发取消（15 分钟抢不到 runner），已设 `continue-on-error` 不污染徽章、真失败仍可见 |
 | 真机补验：模拟轴/多点触控（挂账 A2） | 0.5d | P0 | 待设备在侧，`niantu-play --input-check` 一条命令 + 签字 |
 | 事件日志落盘/回灌 | 1d | P0 | **已完成（2026-12-22）**：`run --events-out/--events-in`（规范 JSON + FNV-1a 日志哈希 + byType/bySource 聚合，回灌校验报首个分歧、exit 3 `events_mismatch`）+ `niantu events` 离线聚合/过滤（`--type`/`--source`/`--tick-*`/`--limit`）；10 万条上限丢弃数（`droppedCount`）如实进文件 |
 | NU1903 审计标记消除 | 0 | P0 | 升级 .NET SDK 后去掉发布命令的 `-p:WarningsNotAsErrors=NU1903`（钉版本方案已验证不可行） |

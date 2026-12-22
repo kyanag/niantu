@@ -13,6 +13,10 @@ jobs:
       matrix:
         os: [windows-latest, macos-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
+    # macOS arm64 free-tier capacity: queued jobs get cancelled after ~15m
+    # ("not acquired by Runner"). The macOS results are real and visible, but a
+    # capacity cancellation must not turn the whole run red.
+    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     steps:
       - uses: actions/checkout@v4
 
