@@ -18,14 +18,23 @@ public sealed class VisibilityReport
 /// Builds one immutable draw list from the world: every named entity either
 /// yields a draw command or a reason it was skipped. The camera shifts world
 /// bounds into screen space; offscreen checks happen after that shift.
+/// When tiles are given, every non-empty tile in the viewport emits one quad
+/// before the entities (camera-culled, no per-tile entities needed): textured
+/// through the atlas (tile value - 1 = local id) or flat colour without one.
 /// </summary>
 public static class FrameExtractor
 {
-    public static DrawList Extract(World world, int viewportWidth, int viewportHeight, in Camera camera, TextureStore? textures = null)
+    public static DrawList Extract(
+        World world, int viewportWidth, int viewportHeight, in Camera camera, TextureStore? textures = null,
+        TilemapData? tiles = null, TilesetAtlas? tileset = null, TileOrientations? orientations = null,
+        uint tileColor = 0xFFFFFFFF, int tileLayer = 0)
     {
         var commands = new List<DrawCommand>();
         var texts = new List<TextCommand>();
         var skipped = new List<NotDrawn>();
+
+        if (tiles is not null)
+            ExtractTiles(tiles, tileset, orientations, tileColor, tileLayer, camera, viewportWidth, viewportHeight, commands);
 
         foreach (var entity in world.Query<Name>())
         {
@@ -234,6 +243,46 @@ public static class FrameExtractor
             if (ry > maxY) maxY = ry;
         }
         return new RectF(minX, minY, maxX - minX, maxY - minY);
+    }
+
+    /// <summary>
+    /// One draw command per non-empty tile in the viewport, camera-culled by
+    /// the visible tile range so big maps cost only what the screen shows.
+    /// Tile pixels carry no entity: EntityId 0 with "tile.X.Y" names keeps
+    /// what-at answers and occlusion messages precise. Tile values map to
+    /// atlas local ids as value - 1 (ToTileBytes convention: 0 = empty,
+    /// otherwise local id + 1).
+    /// </summary>
+    private static void ExtractTiles(
+        TilemapData tiles, TilesetAtlas? tileset, TileOrientations? orientations,
+        uint tileColor, int tileLayer,
+        in Camera camera, int viewportWidth, int viewportHeight,
+        List<DrawCommand> commands)
+    {
+        var tileSize = tiles.TileSize;
+        var minX = Math.Max(0, (int)MathF.Floor(camera.X / tileSize));
+        var minY = Math.Max(0, (int)MathF.Floor(camera.Y / tileSize));
+        var maxX = Math.Min(tiles.Width - 1, (int)MathF.Floor((camera.X + viewportWidth - 1e-6f) / tileSize));
+        var maxY = Math.Min(tiles.Height - 1, (int)MathF.Floor((camera.Y + viewportHeight - 1e-6f) / tileSize));
+
+        for (var tileY = minY; tileY <= maxY; tileY++)
+        {
+            for (var tileX = minX; tileX <= maxX; tileX++)
+            {
+                var value = tiles.TileAt(tileX, tileY);
+                if (value == 0) continue;
+
+                var textured = tileset is not null;
+                var orientation = orientations?.At(tileX, tileY) ?? default;
+                commands.Add(new DrawCommand(
+                    0, $"tile.{tileX}.{tileY}", tileLayer,
+                    new RectF(tileX * tileSize - camera.X, tileY * tileSize - camera.Y, tileSize, tileSize),
+                    tileColor, 1f,
+                    textured ? tileset!.Texture : null,
+                    textured ? tileset!.SourceRect(value - 1) : default,
+                    orientation.Degrees, 0f, 0f, orientation.FlipX, orientation.FlipY));
+            }
+        }
     }
 
     private static void ExtractText(
