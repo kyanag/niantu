@@ -11,13 +11,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        os: [windows-latest, ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
-    # macOS is temporarily out of the matrix (2026-12-22): free-tier arm64
-    # capacity cancels queued jobs after ~15m ("not acquired by Runner") and
-    # the run list stayed permanently red. Cross-platform hashes were already
-    # verified on macOS arm64 before removal (see design.md §7); add
-    # macos-latest back to the matrix to resume testing there.
+    # macOS rejoined the matrix (2026-12-23, M12): it was out for a day
+    # because free-tier arm64 capacity cancelled queued jobs after ~15m
+    # ("not acquired by Runner"). Cross-platform hashes were already verified
+    # on macOS arm64 before that (design.md §7); this run re-verifies them.
     steps:
       - uses: actions/checkout@v4
 
