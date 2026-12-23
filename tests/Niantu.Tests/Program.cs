@@ -3,6 +3,7 @@ using System.Buffers;
 using System.Text;
 using System.Text.Json;
 using Niantu.Abstractions;
+using Niantu.Cli;
 using Niantu.Core;
 using Niantu.Debug;
 using Niantu.Eval;
@@ -75,7 +76,8 @@ internal static class Program
             ("debug: frame diff and replay batch tools", FrameDiffAndReplayBatch),
             ("debug: start binds gameId on default and named sessions", StartGameBinding),
             ("eval: blind bank hides answers and work-dir grades edits", BlindBankAndWorkDir),
-            ("eval: grading follows ground truth, not the static key", GradingFollowsGroundTruth)
+            ("eval: grading follows ground truth, not the static key", GradingFollowsGroundTruth),
+            ("scaffold: new-game writes files and registers the game", GameScaffolding)
         };
 
         var passed = 0;
@@ -2134,6 +2136,52 @@ internal static class Program
         finally
         {
             Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    private static void GameScaffolding()
+    {
+        var outDir = Path.Combine(Path.GetTempPath(), "niantu-scaffold-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(outDir);
+        try
+        {
+            // A registry in the generated shape: last entry without a comma.
+            File.WriteAllText(Path.Combine(outDir, "GameCatalog.cs"),
+                "namespace Niantu.Games;\n" +
+                "public static class GameCatalog\n" +
+                "{\n" +
+                "    private static readonly IGame[] Games =\n" +
+                "    {\n" +
+                "        new DemoGameDescriptor(),\n" +
+                "        new Breakout.BreakoutGame()\n" +
+                "    };\n" +
+                "}\n");
+
+            var result = GameScaffold.Generate("niantu.games.asteroids", outDir);
+            AssertEqual("inserted", result["registration"], "registry patched");
+            Assert(File.Exists(Path.Combine(outDir, "Asteroids", "AsteroidsGame.cs")), "game file written");
+            Assert(File.Exists(Path.Combine(outDir, "Asteroids", "Components.cs")), "components written");
+            Assert(File.Exists(Path.Combine(outDir, "Asteroids", "Systems.cs")), "systems written");
+
+            var catalog = File.ReadAllText(Path.Combine(outDir, "GameCatalog.cs"));
+            Assert(catalog.Contains("new Breakout.BreakoutGame(),"), "previous entry gains a comma");
+            Assert(catalog.Contains("new Asteroids.AsteroidsGame(),"), "new entry registered");
+
+            // Idempotent: re-running never double-registers.
+            var again = GameScaffold.Generate("niantu.games.asteroids", outDir, force: true);
+            AssertEqual("already-registered", again["registration"], "no double registration");
+            AssertEqual(
+                1,
+                System.Text.RegularExpressions.Regex.Matches(catalog, "AsteroidsGame").Count,
+                "registry lists the game once");
+
+            // Invalid ids fail loudly with the rule.
+            var usage = AssertThrows<CliUsageException>(() => GameScaffold.Generate("Bad Id!", outDir));
+            Assert(usage.Message.Contains("letters"), "id validation explains the rule");
+        }
+        finally
+        {
+            Directory.Delete(outDir, recursive: true);
         }
     }
 

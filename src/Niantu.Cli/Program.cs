@@ -10,12 +10,14 @@ using Niantu.Std2D;
 
 namespace Niantu.Cli;
 
-internal sealed class CliUsageException : Exception
+/// <summary>Usage error: wrong arguments (exit code 2).</summary>
+public sealed class CliUsageException : Exception
 {
     public CliUsageException(string message) : base(message) { }
 }
 
-internal sealed class CliFailure : Exception
+/// <summary>Runtime or data failure with a stable error code (exit code 1, or a caller-supplied code).</summary>
+public sealed class CliFailure : Exception
 {
     public CliFailure(string code, string message, int exitCode = 1) : base(message)
     {
@@ -62,8 +64,9 @@ public static class Program
                 "events" => EventsCommand(args, jsonRequested),
                 "describe" => DescribeCommand(args, jsonRequested),
                 "eval" => EvalCommand(args, jsonRequested),
+                "new-game" => NewGameCommand(args, jsonRequested),
                 _ => throw new CliUsageException(
-                    $"unknown command '{args[0]}'; known commands: run, replay, events, describe, eval, help")
+                    $"unknown command '{args[0]}'; known commands: run, replay, events, describe, eval, new-game, help")
             };
         }
         catch (CliUsageException exception)
@@ -1116,6 +1119,66 @@ public static class Program
         return type.Name;
     }
 
+    private static int NewGameCommand(string[] args, bool jsonRequested)
+    {
+        string? id = null;
+        var outDir = Path.Combine("src", "Niantu.Games");
+        var force = false;
+
+        for (var i = 1; i < args.Length; i++)
+        {
+            var option = args[i];
+            switch (option)
+            {
+                case "--out":
+                    outDir = Value(args, ref i, option);
+                    break;
+                case "--force":
+                    force = true;
+                    break;
+                case "--json":
+                    break;
+                case "-h":
+                case "--help":
+                    Console.WriteLine("usage: niantu new-game <game-id> [--out DIR] [--force] [--json]");
+                    Console.WriteLine("  scaffolds Components/Systems/Game and registers the game in GameCatalog");
+                    Console.WriteLine("  --out DIR   target directory (default: src/Niantu.Games)");
+                    Console.WriteLine("  --force     overwrite an existing scaffold");
+                    return 0;
+                default:
+                    if (option.StartsWith("--", StringComparison.Ordinal))
+                        throw new CliUsageException($"unknown option '{option}' for 'new-game'");
+                    if (id is not null)
+                        throw new CliUsageException("new-game takes one game id");
+                    id = option;
+                    break;
+            }
+        }
+
+        if (id is null)
+            throw new CliUsageException("new-game needs a game id (e.g. niantu new-game niantu.games.asteroids)");
+
+        var result = GameScaffold.Generate(id, outDir, force);
+        if (jsonRequested)
+        {
+            Console.WriteLine(JsonOutput.WriteValue(result));
+            return 0;
+        }
+
+        Console.WriteLine($"scaffolded {id} -> {result["class"]}");
+        foreach (var file in (List<object?>)result["files"]!)
+            Console.WriteLine($"  written {file}");
+        var registration = (string)result["registration"]!;
+        if (registration == "inserted")
+            Console.WriteLine($"registered in GameCatalog: {result["registrationLine"]}");
+        else if (registration == "manual")
+            Console.WriteLine($"add this line to GameCatalog.Games: {result["registrationLine"]}");
+        else
+            Console.WriteLine("already registered in GameCatalog");
+        Console.WriteLine($"try: niantu run --game {id} --ticks 100 --json");
+        return 0;
+    }
+
     private static string FormatValue(object? value) =>
         Convert.ToString(value, CultureInfo.InvariantCulture) ?? "null";
 
@@ -1397,6 +1460,7 @@ public static class Program
         Console.WriteLine("  events    reload a persisted event log and print aggregates / filtered events");
         Console.WriteLine("  describe  list components, fields, resources, systems and actions");
         Console.WriteLine("  eval      grade agent evaluation tasks against the current build");
+        Console.WriteLine("  new-game  scaffold a new game (Components/Systems/Game + registry entry)");
         Console.WriteLine("  help      show this text");
         Console.WriteLine();
         Console.WriteLine("Global/agent conventions:");

@@ -191,6 +191,23 @@ dotnet run --project src\Niantu.Play\Niantu.Play.csproj --no-build -- --input-ch
 退出码：`0` 成功，`1` 运行/数据错误，`2` 用法错误，`3` 回放哈希不匹配。带 `--json` 时成功和错误
 都输出单行 JSON（错误为 `{ "ok": false, "error": { "code": "...", "message": "..." } }`）。
 
+### 迭代提速（agent 快速回路）
+
+实测（本机）：全解增量构建 ~7s、只建 CLI 工程 ~2s；`dotnet run --no-build` 每次 ~1.0s（MSBuild 税），
+直跑 dll ~0.15s。改代码 → 试跑的快回路：
+
+```
+dotnet build src\Niantu.Cli\Niantu.Cli.csproj -v m
+dotnet src\Niantu.Cli\bin\Debug\net10.0\niantu.dll run --ticks 200 --json
+```
+
+写新游戏用脚手架（生成 Components/Systems/Game 三件套 + 自动注册进 GameCatalog，生成物可直接
+编译运行、双跑同哈希）：
+
+```
+dotnet src\Niantu.Cli\bin\Debug\net10.0\niantu.dll new-game niantu.games.asteroids
+```
+
 ## 目录结构
 
 | 路径 | 职责 |
