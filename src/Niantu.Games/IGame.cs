@@ -21,7 +21,12 @@ public interface IGame
     /// <summary>Builds a schedule; null selects the game's default system list.</summary>
     Schedule CreateSchedule(IReadOnlyList<string>? systems = null);
     void Populate(World world);
-    DrawList ExtractFrame(World world);
+    /// <summary>
+    /// Builds the draw list. Hosts pass their asset stores (textures from
+    /// `textures/`, atlas fonts from `fonts/`) so TextureRef and TextFont
+    /// entities validate and render; null keeps the flat-colour fallback.
+    /// </summary>
+    DrawList ExtractFrame(World world, TextureStore? textures = null, FontStore? fonts = null);
     VisibilityReport DiagnoseVisibility(World world, DrawList frame, string entityName);
     /// <summary>Game-specific summary fields merged into machine output.</summary>
     Dictionary<string, object?> Summary(World world);

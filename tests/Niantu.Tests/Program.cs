@@ -82,6 +82,7 @@ internal static class Program
             ("rendering: occlusion culling preserves pixels and reports Occluded", OcclusionCulling),
             ("rendering: y-sort orders the draw list deterministically", YSortOrdering),
             ("text: atlas layout wraps cjk and renders tinted glyphs", AtlasText),
+            ("text: cjk sample atlas loads and the demo renders", ChineseTextSample),
             ("input: touch points and pressure reach the sim and survive snapshots", TouchChannel),
             ("math: simulation surface is transcendental-free with locked hashes", MathContract),
             ("debug: frame diff and replay batch tools", FrameDiffAndReplayBatch),
@@ -3407,6 +3408,47 @@ internal static class Program
             var (width, height) = TextLayout.Measure(text, font, 1, wrapWidth, 0f);
             return $"{width},{height}";
         }
+    }
+
+    private static void ChineseTextSample()
+    {
+        // Host asset mount: `fonts/` carries the shipped sample atlas
+        // (metrics + pixels), loaded exactly the way the CLI/Play/debug hosts
+        // load it.
+        var textures = new TextureStore();
+        var fonts = new FontStore();
+        var loaded = FontLoader.LoadDir("fonts", fonts, textures);
+        Assert(loaded.Contains("cjk-sample"), "sample atlas registers under its file name");
+        Assert(textures.Contains("cjk-sample"), "atlas pixels register under the JSON texture name");
+
+        // The demo scenario's every character must have a glyph: the charset
+        // file and the scenario only drift apart when someone forgets one.
+        using var scenarioJson = JsonDocument.Parse(File.ReadAllText("examples/cjk.scenario.json"));
+        var atlas = fonts.TryGet("cjk-sample")!;
+        foreach (var entity in scenarioJson.RootElement.GetProperty("snapshot").GetProperty("Entities").EnumerateArray())
+        {
+            if (!entity.GetProperty("Components").TryGetProperty("Text", out var text)) continue;
+            foreach (var ch in text.GetProperty("Value").GetString()!)
+            {
+                if (ch == '\n') continue;
+                Assert(atlas.Find(ch) is not null, $"sample atlas covers U+{(int)ch:X4} ('{ch}')");
+            }
+        }
+
+        // The demo renders end to end: scenario restore (custom text
+        // components round-trip through the codecs) -> layout -> tinted
+        // alpha-mask glyphs. The frame hash freezes the whole chain; re-freeze
+        // it only when the atlas or the demo text deliberately changes.
+        var scenario = Scenario.Load("examples/cjk.scenario.json");
+        var world = DemoGame.CreateWorld();
+        world.ImportState(scenario.Snapshot);
+        var frame = DemoGame.ExtractFrame(world, textures, fonts);
+        AssertEqual(4, frame.Texts.Count, "four labels extracted");
+        AssertEqual(126, frame.Texts.Sum(text => text.Glyphs?.Count ?? 0), "laid-out glyph count");
+
+        var renderer = new SoftwareRenderer(frame.Width, frame.Height, textures);
+        renderer.Submit(frame);
+        AssertEqual("2295950f224f599b", renderer.ComputeFrameHash(), "cjk demo frame hash");
     }
 
     private static void YSortOrdering()

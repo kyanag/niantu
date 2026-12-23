@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 using Niantu.Abstractions;
+using Niantu.Assets;
 using Niantu.Core;
 using Niantu.Demo;
 using Niantu.Games;
@@ -147,12 +148,19 @@ internal static class Program
             Actions = actions
         });
 
+        // Host assets mount from the working directory, like audio/: texture
+        // images under `textures/`, atlas fonts under `fonts/`.
+        var textures = new TextureStore();
+        var fonts = new FontStore();
+        TextureLoader.LoadDir("textures", textures);
+        FontLoader.LoadDir("fonts", fonts, textures);
+
         Sdl3Renderer? renderer = null;
         if (!headless)
         {
             try
             {
-                renderer = platform.CreateRenderer(new Sdl3RendererOptions());
+                renderer = platform.CreateRenderer(new Sdl3RendererOptions { Textures = textures });
             }
             catch (Exception exception)
             {
@@ -180,7 +188,7 @@ internal static class Program
         try
         {
             var checkpoints = new List<ReplayCheckpoint>();
-            var stopReason = RunLoop(platform, game, session, recorder, renderer, untilTick, turbo, checkpointEvery, checkpoints);
+            var stopReason = RunLoop(platform, game, session, recorder, renderer, textures, fonts, untilTick, turbo, checkpointEvery, checkpoints);
 
             var snapshot = session.ExportSnapshot();
             var finalHash = SnapshotSerializer.HashHex(snapshot);
@@ -441,6 +449,8 @@ internal static class Program
         HeadlessSession session,
         InputRecorder recorder,
         Sdl3Renderer? renderer,
+        TextureStore? textures,
+        FontStore? fonts,
         int? untilTick,
         bool turbo,
         int checkpointEvery,
@@ -503,7 +513,7 @@ internal static class Program
 
             if (renderer is not null)
             {
-                renderer.Submit(game.ExtractFrame(session.World));
+                renderer.Submit(game.ExtractFrame(session.World, textures, fonts));
                 renderer.Present();
             }
         }

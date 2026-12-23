@@ -231,6 +231,9 @@ contact(slime.alpha, {with: player})            # 碰撞
   带 `TextFont` 的标签按 `FontAtlas` 图集排版（`TextLayout`：CJK 断行含避头尾、多行、对齐、
   tofu 补位），字形按 **alpha 蒙版填 `Text.Color`** 的着色文本规则绘制（精灵纹理块仍是
   纹理原色 + 纯色兜底，两个语义互不干扰）。度量全是整数，排版跨平台逐像素一致。
+  宿主按工作目录挂载资产（CLI/`niantu-play`/`niantu-debug` 同式）：`textures/` 图像
+  （`TextureLoader`）、`fonts/` 图集字体（`<名>.json` + 同名图，`FontLoader`）；图集由
+  `tools/font-atlas.ps1` 离线生成，运行时零字体光栅化。
 
 ### 4.7 补间（Tween 通道契约）
 

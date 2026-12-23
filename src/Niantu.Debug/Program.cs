@@ -1,3 +1,5 @@
+using Niantu.Abstractions;
+using Niantu.Assets;
 using Niantu.Debug;
 using Niantu.Headless;
 
@@ -42,7 +44,13 @@ internal static class Program
             }
         }
 
-        var protocol = new DebugProtocol();
+        // Host assets mount from the working directory (like the CLI and
+        // niantu-play): `textures/` images and `fonts/` atlas fonts.
+        var textures = new TextureStore();
+        var fonts = new FontStore();
+        TextureLoader.LoadDir("textures", textures);
+        FontLoader.LoadDir("fonts", fonts, textures);
+        var protocol = new DebugProtocol { Textures = textures, Fonts = fonts };
         if (tcpPort is not null) return ServeTcp(protocol, tcpPort.Value);
 
         while (true)

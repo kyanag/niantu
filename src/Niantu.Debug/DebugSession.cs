@@ -35,6 +35,12 @@ public sealed class DebugSession
 
     public DebugSession(IGame? game = null) => _game = game ?? GameCatalog.Default;
 
+    /// <summary>Host texture assets for frame extraction (null = flat colours only).</summary>
+    public TextureStore? Textures { get; set; }
+
+    /// <summary>Host atlas fonts for frame extraction (null = the 8x8 text path only).</summary>
+    public FontStore? Fonts { get; set; }
+
     /// <summary>Id of the bound game (sessions are game-bound).</summary>
     public string GameId => _game.Id;
 
@@ -261,7 +267,7 @@ public sealed class DebugSession
     public Dictionary<string, object?> WhyNotVisible(string entityName)
     {
         RequireStarted();
-        var frame = _game.ExtractFrame(_world);
+        var frame = _game.ExtractFrame(_world, Textures, Fonts);
         var report = _game.DiagnoseVisibility(_world, frame, entityName);
         return new Dictionary<string, object?>
         {
@@ -275,7 +281,7 @@ public sealed class DebugSession
     public Dictionary<string, object?> WhatAt(int x, int y)
     {
         RequireStarted();
-        var frame = _game.ExtractFrame(_world);
+        var frame = _game.ExtractFrame(_world, Textures, Fonts);
         var renderer = new SoftwareRenderer(frame.Width, frame.Height);
         renderer.Submit(frame);
         var hit = renderer.HitAt(x, y);
@@ -297,7 +303,7 @@ public sealed class DebugSession
     public Dictionary<string, object?> FrameStats()
     {
         RequireStarted();
-        var frame = _game.ExtractFrame(_world);
+        var frame = _game.ExtractFrame(_world, Textures, Fonts);
         var renderer = new SoftwareRenderer(frame.Width, frame.Height);
         renderer.Submit(frame);
         var stats = renderer.LastStats;
@@ -381,7 +387,7 @@ public sealed class DebugSession
     {
         var world = _game.CreateWorld();
         world.ImportState(snapshot);
-        var frame = _game.ExtractFrame(world);
+        var frame = _game.ExtractFrame(world, Textures, Fonts);
         var renderer = new SoftwareRenderer(frame.Width, frame.Height);
         renderer.Submit(frame);
         return (frame.Width, frame.Height, renderer.Pixels.ToArray());

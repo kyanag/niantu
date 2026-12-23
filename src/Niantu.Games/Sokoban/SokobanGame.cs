@@ -51,6 +51,8 @@ public sealed class SokobanGame : IGame
         catalog.Register(new BoxTagCodec());
         catalog.Register(new TargetTagCodec());
         catalog.Register(new SokobanPlayerTagCodec());
+        catalog.Register(new TextCodec());
+        catalog.Register(new TextFontCodec());
         return catalog;
     }
 
@@ -133,8 +135,8 @@ public sealed class SokobanGame : IGame
         if (player) world.Set(entity, new SokobanPlayerTag());
     }
 
-    public DrawList ExtractFrame(World world) =>
-        FrameExtractor.Extract(world, ViewportWidth, ViewportHeight, default);
+    public DrawList ExtractFrame(World world, TextureStore? textures = null, FontStore? fonts = null) =>
+        FrameExtractor.Extract(world, ViewportWidth, ViewportHeight, default, textures: textures, fonts: fonts);
 
     public VisibilityReport DiagnoseVisibility(World world, DrawList frame, string entityName) =>
         FrameExtractor.Diagnose(world, frame, entityName);

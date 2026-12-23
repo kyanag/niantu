@@ -12,6 +12,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Niantu.Abstractions\Niantu.Abstractions.csproj" />
+    <ProjectReference Include="..\Niantu.Assets\Niantu.Assets.csproj" />
     <ProjectReference Include="..\Niantu.Core\Niantu.Core.csproj" />
     <ProjectReference Include="..\Niantu.Headless\Niantu.Headless.csproj" />
     <ProjectReference Include="..\Niantu.Std2D\Niantu.Std2D.csproj" />

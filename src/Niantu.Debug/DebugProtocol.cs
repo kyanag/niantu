@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Text;
 using System.Text.Json;
+using Niantu.Abstractions;
 using Niantu.Core;
 using Niantu.Games;
 using Niantu.Headless;
@@ -32,6 +33,12 @@ public sealed class DebugProtocol
     private readonly object _gate = new();
     private string? _current;
     private int _nextId = 1;
+
+    /// <summary>Host texture assets copied onto every session this protocol creates.</summary>
+    public TextureStore? Textures { get; set; }
+
+    /// <summary>Host atlas fonts copied onto every session this protocol creates.</summary>
+    public FontStore? Fonts { get; set; }
 
     public DebugProtocol() => _current = NewSession();
 
@@ -153,7 +160,7 @@ public sealed class DebugProtocol
         {
             if (!_sessions.TryGetValue(id, out var session) || IsGameMismatch(session, game))
             {
-                session = new DebugSession(game);
+                session = new DebugSession(game) { Textures = Textures, Fonts = Fonts };
                 _sessions[id] = session;
             }
             return session;
@@ -165,7 +172,7 @@ public sealed class DebugProtocol
         {
             // A game binding on start/restore rebinds an existing session:
             // silently keeping the old game would run the wrong simulation.
-            current = new DebugSession(game);
+            current = new DebugSession(game) { Textures = Textures, Fonts = Fonts };
             _sessions[id] = current;
         }
         return current;
@@ -201,7 +208,7 @@ public sealed class DebugProtocol
     private string NewSession(IGame? game = null)
     {
         var id = "s" + _nextId++;
-        _sessions[id] = new DebugSession(game);
+        _sessions[id] = new DebugSession(game) { Textures = Textures, Fonts = Fonts };
         return id;
     }
 

@@ -36,6 +36,8 @@ public static class DemoGame
         catalog.Register(new PlayerTagCodec());
         catalog.Register(new SlimeTagCodec());
         catalog.Register(new GemTagCodec());
+        catalog.Register(new TextCodec());
+        catalog.Register(new TextFontCodec());
         return catalog;
     }
 
@@ -92,8 +94,8 @@ public static class DemoGame
     /// Reads the world and produces one immutable draw list (camera at origin).
     /// Every named entity either yields a draw command or a reason it was skipped.
     /// </summary>
-    public static DrawList ExtractFrame(World world) =>
-        FrameExtractor.Extract(world, ViewportWidth, ViewportHeight, default);
+    public static DrawList ExtractFrame(World world, TextureStore? textures = null, FontStore? fonts = null) =>
+        FrameExtractor.Extract(world, ViewportWidth, ViewportHeight, default, textures: textures, fonts: fonts);
 
     public static VisibilityReport DiagnoseVisibility(World world, DrawList frame, string entityName) =>
         FrameExtractor.Diagnose(world, frame, entityName);

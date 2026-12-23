@@ -1,0 +1,63 @@
+{
+  "game": "niantu.demo.slimes",
+  "systems": ["input.move", "gem.spawn", "slime.chase", "gem.pickup", "damage"],
+  "snapshot": {
+    "Version": 1,
+    "Tick": 0,
+    "RngState": 42,
+    "HeldActions": [],
+    "Generations": [0, 1, 1, 1, 1],
+    "Entities": [
+      {
+        "Id": 1,
+        "Generation": 1,
+        "Components": {
+          "Name": { "Value": "title" },
+          "Position": { "X": 16, "Y": 8 },
+          "Text": { "Value": "粘土引擎 · 中文文本", "Color": 4291572735, "Alpha": 1, "Scale": 2 },
+          "TextFont": { "Font": "cjk-sample", "WrapWidth": 0, "Align": 0, "LineSpacing": 0 }
+        }
+      },
+      {
+        "Id": 2,
+        "Generation": 1,
+        "Components": {
+          "Name": { "Value": "dialog" },
+          "Position": { "X": 16, "Y": 46 },
+          "Text": {
+            "Value": "你好，世界！这是 atlas 字体排版：CJK 断行含避头尾——标点不会孤悬行首，括号不会落单行尾。English words wrap at spaces.",
+            "Color": 4294967295,
+            "Alpha": 1,
+            "Scale": 1
+          },
+          "TextFont": { "Font": "cjk-sample", "WrapWidth": 280, "Align": 0, "LineSpacing": 2 }
+        }
+      },
+      {
+        "Id": 3,
+        "Generation": 1,
+        "Components": {
+          "Name": { "Value": "center" },
+          "Position": { "X": 16, "Y": 104 },
+          "Text": {
+            "Value": "居中对齐：度量全整数，跨平台逐像素一致",
+            "Color": 1724710911,
+            "Alpha": 1,
+            "Scale": 1
+          },
+          "TextFont": { "Font": "cjk-sample", "WrapWidth": 280, "Align": 1, "LineSpacing": 2 }
+        }
+      },
+      {
+        "Id": 4,
+        "Generation": 1,
+        "Components": {
+          "Name": { "Value": "right" },
+          "Position": { "X": 16, "Y": 132 },
+          "Text": { "Value": "右对齐 · 速通 485 tick", "Color": 1724710911, "Alpha": 1, "Scale": 1 },
+          "TextFont": { "Font": "cjk-sample", "WrapWidth": 280, "Align": 2, "LineSpacing": 2 }
+        }
+      }
+    ]
+  }
+}

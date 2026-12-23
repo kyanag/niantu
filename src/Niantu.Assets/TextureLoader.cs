@@ -59,4 +59,31 @@ public static class TextureLoader
         var textureName = name ?? Path.GetFileNameWithoutExtension(path);
         return Decode(File.ReadAllBytes(path), textureName);
     }
+
+    /// <summary>Recognised image file extensions (content decides the format; this is directory-scan hygiene).</summary>
+    internal static readonly string[] ImageExtensions =
+    {
+        ".png", ".bmp", ".tga", ".jpg", ".jpeg", ".gif", ".psd", ".hdr", ".pnm", ".dds", ".ktx"
+    };
+
+    /// <summary>
+    /// Loads every image in a directory as textures named after the file
+    /// (file-name order, so registration is deterministic). A missing
+    /// directory loads nothing and returns no names.
+    /// </summary>
+    public static List<string> LoadDir(string dir, TextureStore textures)
+    {
+        if (!Directory.Exists(dir)) return new List<string>();
+
+        var loaded = new List<string>();
+        foreach (var path in Directory.GetFiles(dir).OrderBy(path => path, StringComparer.Ordinal))
+        {
+            if (Array.IndexOf(ImageExtensions, Path.GetExtension(path).ToLowerInvariant()) < 0) continue;
+            var texture = LoadFile(path);
+            textures.Register(texture);
+            loaded.Add(texture.Name);
+        }
+
+        return loaded;
+    }
 }

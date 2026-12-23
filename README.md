@@ -286,6 +286,10 @@ dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- run --game n
 dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- describe --game niantu.games.sokoban --json
 dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- run --game niantu.games.platformer --ticks 600 --seed 0 --json
 
+# 中文文本：atlas 图集字体（fonts/ 挂载），场景实体挂 Text + TextFont 即出中文
+dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- run --scenario examples\cjk.scenario.json `
+  --ticks 0 --shot out\cjk.png --shot-scale 3 --json
+
 # 从快照恢复继续跑到 tick 200（最终哈希与不中断跑满 200 tick 相同）
 dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- run --from-snapshot out\snap.json `
   --ticks 200 --input examples\inputs.json --json
@@ -430,9 +434,12 @@ dotnet src\Niantu.Cli\bin\Debug\net10.0\niantu.dll new-game niantu.games.asteroi
 
 ## 已知限制（做游戏前需要知道）
 
-- **文本**：内置 8×8 ASCII 点阵字体，**暂无中文字形、无换行/断行排版**；中文文本、UI 框架
-  是当前最大缺口——直接影响视觉小说 / RPG 类游戏，
+- **文本**：两条路——内置 8×8 ASCII 点阵（调试/HUD）+ **atlas 中文文本**（`fonts/` 图集字体：
+  CJK 断行含避头尾、多行、左/中/右对齐；生成器 `tools/font-atlas.ps1` 离线出图集，
+  运行时零字体光栅化）。UI 框架是当前最大缺口——直接影响视觉小说 / RPG 类游戏，
   完整差距对照见 [docs/scope.md](docs/scope.md) 附录。
+- **宿主资产挂载**（工作目录，CLI / `niantu-play` / `niantu-debug` 同式）：
+  `textures/` 图像、`fonts/` 图集字体（`<名>.json` + 同名图）、`audio/<cue>.wav` 音效。
 - **音频**：播放 WAV（`audio/<cue>.wav`），暂无 OGG/MP3 等压缩格式。
 - **渲染**：CPU 光栅化 + SDL 呈现，默认逻辑视口 320×180（大小由场景给定，SDL 窗口整数缩放）。
 - **旋转/翻转是渲染层能力**：碰撞仍是轴对齐；遮挡剔除对旋转体保守跳过。

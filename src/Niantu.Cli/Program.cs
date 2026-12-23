@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Niantu.Abstractions;
+using Niantu.Assets;
 using Niantu.Core;
 using Niantu.Debug;
 using Niantu.Eval;
@@ -33,6 +34,28 @@ public sealed class CliFailure : Exception
 public static class Program
 {
     private const string Version = "2.0.0";
+
+    private static TextureStore? _assetsTextures;
+    private static FontStore? _assetsFonts;
+
+    /// <summary>
+    /// Host assets mounted from the working directory: `textures/` images and
+    /// `fonts/` atlas fonts. Loaded once, on first render.
+    /// </summary>
+    private static (TextureStore Textures, FontStore Fonts) Assets()
+    {
+        if (_assetsTextures is null || _assetsFonts is null)
+        {
+            var textures = new TextureStore();
+            var fonts = new FontStore();
+            TextureLoader.LoadDir("textures", textures);
+            FontLoader.LoadDir("fonts", fonts, textures);
+            _assetsTextures = textures;
+            _assetsFonts = fonts;
+        }
+
+        return (_assetsTextures, _assetsFonts);
+    }
 
     public static int Main(string[] args)
     {
@@ -322,8 +345,9 @@ public static class Program
             {
                 if (capturedFrames.Count < framesMax)
                 {
-                    var captureFrame = game.ExtractFrame(session.World);
-                    var captureRenderer = new SoftwareRenderer(captureFrame.Width, captureFrame.Height);
+                    var captureAssets = Assets();
+                    var captureFrame = game.ExtractFrame(session.World, captureAssets.Textures, captureAssets.Fonts);
+                    var captureRenderer = new SoftwareRenderer(captureFrame.Width, captureFrame.Height, captureAssets.Textures);
                     captureRenderer.Submit(captureFrame);
                     capturedFrames.Add(captureRenderer.Pixels.ToArray());
                     capturedTicks.Add(session.Tick);
@@ -352,12 +376,12 @@ public static class Program
         SoftwareRenderer? renderer = null;
         if (shotPath is not null || whatAtList.Count > 0 || whyNotVisible.Count > 0)
         {
-            frame = game.ExtractFrame(session.World);
+            frame = game.ExtractFrame(session.World, Assets().Textures, Assets().Fonts);
         }
 
         if (shotPath is not null || whatAtList.Count > 0)
         {
-            renderer = new SoftwareRenderer(frame!.Width, frame.Height);
+            renderer = new SoftwareRenderer(frame!.Width, frame.Height, Assets().Textures);
             renderer.Submit(frame);
             if (shotPath is not null)
             {
@@ -513,7 +537,7 @@ public static class Program
         if (framesOutPath is not null || sheetOutPath is not null)
         {
             output["frameCount"] = capturedFrames.Count;
-            var evidence = game.ExtractFrame(session.World);
+            var evidence = game.ExtractFrame(session.World, Assets().Textures, Assets().Fonts);
             if (framesOutPath is not null)
             {
                 try
@@ -701,12 +725,12 @@ public static class Program
         SoftwareRenderer? renderer = null;
         if (shotPath is not null || whyNotVisible.Count > 0)
         {
-            frame = game.ExtractFrame(session.World);
+            frame = game.ExtractFrame(session.World, Assets().Textures, Assets().Fonts);
         }
 
         if (shotPath is not null)
         {
-            renderer = new SoftwareRenderer(frame!.Width, frame.Height);
+            renderer = new SoftwareRenderer(frame!.Width, frame.Height, Assets().Textures);
             renderer.Submit(frame);
             try
             {
@@ -1336,7 +1360,8 @@ public static class Program
         }
 
         var game = gameId is null ? GameCatalog.Default : GameCatalog.Find(gameId);
-        var protocol = new DebugProtocol();
+        var observeAssets = Assets();
+        var protocol = new DebugProtocol { Textures = observeAssets.Textures, Fonts = observeAssets.Fonts };
         var requestId = 0;
 
         JsonElement Call(string method, string paramsJson)
@@ -1410,8 +1435,8 @@ public static class Program
                 game.CreateSchedule(),
                 SnapshotSerializer.FromJson(snapshotResult.GetProperty("snapshot").GetRawText()),
                 new InputScript());
-            var drawList = game.ExtractFrame(renderWorld);
-            var renderer = new SoftwareRenderer(drawList.Width, drawList.Height);
+            var drawList = game.ExtractFrame(renderWorld, observeAssets.Textures, observeAssets.Fonts);
+            var renderer = new SoftwareRenderer(drawList.Width, drawList.Height, observeAssets.Textures);
             renderer.Submit(drawList);
 
             if (json)

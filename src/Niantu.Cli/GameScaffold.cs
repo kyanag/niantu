@@ -207,6 +207,8 @@ public sealed class {pascal}Game : IGame
         catalog.Register(new VelocityCodec());
         catalog.Register(new {pascal}PawnCodec());
         catalog.Register(new {pascal}EnergyCodec());
+        catalog.Register(new TextCodec());
+        catalog.Register(new TextFontCodec());
         return catalog;
     }}
 
@@ -253,8 +255,8 @@ public sealed class {pascal}Game : IGame
         world.Set(entity, new {pascal}Energy {{ Value = 100 }});
     }}
 
-    public DrawList ExtractFrame(World world) =>
-        FrameExtractor.Extract(world, ViewportWidth, ViewportHeight, default);
+    public DrawList ExtractFrame(World world, TextureStore? textures = null, FontStore? fonts = null) =>
+        FrameExtractor.Extract(world, ViewportWidth, ViewportHeight, default, textures: textures, fonts: fonts);
 
     public VisibilityReport DiagnoseVisibility(World world, DrawList frame, string entityName) =>
         FrameExtractor.Diagnose(world, frame, entityName);

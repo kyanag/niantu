@@ -17,7 +17,8 @@ public sealed class DemoGameDescriptor : IGame
     public Schedule CreateSchedule(IReadOnlyList<string>? systems = null) =>
         systems is null ? DemoGame.CreateSchedule() : DemoGame.CreateSchedule(systems);
     public void Populate(World world) => DemoGame.Populate(world);
-    public DrawList ExtractFrame(World world) => DemoGame.ExtractFrame(world);
+    public DrawList ExtractFrame(World world, TextureStore? textures = null, FontStore? fonts = null) =>
+        DemoGame.ExtractFrame(world, textures, fonts);
     public VisibilityReport DiagnoseVisibility(World world, DrawList frame, string entityName) =>
         DemoGame.DiagnoseVisibility(world, frame, entityName);
     public Dictionary<string, object?> Summary(World world) => DemoGame.Summary(world);

@@ -72,6 +72,8 @@ public sealed class PlatformerGame : IGame
         catalog.Register(new PlatformerGoalCodec());
         catalog.Register(new PlatformerFoeCodec());
         catalog.Register(new PlatformerMoverCodec());
+        catalog.Register(new TextCodec());
+        catalog.Register(new TextFontCodec());
         return catalog;
     }
 
@@ -182,8 +184,8 @@ public sealed class PlatformerGame : IGame
         if (mover) world.Set(entity, new PlatformerMover { OriginY = moverOriginY, Range = 32f, Direction = -1f });
     }
 
-    public DrawList ExtractFrame(World world) =>
-        FrameExtractor.Extract(world, ViewportWidth, ViewportHeight, default);
+    public DrawList ExtractFrame(World world, TextureStore? textures = null, FontStore? fonts = null) =>
+        FrameExtractor.Extract(world, ViewportWidth, ViewportHeight, default, textures: textures, fonts: fonts);
 
     public VisibilityReport DiagnoseVisibility(World world, DrawList frame, string entityName) =>
         FrameExtractor.Diagnose(world, frame, entityName);
