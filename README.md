@@ -43,6 +43,7 @@ CosDegrees` 确定性三角（纯 `+−×÷` + IEEE 余数，替代平台 libm�
 "修完 bug 重跑 eval 变绿"即为完整工作流。
 
 完整设计和路线图见 [`docs/design.md`](docs/design.md)。
+引擎范围（目标游戏类型、做什么/不做什么）见 [`docs/scope.md`](docs/scope.md)。
 
 ## 稳定面（v1.0.0 起）
 
@@ -67,7 +68,7 @@ CosDegrees` 确定性三角（纯 `+−×÷` + IEEE 余数，替代平台 libm�
 
 ```powershell
 dotnet build Niantu.slnx
-dotnet run --project tests\Niantu.Tests\Niantu.Tests.csproj --no-build   # 实测 57/57 通过
+dotnet run --project tests\Niantu.Tests\Niantu.Tests.csproj --no-build   # 实测 64/64 通过
 ```
 
 下文把三个入口简写为（先在 PowerShell 会话里定义）：
