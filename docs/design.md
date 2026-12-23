@@ -206,7 +206,8 @@ contact(slime.alpha, {with: player})            # 碰撞
   渲染器只消费 draw list，不读取 `World`。
 - 示例的 `ExtractFrame(world)` 遍历所有带 `Name` 的存活实体，按顺序检查并产出 draw command 或
   `NotDrawn` 原因：`NoPosition`、`NoSize`、`NoSprite`、`Invisible`、`AlphaZero`、`ZeroSize`、
-  `Offscreen`；绘制命令按 `(Layer, EntityId)` 排序。
+  `Offscreen`；绘制命令按 `(Layer, SortKey, EntityId)` 排序（`SortKey` 来自 `YSort` 组件：
+  脚底 `Position.Y + Size.H` 或自定义 `Key`；无组件的精灵为 0，保持历史 `(Layer, EntityId)` 序）。
 - `SoftwareRenderer` 光栅化 draw list：RGBA 帧缓冲、简单 source-over alpha、实体 ID/名字 buffer
   （`what-at` 用）、无依赖 PNG 编码（zlib + CRC32）。示例开局含 `ghost`（`Sprite.Visible=false`）和
   `offscreen.sign`（在 320×180 视口外），用于演示 `why-not-visible`。
@@ -224,7 +225,7 @@ contact(slime.alpha, {with: player})            # 碰撞
   采样规则统一为"目标像素中心 + 最近邻"（对齐后的像素域），软件与 SDL 渲染器同式——
   整数对齐的纹理帧**逐像素一致**（已断言，含 GPU 后端）。图像解码在 `Niantu.Assets`（StbImageSharp，
   按内容识别格式）：PNG 全位面/灰度/16位/交错 + JPEG/BMP/TGA/GIF/PSD/HDR/PNM，解码产物统一为 0xRRGGBBAA。
-- 绘制顺序按 `(Layer, EntityId)`；不透明轴对齐命令做保守遮挡裁剪（原因码 `Occluded`；
+- 绘制顺序按 `(Layer, SortKey, EntityId)`（`SortKey` 见 `YSort` 组件）；不透明轴对齐命令做保守遮挡裁剪（原因码 `Occluded`；
   纹理与旋转体双向跳过）。相机、文本、纹理、瓦片、旋转/翻转已由标准库覆盖（§4.8/§4.9）。
 
 ### 4.7 补间（Tween 通道契约）

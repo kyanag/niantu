@@ -155,15 +155,24 @@ public static class FrameExtractor
                     : default;
             }
 
+            // Dynamic in-layer ordering is opt-in per entity (the YSort
+            // component); entities without it keep the historical key 0 and
+            // therefore the plain (Layer, EntityId) order.
+            var sortKey = 0f;
+            if (world.Catalog.FindByName("YSort") is not null && world.TryGet<YSort>(entity, out var ySort))
+                sortKey = ySort.Mode == 1 ? ySort.Key : position.Y + size.H;
+
             commands.Add(new DrawCommand(
                 entity.Id, name, sprite.Layer, bounds, sprite.Color, sprite.Alpha, textureName, source,
-                rotation, pivotX, pivotY, flipX, flipY));
+                rotation, pivotX, pivotY, flipX, flipY, sortKey));
         }
 
         commands.Sort(static (left, right) =>
         {
             var layer = left.Layer.CompareTo(right.Layer);
-            return layer != 0 ? layer : left.EntityId.CompareTo(right.EntityId);
+            if (layer != 0) return layer;
+            var key = left.SortKey.CompareTo(right.SortKey);
+            return key != 0 ? key : left.EntityId.CompareTo(right.EntityId);
         });
 
         // Occlusion culling: when a later opaque solid command fully covers an

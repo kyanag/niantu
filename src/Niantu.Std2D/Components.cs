@@ -248,3 +248,21 @@ public struct Flip
     public bool X;
     public bool Y;
 }
+
+/// <summary>
+/// Dynamic draw ordering inside a <see cref="Sprite.Layer"/>: instead of the
+/// plain EntityId order the sprite sorts by its feet (Position.Y + Size.H) or
+/// by a custom key. Ties break by EntityId, so the draw list stays a total
+/// order and frames stay deterministic. The typical use is top-down or
+/// beat-'em-up characters walking "around" each other. Entities without this
+/// component keep the historical key 0: draw order for old content is
+/// byte-for-byte unchanged.
+/// </summary>
+[Component("YSort")]
+public struct YSort
+{
+    /// <summary>0 = key is the bottom edge (Position.Y + Size.H); 1 = custom <see cref="Key"/>.</summary>
+    public byte Mode;
+    /// <summary>Custom sort key for <c>Mode = 1</c>: larger draws later (on top).</summary>
+    public float Key;
+}

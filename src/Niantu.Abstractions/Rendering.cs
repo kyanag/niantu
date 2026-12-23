@@ -21,6 +21,8 @@ public readonly record struct RectF(float X, float Y, float Width, float Height)
 /// Flips mirror the quad first (about its centre), then rotation applies --
 /// the pair (Rotation, FlipX) already spans every orientation; FlipY is a
 /// convenience for straight axis mirrors.
+/// SortKey is the per-command draw-order key inside Layer (see YSort); the
+/// draw list is ordered by (Layer, SortKey, EntityId).
 /// </summary>
 public readonly record struct DrawCommand(
     int EntityId,
@@ -35,7 +37,8 @@ public readonly record struct DrawCommand(
     float PivotX = 0f,
     float PivotY = 0f,
     bool FlipX = false,
-    bool FlipY = false)
+    bool FlipY = false,
+    float SortKey = 0f)
 {
     public bool Textured => Texture is not null;
 }

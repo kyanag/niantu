@@ -80,6 +80,7 @@ internal static class Program
             ("eval: bank diagnose finds flaky tasks, dead checks and duplicates", EvalBankDiagnose),
             ("textures: dds and ktx compressed containers decode", CompressedTextureDecode),
             ("rendering: occlusion culling preserves pixels and reports Occluded", OcclusionCulling),
+            ("rendering: y-sort orders the draw list deterministically", YSortOrdering),
             ("input: touch points and pressure reach the sim and survive snapshots", TouchChannel),
             ("math: simulation surface is transcendental-free with locked hashes", MathContract),
             ("debug: frame diff and replay batch tools", FrameDiffAndReplayBatch),
@@ -3293,6 +3294,57 @@ internal static class Program
             1,
             breakoutSession.Events.Events.Count(simEvent => simEvent.Type == "gameover"),
             "gameover fires exactly once");
+    }
+
+    private static void YSortOrdering()
+    {
+        var catalog = new ComponentCatalog();
+        catalog.Register(new PositionCodec());
+        catalog.Register(new SizeCodec());
+        catalog.Register(new SpriteCodec());
+        catalog.Register(new YSortCodec());
+        var world = new World(catalog);
+
+        // One layer, four ordering rules: feet sort (lower draws later), a
+        // custom key, the historical key-0 plane for entities without YSort,
+        // and EntityId tiebreaks for equal keys.
+        void Spawn(World target, string name, float x, float y, bool ySort, byte mode = 0, float key = 0f)
+        {
+            var entity = target.Create();
+            target.Set(entity, new Name { Value = name });
+            target.Set(entity, new Position { X = x, Y = y });
+            target.Set(entity, new Size { W = 4f, H = 4f });
+            target.Set(entity, new Sprite { Color = 0xFFFFFFFF, Layer = 0, Visible = true, Alpha = 1f });
+            if (ySort) target.Set(entity, new YSort { Mode = mode, Key = key });
+        }
+
+        // Staggered X keeps the sprites out of each other's occlusion shadow.
+        Spawn(world, "a.high", 8f, 0f, true);            // feet = 4
+        Spawn(world, "b.low", 24f, 20f, true);           // feet = 24, spawned before e -> draws first of the tie
+        Spawn(world, "c.custom", 0f, 0f, true, 1, -1f);  // custom key -1 -> drawn first
+        Spawn(world, "d.plain", 16f, 30f, false);        // no YSort -> key 0 (historical plane)
+        Spawn(world, "e.tie", 32f, 20f, true);           // feet = 24, ties with b
+
+        var order = string.Join(" ", FrameExtractor.Extract(world, 64, 48, default)
+            .Commands.Select(command => command.EntityName));
+        AssertEqual("c.custom d.plain a.high b.low e.tie", order,
+            "y-sort: custom keys, feet, historical plane and id tiebreaks");
+
+        // The historical contract: without any YSort the order stays
+        // (Layer, EntityId) no matter how the sprites sit in Y.
+        var plain = new World(catalog);
+        Spawn(plain, "p1", 0f, 40f, false);
+        Spawn(plain, "p2", 8f, 0f, false);
+        var plainOrder = string.Join(" ", FrameExtractor.Extract(plain, 64, 48, default)
+            .Commands.Select(command => command.EntityName));
+        AssertEqual("p1 p2", plainOrder, "no y-sort keeps entity-id order");
+
+        // YSort is snapshot state: the order survives export/import.
+        var resumed = new World(catalog);
+        resumed.ImportState(world.ExportState(tick: 7, rngState: 0));
+        var resumedOrder = string.Join(" ", FrameExtractor.Extract(resumed, 64, 48, default)
+            .Commands.Select(command => command.EntityName));
+        AssertEqual(order, resumedOrder, "y-sort order survives snapshots");
     }
 
     private static void TouchChannel()
