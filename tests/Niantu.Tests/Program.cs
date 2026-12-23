@@ -88,6 +88,7 @@ internal static class Program
             ("scaffold: new-game writes files and registers the game", GameScaffolding),
             ("observe: frame capture and sprite sheet never change the hash", FrameEvidence),
             ("observe: event timeline regroups events into causal chains", EventTimeline),
+            ("observe: the debug-protocol panel never changes the hash", ObservePanel),
             ("architecture: simulation layers never reference host layers", LayerBoundaries)
         };
 
@@ -2787,6 +2788,30 @@ internal static class Program
         {
             Directory.Delete(dir, recursive: true);
         }
+    }
+
+    private static void ObservePanel()
+    {
+        var run = RunCli("run", "--game", "niantu.demo.slimes", "--seed", "42", "--ticks", "60", "--json");
+        AssertEqual(0, run.ExitCode, "reference run succeeds");
+        var observe = RunCli("observe", "--game", "niantu.demo.slimes", "--seed", "42",
+            "--ticks", "60", "--every", "20", "--columns", "40", "--json");
+        AssertEqual(0, observe.ExitCode, "observe runs");
+
+        using var runDoc = JsonDocument.Parse(run.StdOut);
+        using var observeDoc = JsonDocument.Parse(observe.StdOut);
+        AssertEqual(
+            runDoc.RootElement.GetProperty("finalHash").GetString(),
+            observeDoc.RootElement.GetProperty("finalHash").GetString(),
+            "observation through the protocol never changes the hash");
+
+        var panels = observeDoc.RootElement.GetProperty("panels");
+        AssertEqual(3, panels.GetArrayLength(), "one panel every 20 ticks");
+        var first = panels[0];
+        AssertEqual(20, first.GetProperty("tick").GetInt32(), "first panel at the interval");
+        Assert(
+            first.GetProperty("summary").GetString()!.Contains("tick=20"),
+            "panel carries the one-line summary");
     }
 
     private static void LayerBoundaries()

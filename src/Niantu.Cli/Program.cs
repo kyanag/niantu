@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Niantu.Abstractions;
 using Niantu.Core;
+using Niantu.Debug;
 using Niantu.Eval;
 using Niantu.Games;
 using Niantu.Headless;
@@ -65,8 +66,9 @@ public static class Program
                 "describe" => DescribeCommand(args, jsonRequested),
                 "eval" => EvalCommand(args, jsonRequested),
                 "new-game" => NewGameCommand(args, jsonRequested),
+                "observe" => ObserveCommand(args, jsonRequested),
                 _ => throw new CliUsageException(
-                    $"unknown command '{args[0]}'; known commands: run, replay, events, describe, eval, new-game, help")
+                    $"unknown command '{args[0]}'; known commands: run, replay, events, describe, eval, new-game, observe, help")
             };
         }
         catch (CliUsageException exception)
@@ -1279,6 +1281,204 @@ public static class Program
         return 0;
     }
 
+    private static int ObserveCommand(string[] args, bool jsonRequested)
+    {
+        // Read-only observation panel -- a client of the debug protocol (scope
+        // keeps editor-adjacent tooling on this surface only). It drives
+        // debug/start -> debug/continue -> debug/events -> debug/snapshot and
+        // prints frame + summary + fresh events as they come; the simulation
+        // never sees it (same run, same hash as `run`).
+        string? gameId = null;
+        var seed = 42UL;
+        var ticks = 120;
+        var every = 30;
+        var columns = 80;
+        var delayMs = 0;
+        var ansi = false;
+        var json = jsonRequested;
+
+        for (var i = 1; i < args.Length; i++)
+        {
+            var option = args[i];
+            switch (option)
+            {
+                case "--json":
+                    json = true;
+                    break;
+                case "--game":
+                    gameId = Value(args, ref i, option);
+                    break;
+                case "--seed":
+                    seed = ParseUlong(Value(args, ref i, option), option);
+                    break;
+                case "--ticks":
+                    ticks = ParseInt(Value(args, ref i, option), option, minimum: 1);
+                    break;
+                case "--every":
+                    every = ParseInt(Value(args, ref i, option), option, minimum: 1);
+                    break;
+                case "--columns":
+                    columns = ParseInt(Value(args, ref i, option), option, minimum: 16);
+                    break;
+                case "--delay":
+                    delayMs = ParseInt(Value(args, ref i, option), option, minimum: 0);
+                    break;
+                case "--ansi":
+                    ansi = true;
+                    break;
+                case "-h":
+                case "--help":
+                    PrintObserveHelp();
+                    return 0;
+                default:
+                    throw new CliUsageException($"unknown option '{option}' for 'observe'");
+            }
+        }
+
+        var game = gameId is null ? GameCatalog.Default : GameCatalog.Find(gameId);
+        var protocol = new DebugProtocol();
+        var requestId = 0;
+
+        JsonElement Call(string method, string paramsJson)
+        {
+            requestId++;
+            var response = protocol.HandleLine(
+                "{\"jsonrpc\":\"2.0\",\"id\":" + requestId + ",\"method\":\"" + method +
+                "\",\"params\":" + paramsJson + "}");
+            using var document = JsonDocument.Parse(response!);
+            var root = document.RootElement;
+            if (root.TryGetProperty("error", out var error))
+            {
+                throw new CliFailure(
+                    "debug_error",
+                    method + ": " +
+                    (error.TryGetProperty("message", out var message) ? message.GetString() : "unknown error"));
+            }
+            return root.GetProperty("result").Clone();
+        }
+
+        Call("debug/start", "{\"gameId\":\"" + game.Id + "\",\"seed\":" + seed + "}");
+
+        if (!json)
+        {
+            Console.WriteLine(
+                $"observe: {game.Id} seed={seed} ticks={ticks} every={every} " +
+                "(read-only debug-protocol client)");
+        }
+
+        var panels = new List<object?>();
+        var lastEventTick = -1;
+        var finalSummary = string.Empty;
+        var finalHash = string.Empty;
+        var target = Math.Min(every, ticks);
+        while (true)
+        {
+            var state = Call("debug/continue", "{\"untilTick\":" + target + "}");
+            var tick = state.GetProperty("tick").GetInt32();
+            var summary = state.GetProperty("summary").GetString()!;
+            finalSummary = summary;
+            finalHash = state.GetProperty("hash").GetString()!;
+
+            // Events since the previous panel (client-side filtering: the
+            // client only reads).
+            var eventList = Call("debug/events", "{\"limit\":512}");
+            var freshEvents = new List<object?>();
+            foreach (var item in eventList.EnumerateArray())
+            {
+                var eventTick = item.GetProperty("tick").GetInt32();
+                if (eventTick <= lastEventTick) continue;
+                freshEvents.Add(new Dictionary<string, object?>
+                {
+                    ["tick"] = eventTick,
+                    ["type"] = item.GetProperty("type").GetString(),
+                    ["source"] = item.GetProperty("source").GetString()
+                });
+            }
+            if (eventList.GetArrayLength() > 0)
+            {
+                lastEventTick = Math.Max(
+                    lastEventTick,
+                    eventList[eventList.GetArrayLength() - 1].GetProperty("tick").GetInt32());
+            }
+
+            // The frame round-trips through debug/snapshot: the panel renders
+            // from a restored copy and never holds the live world.
+            var snapshotResult = Call("debug/snapshot", "{}");
+            var renderWorld = game.CreateWorld();
+            HeadlessSession.FromSnapshot(
+                renderWorld,
+                game.CreateSchedule(),
+                SnapshotSerializer.FromJson(snapshotResult.GetProperty("snapshot").GetRawText()),
+                new InputScript());
+            var drawList = game.ExtractFrame(renderWorld);
+            var renderer = new SoftwareRenderer(drawList.Width, drawList.Height);
+            renderer.Submit(drawList);
+
+            if (json)
+            {
+                panels.Add(new Dictionary<string, object?>
+                {
+                    ["tick"] = tick,
+                    ["summary"] = summary,
+                    ["events"] = freshEvents
+                });
+            }
+            else
+            {
+                Console.WriteLine();
+                Console.Write(TextFrame.Compose(
+                    renderer.Pixels.ToArray(), drawList.Width, drawList.Height, columns, ansi));
+                Console.WriteLine(summary);
+                foreach (var fresh in freshEvents)
+                {
+                    var entry = (Dictionary<string, object?>)fresh!;
+                    Console.WriteLine($"  [{entry["tick"]}] {entry["type"]} {entry["source"]}");
+                }
+            }
+
+            if (delayMs > 0) Thread.Sleep(delayMs);
+            if (target >= ticks) break;
+            target = Math.Min(target + every, ticks);
+        }
+
+        if (json)
+        {
+            WriteJson(new Dictionary<string, object?>
+            {
+                ["ok"] = true,
+                ["game"] = game.Id,
+                ["seed"] = seed,
+                ["ticks"] = ticks,
+                ["every"] = every,
+                ["panels"] = panels,
+                ["finalHash"] = finalHash
+            });
+        }
+        else
+        {
+            Console.WriteLine("final: " + finalSummary);
+        }
+
+        return 0;
+    }
+
+    private static void PrintObserveHelp()
+    {
+        Console.WriteLine("usage: niantu observe [--game id] [--seed n] [--ticks n] [--every n]");
+        Console.WriteLine("                       [--columns n] [--ansi] [--delay ms] [--json]");
+        Console.WriteLine();
+        Console.WriteLine("  Read-only observation panel: frames as text art, the one-line summary and");
+        Console.WriteLine("  fresh events, printed as the run advances. A client of the debug protocol");
+        Console.WriteLine("  (debug/start/continue/events/snapshot) -- it never touches simulation");
+        Console.WriteLine("  state and produces the same hash as `run`.");
+        Console.WriteLine();
+        Console.WriteLine("  --every N     panel interval in ticks (default 30)");
+        Console.WriteLine("  --columns N   text frame width in characters (default 80)");
+        Console.WriteLine("  --ansi        truecolor frames (plain luminance ramp without it)");
+        Console.WriteLine("  --delay ms    pause between panels for live watching");
+        Console.WriteLine("  --json        machine output: panels with tick/summary/events + finalHash");
+    }
+
     private static string FormatValue(object? value) =>
         Convert.ToString(value, CultureInfo.InvariantCulture) ?? "null";
 
@@ -1633,6 +1833,7 @@ public static class Program
         Console.WriteLine("  describe  list components, fields, resources, systems and actions");
         Console.WriteLine("  eval      grade agent evaluation tasks against the current build");
         Console.WriteLine("  new-game  scaffold a new game (Components/Systems/Game + registry entry)");
+        Console.WriteLine("  observe   read-only observation panel (frame/state/events via the debug protocol)");
         Console.WriteLine("  help      show this text");
         Console.WriteLine();
         Console.WriteLine("Global/agent conventions:");
