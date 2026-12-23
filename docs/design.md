@@ -4,15 +4,16 @@
 >
 > 状态（2026-12-21）：M0/M1 无窗口垂直切片已落地，M2 第一步（SDL3 平台适配器尖刺）已落地，
 > M3（source generator、零反射、常驻调试服务 + MCP、崩溃包）已落地，
-> M4 标准库第一片（碰撞/空间哈希/瓦片/相机/动画）与评测任务集（可配置场景 + `niantu eval` + 30 任务）已落地，
+> M4 标准库第一片（碰撞/空间哈希/瓦片/相机/动画）与评测任务集（可配置场景 + `niantu eval` + 36 任务）已落地，
 > 文本命令（内置点阵字体）与音频命令（`PlayCue` 管道 + SDL3 WAV 后端）已落地，
 > 纹理与精灵表（`Niantu.Assets` 多格式图像解码 + 双渲染器最近邻采样逐像素一致）已落地。
+> 补间（7 通道 + 10 种缓动）、旋转/翻转（SAT 统一软件光栅化）与 Tiled 薄导入（含翻转 tile→D4 朝向）已落地，契约见 §4.7–§4.9。
 > 项目位于 `F:\projects\Niantu\`。
 >
 > 已实现且通过测试：固定步长 tick、World/ECS、组件 schema（**Roslyn source generator 生成**）、
 > 确定性 RNG、JSON 快照与 FNV-1a 状态哈希（规范字节有冻结测试）、输入脚本回放、watch 停止条件、
 > `--get` 路径查询、事件因果链（`why-died`）、不可变 draw list、软件参考渲染器（PNG + 实体 ID buffer）、
-> `run` / `replay` / `events` / `describe` / `eval` 五个 CLI 命令、一个可玩的 headless 示例游戏和 53 个自测。
+> `run` / `replay` / `events` / `describe` / `eval` 五个 CLI 命令、一个可玩的 headless 示例游戏和 64 个自测。
 > M2：SDL3 窗口 + 键盘/手柄动作映射（`ActionMap`）+ 固定 tick 循环（`TickClock`）+ 窗口宿主
 > `niantu-play`（实时输入按生效 tick 录制为回放文件，`niantu replay` 校验同哈希）+
 > `Sdl3Renderer` 消费同一 draw list 并与 `SoftwareRenderer` 帧级对齐（读回像素断言）；
@@ -20,7 +21,7 @@
 > M3：`Niantu.CodeGen` 为 `[Component]` struct 生成规范 JSON 编解码器、schema 与字段访问器；
 > 快照信封、资源、DTO、运行时输出全部去反射；重构前后快照字节/哈希逐字节一致；
 > AOT 发布全链路 0 条 IL/裁剪警告；AOT 发布与验证已完成（2026-12-22，AOT 与 JIT 哈希/快照/输出逐字节一致）。
-> 调试服务 `niantu-debug`：stdio JSON-RPC 2.0 + MCP 工具层（19 工具）+ 崩溃包（快照 + 输入 + 事件链 + 版本）。
+> 调试服务 `niantu-debug`：stdio JSON-RPC 2.0 + MCP 工具层（21 工具）+ 崩溃包（快照 + 输入 + 事件链 + 版本）。
 >
 > 尚未实现（见 §8）：高级表现层（粒子已有生命周期系统；更丰富的特效类待扩）、wasm/浏览器后端、编辑器。
 
@@ -52,6 +53,12 @@ AI 写游戏代码通常不缺语法能力，缺的是观察和验证手段。�
 - **不做**：fork/魔改 Godot、LÖVE、Defold；不在 Bevy 上包一层；v0 不追求可视化编辑器、移动端、复杂物理和高级着色器。
   编辑器将来也只是协议的一个客户端。
 - **热重载不是依赖**：靠确定性快照恢复 + 快速重启即可。
+- **交付形态（B 派路线，2026-12-23 决策）**：目标形态是"**游戏是独立项目，引擎是引用的库**"——
+  code-first、无编辑器、游戏方拥有 `main()`。判断依据：AI 时代"自建工具/管线/基础设施"的成本被
+  coding agent 大幅压缩，而确定性、可查询、可复现、可验证的价值上升——B 派的短板（无编辑器、
+  工具自负）不再是决定性差距，长板（代码即内容、结构清晰、天然可测试）恰是 agent 最需要的。
+  当前交付形态是**过渡态**：游戏在引擎仓库内经 `niantu new-game` 生成、编译期注册进 `GameCatalog`
+  并编进宿主二进制（零反射 / NativeAOT 契约的连带结果）；迁移三件事见 §8.2。
 
 ## 3. 架构总览
 
@@ -109,8 +116,10 @@ AI 写游戏代码通常不缺语法能力，缺的是观察和验证手段。�
 6. 事件日志、draw list 等诊断数据**不进入**模拟状态哈希；只有影响未来模拟的状态参与哈希。
 
 7. **模拟数学面合同**（M8，机械执法）：模拟代码（`Core`/`Std2D`/`Headless`/`Input`/`Demo`/`Games`）
-   只允许整数运算、`+ - * /`、`Sqrt`（IEEE-754 精确舍入）与 `Min`/`Max`/`Clamp`/`Floor`/`Abs` 这类
-   逐位可移植操作；**禁止平台 transcendentals**（`Sin`/`Cos`/`Atan2`/`Pow`/`Log` 等——libm 逐平台不同）。
+   只允许整数运算、`+ - * /`、`Sqrt`（IEEE-754 精确舍入）、`Min`/`Max`/`Clamp`/`Floor`/`Abs` 这类
+   逐位可移植操作，以及 `SimMath` 自带的确定性超越函数实现（`SinDegrees`/`CosDegrees`：度数域象限折叠 +
+   多项式，纯 `+ - * /` + IEEE 余数、逐位可移植）；**禁止平台 transcendentals**（`Sin`/`Cos`/`Atan2`/`Pow`/`Log`
+   等——libm 逐平台不同）。
    测试 `math: simulation surface is transcendental-free with locked hashes` 扫描源码执法（确需例外的行
    标 `// math-contract: allow`），并锁定跨平台哈希语料——CI 的 Windows/Linux 同跑同断言即"同哈希合同"的持续验证。
 
@@ -176,7 +185,8 @@ contact(slime.alpha, {with: player})            # 碰撞
 ### 4.6 Draw list、可见性原因与软件参考渲染器
 
 - 渲染契约在 `Niantu.Abstractions.Rendering`：`DrawList(Width, Height, Commands, NotDrawn)`；
-  `DrawCommand(EntityId, EntityName, Layer, Bounds, Color, Alpha)`，颜色 `0xRRGGBBAA`。
+  `DrawCommand(EntityId, EntityName, Layer, Bounds, Color, Alpha)`，颜色 `0xRRGGBBAA`，
+  可选 `Texture`/`Source`/`Rotation`/`PivotX`/`PivotY`/`FlipX`/`FlipY`（见 §4.8/§4.9）。
   渲染器只消费 draw list，不读取 `World`。
 - 示例的 `ExtractFrame(world)` 遍历所有带 `Name` 的存活实体，按顺序检查并产出 draw command 或
   `NotDrawn` 原因：`NoPosition`、`NoSize`、`NoSprite`、`Invisible`、`AlphaZero`、`ZeroSize`、
@@ -184,7 +194,8 @@ contact(slime.alpha, {with: player})            # 碰撞
 - `SoftwareRenderer` 光栅化 draw list：RGBA 帧缓冲、简单 source-over alpha、实体 ID/名字 buffer
   （`what-at` 用）、无依赖 PNG 编码（zlib + CRC32）。示例开局含 `ghost`（`Sprite.Visible=false`）和
   `offscreen.sign`（在 320×180 视口外），用于演示 `why-not-visible`。
-- `RecordingRenderer` 只保存帧，供测试/后续断言使用。SDL3 GPU renderer 未来消费完全相同的 draw list。
+- `RecordingRenderer` 只保存帧，供测试/后续断言使用。`Sdl3Renderer` 消费完全相同的 draw list
+  （经共享软件光栅化呈现，见 §4.9）。
 - **文本命令**：draw list 另有 `TextCommand`（实体 id、文本、bounds、颜色、透明度、缩放），来自 `Text`
   组件的文本提取路径（无需 Size/Sprite；原因码 `EmptyText`/`InvalidScale`/`AlphaZero`/`Invisible`/`Offscreen`）。
   字形由 `Niantu.Abstractions.BitmapFont`（内置 8×8 公有领域点阵字体，行字节 LSB-left）展开为像素横条矩形；
@@ -197,7 +208,59 @@ contact(slime.alpha, {with: player})            # 碰撞
   采样规则统一为"目标像素中心 + 最近邻"（对齐后的像素域），软件与 SDL 渲染器同式——
   整数对齐的纹理帧**逐像素一致**（已断言，含 GPU 后端）。图像解码在 `Niantu.Assets`（StbImageSharp，
   按内容识别格式）：PNG 全位面/灰度/16位/交错 + JPEG/BMP/TGA/GIF/PSD/HDR/PNM，解码产物统一为 0xRRGGBBAA。
-- 绘制顺序目前只有 Layer + EntityId，没有遮挡裁剪；相机、文本、纹理已由标准库覆盖。
+- 绘制顺序按 `(Layer, EntityId)`；不透明轴对齐命令做保守遮挡裁剪（原因码 `Occluded`；
+  纹理与旋转体双向跳过）。相机、文本、纹理、瓦片、旋转/翻转已由标准库覆盖（§4.8/§4.9）。
+
+### 4.7 补间（Tween 通道契约）
+
+- **每通道一个组件**：`TweenX/Y/W/H/Alpha/Color/Rotation`，同构字段
+  `From/To/Duration/Delay/Elapsed/Easing/Mode/Finished`（字段序即规范快照序，`TweenColor` 端点为 uint）。
+  并行补间（移动+淡出、缩放+旋转）就是同实体挂多个通道；串行/编排由游戏系统在 `tween.finished` 后接力。
+- `TweenSystem`（system 名 `tween`）按注册 opt-in：只遍历已注册的通道组件；写目标组件
+  （`Position`/`Size`/`Sprite.Alpha`/`Sprite.Color`/`Rotation.Degrees`）。
+- **值语义**：普通线性插值，端点精确吸附（Once 完成时值 == `To`，不归一化）。角度补间不绕圈——
+  连续旋转写 `To = From + 360`（一整圈）；`Sprite.Alpha` 应用时钳制 0..1；颜色四字节独立插值
+  （中点四舍五入到整字节）。`Tweens` 门面（`MoveTo/MoveBy/FadeTo/SizeTo/SpinTo/SpinBy/ColorTo/Stop`）
+  自动取当前值为 `From`，中段改目标即从当前值续接。
+- **缓动白名单**（`TweenEase`，10 种，全多项式，Apply(e,0)≡0、Apply(e,1)≡1 精确）：
+  Linear、Smoothstep、QuadIn/Out/InOut、CubicIn/Out/InOut、BackOut（过冲）、BounceOut。
+  sin 类缓动（Elastic）因数学面合同（§3.1 第 7 条）明确不做。
+- **模式**（`TweenMode`）：Once（置 `Finished`）、Loop（取模重启）、Yoyo（三角波往返，无状态）。
+  `Duration <= 0` 视为立即完成。
+- 补间态是快照状态（回放一致）；`tween.finished` 事件（source=实体名，data: `channel`/`to`，
+  颜色目标为 `0xRRGGBBAA` 文本）是诊断输出不进哈希。规范字段序有冻结测试。
+
+### 4.8 瓦片、图集与 Tiled 导入契约
+
+- **字节值约定**：`TilemapData` 值 `0=空、非 0=实心`（碰撞语义，`Collision.AabbTilemap` 直接可用）；
+  渲染侧 `值-1 = 图集 local id`（`ToTileBytes` 产出 `local id + 1`，超 254 明确报错）。
+- **渲染元数据在 Abstractions，不进快照**：`TilesetAtlas`（纹理名 + 列数 + tile 尺寸 + margin/spacing，
+  `SourceRect(localId)`）；`TileOrientations`（每格 `TileOrientation(Quarters, FlipX, FlipY)`，
+  转 0..3 个 90° + 轴翻转的完整 D4 朝向集）。
+- **瓦片渲染直通**（`FrameExtractor.Extract(..., tiles, tileset, orientations, tileColor, tileLayer)`）：
+  相机剔除后每个可见 tile 一条 draw command（零实体开销），像素命名 `tile.X.Y`（EntityId 0，
+  `what-at`/遮挡消息可定位到格子）。
+- **Tiled 薄导入**（`Niantu.Assets.TiledMap`）：正交地图、方形 tile、单 tileset（内嵌或外部 .tsx）、
+  有限网格；图层 CSV 或 base64（uncompressed/zlib/gzip）；object 层转生成表。越界即报错（多 tileset、
+  无限地图、非正交/方形、hex 旋转标志、XML 逐 cell 格式）。
+- **翻转标志 → D4 朝向映射**（TMX 语义：对角翻转先，然后水平/垂直；打包 H=1/V=2/D=4）：
+  H→左右镜像、V→上下镜像、H+V→180°、D→270°+翻X（转置）、D+H→90°、D+V→270°、D+H+V→90°+翻X。
+  映射表由 8 态测试锁定；翻转只影响纹理采样，纯色 tile 翻转无视觉差异。
+
+### 4.9 旋转与翻转（渲染层变换契约）
+
+- `Rotation` 组件（`Degrees` + `PivotX/PivotY` 中心像素偏移枢轴，全零=绕中心）与 `Flip` 组件
+  （`X`/`Y` 轴镜像，透传 `DrawCommand.FlipX/FlipY`）是**呈现层**能力；
+  游戏逻辑建议向量制（朝向/速度），需要角度数学时用 `SimMath.SinDegrees/CosDegrees`（确定性）。
+  碰撞仍是轴对齐的（AABB/圆/瓦片）；翻转不改 bounds，遮挡剔除照常参与。
+- `DrawCommand` 变换语义：**先镜像（FlipX/FlipY 关于自身中心），再绕枢轴顺时针旋转（Y-down）**。
+  `Rotation % 360 == 0` 走原轴对齐快路径（golden 帧零漂移）。
+- **像素覆盖**：旋转四边形与像素方块的严格正重叠（SAT 四轴）；θ=0 时数学上严格退化为
+  Floor/Ceiling 规则。**纹理采样**：像素中心 → 逆旋转 → 去镜像 → 源矩形最近邻（clamp）。
+- **逐像素一致由构造保证**：`Sdl3Renderer` 委托共享的 `SoftwareRenderer` 光栅化整帧后上传离屏纹理、
+  SDL 只负责 letterbox 放大呈现。不使用 `SDL_RenderTextureRotated`——GPU 采样规则无法与软件规则
+  逐像素对齐。读回断言验证的是上传/呈现链路。
+- 遮挡剔除对旋转体双向跳过（轴对齐 `Covers` 测试不适用，保守保像素）；旋转/翻转像素照常进 ID buffer。
 
 ## 5. 已落地项目结构
 
@@ -209,15 +272,19 @@ Niantu/
   examples/inputs.json           示例输入脚本（收集第一颗宝石并躲避）
   examples/keymap.json           示例输入映射（键/手柄按钮/手柄轴 → 动作，含阈值迟滞）
   src/
-    Niantu.Abstractions/         IPlatform, IInputSource, IAudio, IFileSystem, IRenderer + DrawList DTO
-    Niantu.Assets/               资产管线：TextureLoader（StbImageSharp 图像解码，PNG/JPEG/BMP/TGA/GIF/PSD/HDR/PNM）
+    Niantu.Abstractions/         IPlatform, IInputSource, IAudio, IFileSystem, IRenderer + DrawList DTO、
+                                 BitmapFont、TextureStore/TextureData、TilesetAtlas、TileOrientations
+    Niantu.Assets/               资产管线：TextureLoader（StbImageSharp 图像解码，PNG/JPEG/BMP/TGA/GIF/PSD/HDR/PNM）；
+                                 TiledMap（轻量 .tmx 导入：csv/base64 图层、外部 .tsx、object 层、翻转→D4 朝向）
     Niantu.Core/                 Entity, World, ComponentCatalog, Schedule, InputState, SimRng,
-                                 EventTrace, SimMath, WatchExpression, SnapshotSerializer（手写规范 JSON）,
-                                 IComponentCodec<T>, IResourceCodec<T>
+                                 EventTrace, SimMath（确定性 SinDegrees/CosDegrees）, WatchExpression,
+                                 SnapshotSerializer（手写规范 JSON）, IComponentCodec<T>, IResourceCodec<T>
     Niantu.CodeGen/              Roslyn source generator：[Component] struct → 编解码器/schema/字段访问器
-    Niantu.Std2D/                通用 2D 标准库：Position/Size/Sprite/Velocity/Camera/Animator、
+    Niantu.Std2D/                通用 2D 标准库：Position/Size/Sprite/Velocity/Camera/Animator/Text/TextureRef/
+                                 Rotation/Flip/TweenX/Y/W/H/Alpha/Color/Rotation、
                                  Collision（AABB/圆/瓦片 + 最小推出）、SpatialHash、TilemapData（资源 + codec）、
-                                 FrameExtractor（相机 + 不可见原因）、MovementSystem/AnimationSystem
+                                 FrameExtractor（相机 + 瓦片直通 + 旋转/翻转 + 不可见原因）、
+                                 MovementSystem/AnimationSystem/ParticleSystem/TweenSystem（Tweens/TweenEase/TweenMode 补间面）
     Niantu.Headless/             NullPlatform, SystemFileSystem, RecordingRenderer, SoftwareRenderer + PNG,
                                  InputScript, InputRecorder, HeadlessSession, RunOptions/RunResult, ReplayFile,
                                  JsonOutput + NiantuJsonContext（STJ source-gen）
@@ -231,7 +298,7 @@ Niantu/
     Niantu.Eval/                  评测任务：TaskSpec（任务 JSON）+ TaskGrader（answer/behavior 判分）
     Niantu.Cli/                   可执行文件 `niantu`：run（含 --scenario）/ replay / describe / eval
   tests/
-    Niantu.Tests/                控制台测试程序（53 个自测；SDL 用例无显示环境时跳过）
+    Niantu.Tests/                控制台测试程序（64 个自测；SDL 用例无显示环境时跳过）
   examples/
     inputs.json / scenario.json / keymap.json
   tasks/                         自带评测任务集（9 个）+ answers.sample.json + scenarios/ + fixtures/
@@ -283,7 +350,7 @@ niantu replay <replay.json> [--json] [--shot FILE.png] [--get PATH]... [--why-no
 ### 5.3 窗口宿主约定（`niantu-play`）
 
 ```
-niantu-play [--seed N] [--ticks N] [--record FILE] [--snapshot-out FILE] [--scale N]
+niantu-play [--game ID] [--seed N] [--ticks N] [--record FILE] [--snapshot-out FILE] [--scale N]
             [--map FILE] [--no-vsync] [--turbo] [--hidden] [--headless] [--title TEXT] [--json]
 ```
 
@@ -323,10 +390,10 @@ niantu-play [--seed N] [--ticks N] [--record FILE] [--snapshot-out FILE] [--scal
   评"怎么调的"而不只是"答了什么"：工具覆盖、顺序、调用预算、结论值。答案文件：`{ "answers": { "<id>": value } }`。
 - **退出码**：全过 `0`，否则 `1`；`--json` 输出每任务 `expected` / `actual` / `status`
   （`passed` / `failed` / `unanswered` / `error`）。
-- 自带 `tasks/`：6 个 answer 任务（死亡 tick、死亡因果链、ghost/offscreen 不可见原因、像素归属、
-  带输入血量）+ 4 个 behavior 任务（哈希回归锁定、回放复现验证、性能预算 `perf-tick-budget`、
-  `behavior-fix-ghost`——场景故意带 ZeroSize bug，修复前 FAIL 即为题面）
-  + 1 个 session 任务（`session-debug-ghost`：调试轨迹的工具覆盖/顺序/调用预算/结论值）。
+- 自带 `tasks/`：12 个 answer 任务（死亡 tick、死亡因果链、ghost/offscreen 不可见原因、像素归属、
+  带输入血量、Breakout/Sokoban 玩法值等）+ 21 个 behavior 任务（哈希回归锁定、回放复现验证、性能预算 `perf-tick-budget`、
+  3 个故意留 bug 的修复题 `behavior-fix-ghost`（场景故意带 ZeroSize bug）/`behavior-fix-breakout-velocity`/`behavior-fix-sokoban-box`，修复前 FAIL 即为题面）
+  + 3 个 session 任务（`session-debug-ghost` 等：调试轨迹的工具覆盖/顺序/调用预算/结论值）。
 - **实测记录（2026-12-22）**：黑盒评测 agent 仅凭 `niantu` CLI + `niantu-debug` 协议完成闭环——
   6 道 answer 题全对、修复 `behavior-fix-ghost` 后 `niantu eval` 9/9 全绿。暴露并已修复的问题：
   ① `--why-died --json` / `--trace --json` 序列化崩溃（M3 去反射后的真回归，事件现走字典化输出）；
@@ -347,7 +414,7 @@ niantu-play [--seed N] [--ticks N] [--record FILE] [--snapshot-out FILE] [--scal
   `what-at`、`frame-stats`、`snapshot`、`restore`、`replay`、`crash-bundle`、`sessions`、`close`。
   `start`/`restore` 会创建/切换会话（`start {"sessionId":"s2"}` 开新会话）；`close` 后再访问返回
   `unknown_session`。参数与 CLI 同名同义（如 `untilTick` 是绝对目标 tick）。
-- **MCP 层**：`initialize` / `tools/list` / `tools/call` / `ping`；19 个工具一一映射 `debug/*` 方法。
+- **MCP 层**：`initialize` / `tools/list` / `tools/call` / `ping`；21 个工具一一映射 `debug/*` 方法。
   工具错误按 MCP 约定返回 `isError: true` + 文本载荷（内含稳定错误码），不是协议错误；
   协议错误走 JSON-RPC 标准码（-32700/-32600/-32601/-32602）+ `-32000` 应用错误
   （`error.data.code`：`no_session`、`query_failed`、`invalid_expression`、`invalid_params`、
@@ -366,6 +433,9 @@ niantu-play [--seed N] [--ticks N] [--record FILE] [--snapshot-out FILE] [--scal
   与 CLI 共享同一套语义与哈希（有自测锁定）。
 
 ## 6. 快速开始
+
+> 新手入门导览（**做 / 修 / 查一个游戏**，一条命令一小节）见根目录 [README](../README.md)
+> 「快速开始：做 / 修 / 查一个游戏」；本节是设计文档内的命令速览。
 
 在 `F:\projects\Niantu` 下（PowerShell）：
 
@@ -406,7 +476,7 @@ dotnet run --project src\Niantu.Play\Niantu.Play.csproj --no-build -- `
 dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- replay out\play.replay.json --json
 ```
 
-53 个自测覆盖：相同 seed+输入哈希一致；快照规范 JSON 往返与恢复续跑一致（含跨快照 tick 的按住输入）；
+64 个自测覆盖：相同 seed+输入哈希一致；快照规范 JSON 往返与恢复续跑一致（含跨快照 tick 的按住输入）；
 回放哈希与错误 seed 不匹配检测；watch 停在死亡 tick 且 `why-died` 三级因果链正确；watch/查询解析与错误提示；
 draw list 各类原因、软件渲染器 ID buffer 命中与 PNG 头/尺寸；输入按住语义与校验；RNG 确定性；系统固定顺序与重名拒绝；
 动作映射默认/重绑定/JSON 往返与错误；手柄按钮/轴映射语义（多来源合成同一动作、轴阈值迟滞、方向翻转、未知键忽略、v1 映射文件兼容）；`TickClock` 固定步长累加器；实时输入按生效 tick 录制后回放同哈希；
@@ -433,14 +503,15 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
 | Schema 来源 | `Niantu.CodeGen`（Roslyn source generator）为 `[Component]` struct 生成 schema、规范 JSON 编解码与字段访问器；Core 自带 `Name` 手写编解码 | 零反射已完成；字段类型暂限 bool/string/数值原语（不支持时报 NIANTU001–003）；"文档"（字段注释进 describe）待做 |
 | 快照序列化 | 规范 JSON 信封手写编解码 + 组件/资源走 codec；字节与反射时代**逐字节一致**（冻结测试锁定） | 规范字节与 FNV-1a 哈希算法一起版本化；未来可加 MemoryPack 二进制快照作为第二格式 |
 | 平台能力 | `Niantu.Platform.SDL3`（窗口、键盘/手柄/鼠标/触摸 → 动作与指针、事件泵、WAV 音频）+ `Niantu.Input` 设备中立输入策略层 + `Niantu.Play` 窗口宿主；`Niantu.Headless` 仍是无窗口路径 | 听感/手感/字形均已经真机验证通过（2026-12-22，自检模式 `niantu-play --audio-check` / `--gamepad-check`；该验证还抓到并修复了字形镜像 bug）；SDL 类型只出现在适配器内，Core 零平台依赖不变 |
-| 调试形态 | 常驻 `niantu-debug`：stdio 或 TCP（`--tcp PORT`，多客户端共享会话注册表）JSON-RPC 2.0（`debug/*`，含 `sessions`/`close` 多会话路由）+ MCP 工具层（19 工具）+ 崩溃包；断点：watch（`&&` 合取）+ 事件断点（`stopOnEvent`）+ `untilTick`；一次性 CLI 仍在 | 尚无调试 UI、条件命中断点（忽略次数等）；编辑器将来也只是这套协议的客户端 |
+| 调试形态 | 常驻 `niantu-debug`：stdio 或 TCP（`--tcp PORT`，多客户端共享会话注册表）JSON-RPC 2.0（`debug/*`，含 `sessions`/`close` 多会话路由）+ MCP 工具层（21 工具）+ 崩溃包；断点：watch（`&&` 合取）+ 事件断点（`stopOnEvent`）+ `untilTick`；一次性 CLI 仍在 | 尚无调试 UI、条件命中断点（忽略次数等）；编辑器将来也只是这套协议的客户端 |
 | 事件日志 | **已销账（2026-12-22）**：内存列表，环形上限 10 万（`DroppedCount` 如实汇报丢弃数），不进快照；`run --events-out` 落盘（规范 JSON + FNV-1a 日志哈希 + byType/bySource 聚合）、`run --events-in` 回灌校验（首个分歧 tick 即报，exit 3 `events_mismatch`）、`niantu events` 离线聚合/过滤（`--type`/`--source`/`--tick-from`/`--tick-to`/`--limit`） | 崩溃包落盘、事件分页尚未做 |
-| 标准库 | `Niantu.Std2D`：通用组件（Position/Size/Sprite/Velocity/Camera/Animator/Text/TextureRef）、确定性碰撞（AABB/圆/瓦片 + 最小推出、平局固定轴序）、`SpatialHash`（查询结果排序去重，与插入序无关）、瓦片资源（含快照 codec）、相机帧提取、文本命令（内置点阵字体，全渲染器共享字形展开、帧级逐像素一致）、纹理与精灵表（零依赖 PNG 解码 + 最近邻采样双渲染器逐像素一致）、音频命令（`TickContext.PlayCue` → 会话 drain → `IAudio`，瞬态不进哈希）、`MovementSystem`/`AnimationSystem`/`ParticleSystem`（生命周期 + 速度推进）、动画帧/完成事件；字段注释进 `describe`；Demo 已迁移到标准库组件（哈希零漂移） | PNG 解码已升级 `Niantu.Assets`/StbImageSharp（全位面/灰度/16位/交错 + JPEG/BMP/TGA/GIF/PSD/HDR/PNM）；音频听感与 SDL3 后端已真机验证通过（2026-12-22 自检） |
-| 内容与评测 | 可配置场景（`Scenario` = 规范快照 + 系统列表，`run --scenario`）+ `niantu eval` 任务判分（answer/behavior/session 三类、17 种 check：运行态 + 性能预算 + 会话轨迹）+ 自带 30 任务（含 Breakout/Sokoban 游戏任务与 3 个修复题）与修复闭环验证 | 场景不带随机生成器（RNG 状态随快照给定）；墙钟类 check（duration/throughput）是宽松容错，机器间会有波动 |
-| 渲染 | `Sdl3Renderer` 消费同一 `DrawList`（SDL_Renderer，本机 `direct3d11` 后端），与 `SoftwareRenderer` 帧级对齐（不透明/文本/纹理帧逐像素相等、半透明容差 ≤2，共享字形展开与最近邻采样规则）；**遮挡剔除**（后令不透明全覆盖则弃前者，像素逐位不变，`NotDrawn` 记 `Occluded` 原因码）；逻辑视口可整数缩放（`SDL_LOGICAL_PRESENTATION_INTEGER_SCALE`）；**golden 帧库**（`golden/`：6 帧冻结 PNG + `manifest.json` 帧哈希，`NIANTU_UPDATE_GOLDEN=1` 再生）；**渲染诊断**（`RenderStats`：submitMs/**gpuMs**（readback 排空代理，SDL 无 timer query）/commands/texturedQuads/textRuns/glyphRects/drawCalls，进 `--json`/`frame-stats`）+ 帧哈希 `frameHash` | `--shot-scale` 整数放大已支持（1..16） |
+| 标准库 | `Niantu.Std2D`：通用组件（Position/Size/Sprite/Velocity/Camera/Animator/Text/TextureRef/Rotation/Flip/TweenX/Y/W/H/Alpha/Color/Rotation）、确定性碰撞（AABB/圆/瓦片 + 最小推出、平局固定轴序）、`SpatialHash`（查询结果排序去重，与插入序无关）、瓦片资源（含快照 codec）、相机帧提取 + 瓦片直通（每个可见 tile 一条命令，`TilesetAtlas`/`TileOrientations`，Tiled 翻转→D4 朝向）、旋转/翻转变换（SAT 像素覆盖 + 先镜像后旋转，θ=0 走原快路径）、文本命令（内置点阵字体，全渲染器共享字形展开、帧级逐像素一致）、纹理与精灵表（零依赖 PNG 解码 + 最近邻采样双渲染器逐像素一致）、音频命令（`TickContext.PlayCue` → 会话 drain → `IAudio`，瞬态不进哈希）、`MovementSystem`/`AnimationSystem`/`ParticleSystem`（生命周期 + 速度推进）/`TweenSystem`（每通道补间：10 种多项式缓动 + Once/Loop/Yoyo + `Tweens` 门面，值语义与快照契约见 §4.7）、动画帧/完成/tween.finished 事件；字段注释进 `describe`；Demo 已迁移到标准库组件（哈希零漂移） | PNG 解码已升级 `Niantu.Assets`/StbImageSharp（全位面/灰度/16位/交错 + JPEG/BMP/TGA/GIF/PSD/HDR/PNM）；音频听感与 SDL3 后端已真机验证通过（2026-12-22 自检）；Tiled 导入是薄层（多 tileset/hex 旋转标志/无限地图明确报错） |
+| 内容与评测 | 可配置场景（`Scenario` = 规范快照 + 系统列表，`run --scenario`）+ `niantu eval` 任务判分（answer/behavior/session 三类、17 种 check：运行态 + 性能预算 + 会话轨迹）+ 自带 36 任务（12 answer / 21 behavior / 3 session，含 Breakout/Sokoban 游戏任务与 3 个修复题）与修复闭环验证 | 场景不带随机生成器（RNG 状态随快照给定）；墙钟类 check（duration/throughput）是宽松容错，机器间会有波动 |
+| 渲染 | `Sdl3Renderer` 消费同一 `DrawList`，**委托共享的 `SoftwareRenderer` 光栅化整帧**（320×180 CPU 光栅化 + 上传离屏纹理，SDL 只做 letterbox 放大呈现；本机 `direct3d11` 后端）——轴对齐与旋转/翻转四边形**逐像素一致由构造保证**（读回断言验证上传/呈现链路；不透明/文本/纹理帧逐像素相等，共享字形展开与最近邻采样规则；旋转用 SAT 覆盖 + 逆变换采样，θ=0 严格走原快路径）；**遮挡剔除**（后令不透明全覆盖则弃前者，像素逐位不变，`NotDrawn` 记 `Occluded` 原因码；旋转体双向跳过）；逻辑视口可整数缩放（`SDL_LOGICAL_PRESENTATION_INTEGER_SCALE`）；**golden 帧库**（`golden/`：6 帧冻结 PNG + `manifest.json` 帧哈希，`NIANTU_UPDATE_GOLDEN=1` 再生）；**渲染诊断**（`RenderStats`：submitMs/**gpuMs**（readback 排空代理，SDL 无 timer query）/commands/texturedQuads/textRuns/glyphRects/drawCalls，进 `--json`/`frame-stats`）+ 帧哈希 `frameHash` | `--shot-scale` 整数放大已支持（1..16） |
 | NativeAOT | **已完成（2026-12-22）**：`niantu-play`/`niantu`/`niantu-debug` 三入口 AOT 发布成功（VS Build Tools 2026 C++ 工作负载 + Windows SDK 10.0.26100，全链路 0 条 IL/裁剪警告、无任何压制）；验证矩阵全绿：AOT 二进制运行哈希 = JIT 冻结值（`56807fc7fc3d1707`/`3540e32c5b1fd5ae`）、AOT 快照与 describe 输出对 JIT 逐字节一致、AOT↔JIT 回放互认、AOT 调试服务停点哈希一致 | 发布命令 `dotnet publish <proj> -c Release -r win-x64 -p:PublishAot=true`；NU1903 残留已消除（2026-12-22）：SDK 10.0.201 → 10.0.405（`Microsoft.DotNet.ILCompiler` 10.0.5 → 10.0.16，修复 GHSA-p3jp-9v83-76w9），去掉 `-p:WarningsNotAsErrors=NU1903` 后三入口发布全绿零警告（显式钉版本方案仍不可行，已验证）；SDK 升级后复验：AOT 运行/回放哈希 = JIT 冻结值、AOT 快照与 describe 对 JIT 逐字节一致、AOT↔JIT 回放互认、测试 50/50 全绿（调试服务停点哈希一项沿用原验证数据，未随 SDK 重测） |
 | 回放起点 | **已销账（2026-12-22）**：中段录制/回放（`run --from-snapshot X --record` 携带 `StartSnapshot`，快照起点复现同哈希）、中途检查点（`--checkpoints N` 写入 ReplayFile，`niantu replay` 逐点校验哈希、首个漂移 tick 即报）、动作/指针/模拟三类输入流全量入文件 | 无 |
 | 数学 | `SimMath` 很薄（Clamp/Abs/Sign），坐标为 float | **实证（2026-12-22）：冻结哈希在 Windows x64 / Linux x64 / macOS arm64 逐位一致**（测试断言通过；macOS 数据取自首跑，CI 矩阵现为 Windows/Linux——macOS 因免费 arm64 容量持续取消暂移出，恢复即复验）——当前数学面跨平台天然确定；**保承诺已落地（2026-12-22）**：§3.1 第 7 条数学面合同（禁 transcendentals）+ 源码扫描执法测试 + 跨平台哈希语料锁定（demo 777t/breakout 1000t）|
+| 交付形态 | 游戏编译期注册进 `GameCatalog`、与宿主同仓构建（`niantu new-game` 脚手架三文件 + 注册行）；`--game` 分发覆盖 run/replay/describe/eval/debug 与 `niantu-play` 开窗（M10） | **B 派目标形态（独立项目引库）未产品化**（决策见 §2 末条）：无 NuGet 包/项目模板，外部 `IGame` 无注册机制（编译期注册契约的连带结果），CLI/宿主只认编译期 `GameCatalog`；迁移三件事见 §8.2 |
 | wasm/浏览器 | 明确未做 | 未来独立浏览器后端或 SDL3 wasm 可行后再加，不进 v0 |
 
 ## 8. 路线图（下一步）
@@ -487,7 +558,7 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
   （`duration`/`throughput`/`event-budget`/`frame-stats`；确定性预算为主、墙钟宽松容错）；
   新增 `debug/frame-stats`（渲染诊断 + 帧哈希）；自带任务 9 → 11（`session-debug-ghost`、`perf-tick-budget`）。
   已完成（2026-12-21 后半）：可配置场景（`Scenario` = 规范快照 + 系统列表，`run --scenario`）、
-  评测任务集（`niantu eval`：answer/behavior/session 三类、17 种 check、自带 30 任务含 3 个故意留 bug 的修复任务，
+  评测任务集（`niantu eval`：answer/behavior/session 三类、17 种 check、自带 36 任务含 3 个故意留 bug 的修复任务，
   "修完 bug 重跑 eval 变绿"闭环已验证）。
   已完成（2026-12-22）：CLI `--json` 回归测试；文本命令（内置 8×8 点阵字体 `BitmapFont`，`Text` 组件 +
   `TextCommand`，全渲染器共享字形展开、帧级逐像素一致）；音频命令（`TickContext.PlayCue` →
@@ -507,6 +578,25 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
 - 结论：绑定选择放在 `Niantu.Platform.SDL3` 一个可替换适配器后面；先做 AOT + 窗口/输入/音频/渲染尖刺，
   再决定固定版本。当前 Core 完全不依赖 SDL。
 
+### 8.2 交付形态迁移（B 派路线，2026-12-23 决策，待排期）
+
+> 决策依据见 §2 末条与 §9 第 9 条。目标：在引擎仓库**外**新建项目、引用 Niantu 库开发游戏，
+> 享受同一套 CLI / 调试协议 / 评测的"做 / 修 / 查"。
+
+1. **打包**：`Niantu.Abstractions` / `Niantu.Core` / `Niantu.Std2D` / `Niantu.CodeGen` /
+   `Niantu.Assets` / `Niantu.Headless` 拆 NuGet 包（或项目模板），游戏仓库以 `PackageReference`
+   或项目引用接入；版本策略与"快照格式 v1"稳定面一起冻结。
+2. **外部游戏注册**：为引擎仓库外的 `IGame` 提供注册机制——保持编译期注册、零反射、NativeAOT
+   （候选：宿主入口显式注册 API，或 source generator 收集；**不用运行时反射扫描**）；
+   `niantu` CLI / `niantu-debug` 的 `--game` 与会话绑定支持外部游戏。
+3. **仓库外脚手架**：`niantu new-game` 增加"仓库外模板"模式（生成独立项目骨架 + 显式注册，而非写入
+   `Niantu.Games`）。宿主侧 `--game` 分发已全链对齐（run/replay/describe/eval/debug 与 `niantu-play`，
+   M10），此项只剩模板形态。
+
+**验收**：在引擎仓库外新建项目 → 引用 Niantu 库 → 写组件/系统/`IGame` → 用同一套
+`run`/`replay`/`events`/`describe`/`eval` 与 `niantu-debug` 走完"做 / 修 / 查"全流程，
+确定性合同（同 build + 同 seed/输入 → 同快照/哈希）与回放契约不变。
+
 ## 9. 设计决策记录（简版）
 
 1. **不 fork 现有引擎**，只组合成熟库，自研薄运行时层，掌握调试和确定性语义。
@@ -517,3 +607,17 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
 6. **小表达式语言而非脚本**：watch/查询路径固定且可校验，安全、可预测、不需要动态编译。
 7. **端口与适配器**：`Niantu.Abstractions` 保持极小；平台库版本变化不影响 `Niantu.Core` 和游戏。
 8. **名字叫 Niantu（粘土引擎）**：寓意小时候玩粘土游戏——先捏起来、能玩，再慢慢捏好。
+9. **交付形态走 B 派**（2026-12-23）：游戏是独立项目、引擎是引用的库。判断依据：AI 时代
+   "自建工具/管线/基础设施"的成本被 coding agent 大幅压缩，确定性与可查询/可复现/可验证的价值上升
+   ——B 派的短板（无编辑器、工具自负）不再是决定性差距，长板（代码即内容、结构清晰、天然可测试）
+   恰是 agent 最需要的。当前 in-repo、编译期注册的形态是过渡态；迁移三件事见 §8.2。
+10. **补间按通道拆组件**（2026-12-23）：并行补间是常态（移动+淡出、缩放+旋转），单实体一个 Tween
+    组件装不下多条曲线；每通道一个组件 + 系统按注册遍历，快照纯加性扩展、零迁移。角度补间保持值语义
+    （不搞最短弧自动绕圈），因为"转一整圈"是主需求，最短弧会把 `To = From + 360` 变成原地不动。
+11. **旋转渲染走统一软件光栅化**（2026-12-23）：`SDL_RenderTextureRotated` 的 GPU 采样规则随驱动/
+    后端变化，无法与软件规则逐像素对齐；320×180 逻辑分辨率下 CPU 光栅化整帧 + 上传纹理让"双渲染器
+    逐像素一致"由构造成立（SAT 覆盖规则在 θ=0 严格退化为原有 Floor/Ceiling 规则），SDL 只负责放大呈现。
+    代价是放弃 GPU 逐命令绘制——在这个分辨率下本来就没有收益。
+12. **Tiled 薄导入，翻转映射为 D4 朝向**（2026-12-23）：碰撞与仿真只见字节值（0=空/非 0=实心），
+    翻转/旋转是渲染侧每格朝向（`TileOrientations`，不进快照）；TMX 三个翻转标志按"对角先、再水平/
+    垂直"的规范映射到 (90° 倍数, 轴翻转)。hex 旋转标志与多 tileset 明确报错而不是静默近似。
