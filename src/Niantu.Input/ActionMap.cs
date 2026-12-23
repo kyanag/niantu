@@ -57,7 +57,7 @@ public sealed class ActionMap
         bool Invert,
         float Deadzone);
 
-    /// <summary>Arrow keys, WASD and the matching gamepad defaults.</summary>
+    /// <summary>Arrow keys, WASD, Space/Z to jump and the matching gamepad defaults.</summary>
     public static ActionMap Default()
     {
         var map = new ActionMap();
@@ -69,10 +69,13 @@ public sealed class ActionMap
         map.Bind("W", "move.up");
         map.Bind("Down", "move.down");
         map.Bind("S", "move.down");
+        map.Bind("Space", "jump");
+        map.Bind("Z", "jump");
         map.BindButton("dpleft", "move.left");
         map.BindButton("dpright", "move.right");
         map.BindButton("dpup", "move.up");
         map.BindButton("dpdown", "move.down");
+        map.BindButton("a", "jump");
         map.BindAxis("leftx", "move.left", "move.right");
         map.BindAxis("lefty", "move.up", "move.down");
         return map;

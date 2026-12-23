@@ -37,10 +37,13 @@ niantu-play --audio-check
 niantu-play --game niantu.demo.slimes
 niantu-play --game niantu.games.breakout
 niantu-play --game niantu.games.sokoban
+niantu-play --game niantu.games.platformer
 ```
 
-判据：三个游戏均可玩（键鼠操作与设计一致）、`niantu-play --game <id> --ticks 10 --headless --json`
+判据：四个游戏均可玩（键鼠操作与设计一致）、`niantu-play --game <id> --ticks 10 --headless --json`
 的 finalHash 与 CI 断言一致（同哈希合同延伸到真机窗口）。
+
+键位（默认 `ActionMap`）：方向键/WASD 走、**Space/Z 跳**（手柄 A）、手柄十字键与左摇杆移动。
 
 ## 4. 触控/笔真玩（可选加验）
 

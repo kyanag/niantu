@@ -390,7 +390,7 @@ internal static class Program
         AssertEqual("move.left", map.ActionFor("Left"), "left arrow");
         AssertEqual("move.left", map.ActionFor("A"), "A key");
         AssertEqual("move.down", map.ActionFor("s"), "key names are case-insensitive");
-        Assert(map.ActionFor("Space") is null, "unbound key has no action");
+        Assert(map.ActionFor("Q") is null, "unbound key has no action");
         Assert(map.ActionFor(null) is null, "null key has no action");
 
         map.Bind("Z", "move.up");
@@ -2711,6 +2711,11 @@ internal static class Program
             .Select(e => e.Type)
             .ToArray();
         AssertEqual("contact/damage/died", string.Join("/", chain), "spike death chain");
+
+        // The real-time window must be able to jump with the default map.
+        Assert(
+            Niantu.Input.ActionMap.Default().Bindings.Values.Contains("jump"),
+            "default action map binds jump");
     }
 
     private static void GameCatalogAndGames()
