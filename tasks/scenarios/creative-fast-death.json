@@ -1,0 +1,47 @@
+{
+    "game": "niantu.demo.slimes",
+    "systems": [
+        "input.move", "gem.spawn", "slime.chase", "gem.pickup", "damage"
+    ],
+    "snapshot": {
+        "Version": 1,
+        "Tick": 0,
+        "RngState": 42,
+        "HeldActions": [],
+        "Generations": [0, 1, 1, 1, 1, 1],
+        "Entities": [
+            {
+                "Id": 1, "Generation": 1,
+                "Components": {
+                    "Name": { "Value": "player" },
+                    "Position": { "X": 40, "Y": 90 },
+                    "Size": { "W": 8, "H": 8 },
+                    "Sprite": { "Color": 1338243071, "Layer": 2, "Visible": true, "Alpha": 1 },
+                    "Health": { "Hp": 1, "Max": 10, "Invuln": 0 },
+                    "Player": {}
+                }
+            },
+            {
+                "Id": 2, "Generation": 1,
+                "Components": {
+                    "Name": { "Value": "slime.alpha" },
+                    "Position": { "X": 57, "Y": 90 },
+                    "Size": { "W": 8, "H": 8 },
+                    "Sprite": { "Color": 3849548799, "Layer": 2, "Visible": true, "Alpha": 1 },
+                    "Slime": {}
+                }
+            },
+            {
+                "Id": 3, "Generation": 1,
+                "Components": {
+                    "Name": { "Value": "slime.beta" },
+                    "Position": { "X": 260, "Y": 120 },
+                    "Size": { "W": 8, "H": 8 },
+                    "Sprite": { "Color": 3849548799, "Layer": 2, "Visible": true, "Alpha": 1 },
+                    "Slime": {}
+                }
+            }
+        ],
+        "Resources": [ { "Name": "score", "Value": 0 } ]
+    }
+}

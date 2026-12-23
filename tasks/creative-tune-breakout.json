@@ -1,0 +1,13 @@
+{
+  "id": "creative-tune-breakout",
+  "kind": "behavior",
+  "game": "niantu.games.breakout",
+  "prompt": "创作题（调参数）：只改 scenarios/creative-tune-breakout.json 的数值（球速/球位置/球拍位置与尺寸/砖块排布都可以调；不许改代码与其他文件）。目标：从 seed 0 跑到 tick 200 时 **score 恰为 7、lives 恰为 3**（一个不丢）。多一分少一分、丢一个球都不算过。",
+  "seed": 0,
+  "untilTick": 200,
+  "scenario": "scenarios/creative-tune-breakout.json",
+  "checks": [
+    { "type": "query", "path": "score", "expect": 7 },
+    { "type": "query", "path": "lives", "expect": 3 }
+  ]
+}

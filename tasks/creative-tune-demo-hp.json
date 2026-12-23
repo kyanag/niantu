@@ -1,0 +1,13 @@
+{
+  "id": "creative-tune-demo-hp",
+  "kind": "behavior",
+  "game": "niantu.demo.slimes",
+  "prompt": "创作题（调参数）：只改 scenarios/creative-tune-hp.json 的数值（位置/尺寸/属性都可以调；不许改代码与其他文件）。目标：让玩家到 tick 100 时**恰好被咬一口**——player.Health.Hp 恰为 9，且全程 contact 事件恰 1 条（一口不多一口不少）。多咬或没咬都不算。",
+  "seed": 42,
+  "untilTick": 100,
+  "scenario": "scenarios/creative-tune-hp.json",
+  "checks": [
+    { "type": "query", "path": "player.Health.Hp", "expect": 9 },
+    { "type": "events", "eventType": "contact", "expect": 1 }
+  ]
+}

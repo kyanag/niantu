@@ -86,3 +86,24 @@ niantu eval tasks --answers a.json --work-dir <dir>   # 权威判分 + 读 agent
 2. **难度标定**：多档模型对照跑，产出题目难度/区分度参数（本实验每格 n=1，只能证伪"零区分"）；
 3. `answer` 判分实测化（对提交值可运行复算的题，用 groundTruth 对账）；
 4. F6 的另一半：给 agent 的作业说明里内置编码通道约定（`chcp 65001`/读文件工具）。
+
+## 8. 后续落地（M9，2026-12-23）
+
+上述遗留 1-3 已在 M9 落地，本文档同时是标定流水线的使用说明：
+
+- **创作式任务 ×6**：`creative-script-*`（写脚本：解谜/拾宝石）、`creative-scenario-*`
+  （改关卡：咬人幽灵/定时死亡）、`creative-tune-*`（调参数：恰好一口/精确得分）。
+  工作产物走 `answerFile`（输入脚本）或 `<scenario>.base`（起始态）；参考解只在权威题库，
+  `--emit-blind` 导出空 stub/起始态。
+- **判分实测化**：`answer` 类提交值对账重算 groundTruth，静态 `expect` 只作题库健康信号
+  （`keyMismatch` 进 `--diagnose`）。
+- **难度标定流水线**：`tools/eval-calibrate.ps1 -RunRoot <runs> [-Bank tasks] [-Json]`
+  ——输入 N 个 agent 作答目录（各含 `tasks/` + `answers.json`），输出判分矩阵、checks
+  完整性、逐题难度（已答题通过率）与区分度（run 间极差）。
+
+使用注意：
+
+1. `-Bank` 必须指向**实验分发时**的权威题库——integrity 是相对它比对的；题库改版后跑
+   历史 run 会把旧版 checks 误报为 TAMPERED（本实验的 4 个历史 run 即此情况）。
+2. 未作答不计入难度；分题跑的 run 只在同题子集上可比。
+3. 每格 n=1 只能证伪"零区分"；正式标定要多档条件 × 重复跑。

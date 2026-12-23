@@ -1,0 +1,14 @@
+{
+  "id": "creative-scenario-fast-death",
+  "kind": "behavior",
+  "game": "niantu.demo.slimes",
+  "prompt": "创作题（改关卡 + 定时）：只改 scenarios/creative-fast-death.json 这份场景（可改实体位置/尺寸/属性，可增删组件；不许改代码与其他文件）。目标：让玩家**恰好在 tick 10 死亡**，并且死亡因果链完整（接触 → 伤害 → 死亡，缺一环都算失败）。成功判据：watch 在 player.Health.Hp<=0 时停在 tick 10，why-died 链为 contact/damage/died。",
+  "seed": 42,
+  "untilTick": 40,
+  "stopWhen": "player.Health.Hp<=0",
+  "scenario": "scenarios/creative-fast-death.json",
+  "checks": [
+    { "type": "watch-stop", "expect": 10 },
+    { "type": "event-chain", "target": "player", "expect": ["contact", "damage", "died"] }
+  ]
+}

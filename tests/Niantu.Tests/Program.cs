@@ -1068,15 +1068,15 @@ internal static class Program
         var tasksDir = Path.Combine(root, "tasks");
 
         var tasks = TaskSpec.Load(tasksDir);
-        AssertEqual(32, tasks.Count, "task count");
+        AssertEqual(36, tasks.Count, "task count");
         AssertEqual(12, tasks.Count(task => task.Kind == "answer"), "answer task count");
         AssertEqual(3, tasks.Count(task => task.Kind == "session"), "session task count");
-        AssertEqual(17, tasks.Count(task => task.Game == "niantu.games.breakout" || task.Game == "niantu.games.sokoban"),
+        AssertEqual(18, tasks.Count(task => task.Game == "niantu.games.breakout" || task.Game == "niantu.games.sokoban"),
             "game-bound task count");
 
         var answers = TaskGrader.LoadAnswers(Path.Combine(tasksDir, "answers.sample.json"));
         var report = TaskGrader.Grade(tasks, answers);
-        AssertEqual(29, (int)report["passed"]!, "passed with sample answers");
+        AssertEqual(33, (int)report["passed"]!, "passed with sample answers");
         AssertEqual(3, (int)report["failed"]!, "the seeded bug tasks fail until fixed (by design)");
         AssertEqual(0, (int)report["unanswered"]!, "unanswered");
         Assert(!(bool)report["ok"]!, "suite is not ok while the bug tasks fail");
@@ -1084,7 +1084,7 @@ internal static class Program
 
         var blank = TaskGrader.Grade(tasks);
         AssertEqual(15, (int)blank["unanswered"]!, "answer and session tasks are unanswered without answers");
-        AssertEqual(14, (int)blank["passed"]!, "behaviour tasks are graded without answers");
+        AssertEqual(18, (int)blank["passed"]!, "behaviour tasks are graded without answers");
         AssertEqual(3, (int)blank["failed"]!, "the bug tasks still fail");
 
         var wrong = new Dictionary<string, JsonElement?>
@@ -2107,7 +2107,7 @@ internal static class Program
         var answers = TaskGrader.LoadAnswers(Path.Combine(tasksDir, "answers.sample.json"));
         var report = TaskGrader.Diagnose(tasks, answers, runs: 2);
         AssertEqual(true, (bool)report["ok"]!, "shipped bank is healthy");
-        AssertEqual(32, (int)report["tasks"]!, "bank size");
+        AssertEqual(36, (int)report["tasks"]!, "bank size");
         AssertEqual(0, ((List<object?>)report["flaky"]!).Count, "no flaky tasks");
         AssertEqual(0, ((List<object?>)report["liveness"]!).Count, "no dead checks");
         AssertEqual(0, ((List<object?>)report["duplicates"]!).Count, "no duplicate tasks");

@@ -1,0 +1,12 @@
+{
+  "id": "creative-script-demo-gem",
+  "kind": "behavior",
+  "game": "niantu.demo.slimes",
+  "prompt": "创作题（写脚本）：demo 在 seed 42 下会刷新宝石（gem.spawned 事件带坐标）。写一份输入脚本让玩家在 tick 300 前拾到至少一颗宝石（score >= 1）。脚本写进 fixtures/creative-script-demo-gem.inputs.json（JSON 形如 {\"events\":[{\"tick\":1,\"action\":\"move.right\",\"down\":true}, ...]}，语义同 CLI --input）。走哪颗宝石、怎么走都随你。",
+  "seed": 42,
+  "untilTick": 300,
+  "answerFile": "fixtures/creative-script-demo-gem.inputs.json",
+  "checks": [
+    { "type": "state", "path": "score", "op": ">=", "value": 1, "expect": true }
+  ]
+}
