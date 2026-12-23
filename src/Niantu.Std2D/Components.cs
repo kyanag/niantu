@@ -79,6 +79,26 @@ public struct Text
 }
 
 /// <summary>
+/// Atlas-font presentation for a <see cref="Text"/> label: wrapping (CJK line
+/// rules) and alignment through TextLayout, glyphs drawn from a named
+/// <see cref="FontAtlas"/> host asset. Without this component a label keeps
+/// the historical 8x8 bitmap path. The atlas is presentation data -- the name
+/// and layout parameters are snapshot state, the pixels are not.
+/// </summary>
+[Component("TextFont")]
+public struct TextFont
+{
+    /// <summary>FontStore name of the atlas.</summary>
+    public string Font;
+    /// <summary>Wrap width in unscaled pixels; 0 = no wrapping.</summary>
+    public float WrapWidth;
+    /// <summary>0 = left, 1 = centre, 2 = right (inside the wrap width or the widest line).</summary>
+    public byte Align;
+    /// <summary>Extra vertical gap between lines, unscaled pixels.</summary>
+    public float LineSpacing;
+}
+
+/// <summary>
 /// Texture reference for a sprite quad (sprite sheets use the source rect).
 /// Textures are host-side assets, not snapshot state: only the reference and
 /// the source rect are simulation state. A zero-sized source means the whole

@@ -226,7 +226,11 @@ contact(slime.alpha, {with: player})            # 碰撞
   整数对齐的纹理帧**逐像素一致**（已断言，含 GPU 后端）。图像解码在 `Niantu.Assets`（StbImageSharp，
   按内容识别格式）：PNG 全位面/灰度/16位/交错 + JPEG/BMP/TGA/GIF/PSD/HDR/PNM，解码产物统一为 0xRRGGBBAA。
 - 绘制顺序按 `(Layer, SortKey, EntityId)`（`SortKey` 见 `YSort` 组件）；不透明轴对齐命令做保守遮挡裁剪（原因码 `Occluded`；
-  纹理与旋转体双向跳过）。相机、文本、纹理、瓦片、旋转/翻转已由标准库覆盖（§4.8/§4.9）。
+  帧哈希与金样继续有效）时无像素差异（纹理与旋转体双向跳过）。相机、文本、纹理、瓦片、旋转/翻转已由标准库覆盖（§4.8/§4.9）。
+- 文本两条路：无 `TextFont` 的标签走内置 8×8 点阵（像素矩形展开，历史像素不变）；
+  带 `TextFont` 的标签按 `FontAtlas` 图集排版（`TextLayout`：CJK 断行含避头尾、多行、对齐、
+  tofu 补位），字形按 **alpha 蒙版填 `Text.Color`** 的着色文本规则绘制（精灵纹理块仍是
+  纹理原色 + 纯色兜底，两个语义互不干扰）。度量全是整数，排版跨平台逐像素一致。
 
 ### 4.7 补间（Tween 通道契约）
 

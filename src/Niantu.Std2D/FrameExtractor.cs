@@ -27,7 +27,7 @@ public static class FrameExtractor
     public static DrawList Extract(
         World world, int viewportWidth, int viewportHeight, in Camera camera, TextureStore? textures = null,
         TilemapData? tiles = null, TilesetAtlas? tileset = null, TileOrientations? orientations = null,
-        uint tileColor = 0xFFFFFFFF, int tileLayer = 0)
+        uint tileColor = 0xFFFFFFFF, int tileLayer = 0, FontStore? fonts = null)
     {
         var commands = new List<DrawCommand>();
         var texts = new List<TextCommand>();
@@ -51,7 +51,7 @@ public static class FrameExtractor
             // it take this path.
             if (world.Catalog.FindByName("Text") is not null && world.TryGet<Text>(entity, out var text))
             {
-                ExtractText(entity, name, position, text, world, viewportWidth, viewportHeight, camera, texts, skipped);
+                ExtractText(entity, name, position, text, world, viewportWidth, viewportHeight, camera, texts, skipped, fonts);
                 continue;
             }
 
@@ -304,7 +304,8 @@ public static class FrameExtractor
         int viewportHeight,
         in Camera camera,
         List<TextCommand> texts,
-        List<NotDrawn> skipped)
+        List<NotDrawn> skipped,
+        FontStore? fonts)
     {
         if (world.TryGet<Sprite>(entity, out var sprite) && !sprite.Visible)
         {
@@ -330,7 +331,39 @@ public static class FrameExtractor
             return;
         }
 
-        var (width, height) = BitmapFont.Measure(text.Value, text.Scale);
+        float width, height;
+        string? atlasTexture = null;
+        IReadOnlyList<GlyphQuad>? glyphs = null;
+
+        // Atlas text (TextFont) lays out through TextLayout into pre-placed
+        // glyph quads; a plain Text keeps the historical 8x8 bitmap path.
+        if (world.Catalog.FindByName("TextFont") is not null && world.TryGet<TextFont>(entity, out var textFont))
+        {
+            var atlas = fonts?.TryGet(textFont.Font);
+            if (atlas is null)
+            {
+                skipped.Add(new NotDrawn(
+                    entity.Id, name, "MissingFont", $"font '{textFont.Font}' is not loaded"));
+                return;
+            }
+
+            var (inkWidth, blockHeight) = TextLayout.Measure(
+                text.Value, atlas, text.Scale, textFont.WrapWidth, textFont.LineSpacing);
+            width = textFont.WrapWidth > 0 ? textFont.WrapWidth * text.Scale : inkWidth;
+            height = blockHeight;
+
+            var placed = new List<GlyphQuad>();
+            TextLayout.Place(
+                text.Value, atlas, text.Scale, textFont.WrapWidth, textFont.Align, textFont.LineSpacing,
+                position.X - camera.X, position.Y - camera.Y, placed);
+            glyphs = placed;
+            atlasTexture = atlas.Texture;
+        }
+        else
+        {
+            (width, height) = BitmapFont.Measure(text.Value, text.Scale);
+        }
+
         var bounds = new RectF(position.X - camera.X, position.Y - camera.Y, width, height);
         if (bounds.Right <= 0f || bounds.Bottom <= 0f ||
             bounds.X >= viewportWidth || bounds.Y >= viewportHeight)
@@ -344,7 +377,8 @@ public static class FrameExtractor
             return;
         }
 
-        texts.Add(new TextCommand(entity.Id, name, text.Value, bounds, text.Color, text.Alpha, text.Scale));
+        texts.Add(new TextCommand(
+            entity.Id, name, text.Value, bounds, text.Color, text.Alpha, text.Scale, atlasTexture, glyphs));
     }
 
     public static VisibilityReport Diagnose(World world, DrawList frame, string entityName)

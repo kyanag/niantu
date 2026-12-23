@@ -68,9 +68,18 @@ public readonly record struct NotDrawn(
     string Message);
 
 /// <summary>
-/// One text label to draw with the built-in bitmap font (single line).
-/// Bounds hold the label extent for offscreen checks; renderers expand the
-/// glyphs through <see cref="BitmapFont.FillRects"/>.
+/// One laid-out atlas glyph: the texture region <see cref="Source"/> drawn at
+/// the pixel rect <see cref="Dest"/>. An empty Source is a tofu box (the
+/// renderer draws it hollow in the text colour).
+/// </summary>
+public readonly record struct GlyphQuad(RectF Dest, RectF Source);
+
+/// <summary>
+/// One text label to draw. The built-in bitmap font path is single line and
+/// expands through <see cref="BitmapFont.FillRects"/>; atlas text carries
+/// pre-laid-out <see cref="Glyphs"/> sampled from <see cref="Texture"/> (an
+/// alpha mask filled with <see cref="Color"/>, the tinted-text rule).
+/// Bounds hold the label extent for offscreen checks.
 /// </summary>
 public readonly record struct TextCommand(
     int EntityId,
@@ -79,7 +88,9 @@ public readonly record struct TextCommand(
     RectF Bounds,
     uint Color,
     float Alpha,
-    int Scale);
+    int Scale,
+    string? Texture = null,
+    IReadOnlyList<GlyphQuad>? Glyphs = null);
 
 /// <summary>A complete, immutable description of one frame.</summary>
 public sealed class DrawList

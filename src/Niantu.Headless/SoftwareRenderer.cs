@@ -66,9 +66,27 @@ public sealed class SoftwareRenderer : IRenderer
 
         // Text labels expand through the shared bitmap font, so glyph pixels
         // are identical across renderers and hit-test like any other entity.
+        // Atlas text (pre-laid-out glyphs) samples the font texture as an
+        // alpha mask filled with the text colour -- the tinted-text rule.
         var glyphRects = 0;
         foreach (var text in frame.Texts)
         {
+            if (text.Glyphs is not null)
+            {
+                var atlas = text.Texture is null ? null : _textures?.TryGet(text.Texture);
+                foreach (var glyph in text.Glyphs)
+                {
+                    glyphRects++;
+                    drawCalls++;
+                    if (atlas is null || glyph.Source.Width <= 0f)
+                        RasterizeTofu(text, glyph);
+                    else
+                        RasterizeGlyph(text, glyph, atlas);
+                }
+
+                continue;
+            }
+
             var rects = new List<RectF>();
             BitmapFont.FillRects(text.Text, text.Bounds.X, text.Bounds.Y, text.Scale, rects);
             glyphRects += rects.Count;
@@ -252,6 +270,78 @@ public sealed class SoftwareRenderer : IRenderer
                 }
 
                 BlendPixel(row + x, srcR, srcG, srcB, pixelAlpha, command.EntityId, command.EntityName);
+            }
+        }
+    }
+
+    /// <summary>
+    /// One atlas glyph: the glyph box sampled into the snapped dest rect as
+    /// an alpha mask and filled with the text colour (the tinted-text rule;
+    /// sprite quads keep their flat-colour-fallback contract). Sampling uses
+    /// the sprite nearest-at-pixel-centre rule over the unclipped dest rect,
+    /// so viewport clipping never shifts glyph pixels.
+    /// </summary>
+    private void RasterizeGlyph(in TextCommand text, in GlyphQuad glyph, TextureData texture)
+    {
+        var left = (int)MathF.Floor(glyph.Dest.X);
+        var top = (int)MathF.Floor(glyph.Dest.Y);
+        var width = Math.Max(1, (int)MathF.Ceiling(glyph.Dest.Right) - left);
+        var height = Math.Max(1, (int)MathF.Ceiling(glyph.Dest.Bottom) - top);
+
+        var minX = Math.Max(0, left);
+        var minY = Math.Max(0, top);
+        var maxX = Math.Min(_width, left + width);
+        var maxY = Math.Min(_height, top + height);
+        if (minX >= maxX || minY >= maxY) return;
+
+        var source = text.Color;
+        var srcR = (int)((source >> 24) & 0xFF);
+        var srcG = (int)((source >> 16) & 0xFF);
+        var srcB = (int)((source >> 8) & 0xFF);
+        var srcA = (int)(source & 0xFF);
+
+        var sample = new DrawCommand(
+            text.EntityId, text.EntityName, 0, glyph.Dest, text.Color, text.Alpha, text.Texture, glyph.Source);
+        for (var y = minY; y < maxY; y++)
+        {
+            var row = y * _width;
+            for (var x = minX; x < maxX; x++)
+            {
+                var texel = SampleNearest(texture, sample, x, y, left, top, width, height);
+                var texelAlpha = (int)(texel & 0xFF);
+                var pixelAlpha = (int)MathF.Round(text.Alpha * srcA * texelAlpha / 255f);
+                if (pixelAlpha <= 0) continue;
+                BlendPixel(row + x, srcR, srcG, srcB, pixelAlpha, text.EntityId, text.EntityName);
+            }
+        }
+    }
+
+    /// <summary>Tofu box for glyphs the atlas lacks (empty Source): a hollow rectangle in the text colour.</summary>
+    private void RasterizeTofu(in TextCommand text, in GlyphQuad glyph)
+    {
+        var left = Math.Max(0, (int)MathF.Floor(glyph.Dest.X));
+        var top = Math.Max(0, (int)MathF.Floor(glyph.Dest.Y));
+        var right = Math.Min(_width, (int)MathF.Ceiling(glyph.Dest.Right));
+        var bottom = Math.Min(_height, (int)MathF.Ceiling(glyph.Dest.Bottom));
+        if (left >= right || top >= bottom) return;
+
+        var source = text.Color;
+        var srcR = (int)((source >> 24) & 0xFF);
+        var srcG = (int)((source >> 16) & 0xFF);
+        var srcB = (int)((source >> 8) & 0xFF);
+        var srcA = (int)(source & 0xFF);
+        var alpha = (int)MathF.Round(text.Alpha * srcA);
+        if (alpha <= 0) return;
+
+        var border = Math.Max(1, text.Scale);
+        for (var y = top; y < bottom; y++)
+        {
+            var row = y * _width;
+            for (var x = left; x < right; x++)
+            {
+                if (x >= left + border && x < right - border && y >= top + border && y < bottom - border)
+                    continue;
+                BlendPixel(row + x, srcR, srcG, srcB, alpha, text.EntityId, text.EntityName);
             }
         }
     }

@@ -81,6 +81,7 @@ internal static class Program
             ("textures: dds and ktx compressed containers decode", CompressedTextureDecode),
             ("rendering: occlusion culling preserves pixels and reports Occluded", OcclusionCulling),
             ("rendering: y-sort orders the draw list deterministically", YSortOrdering),
+            ("text: atlas layout wraps cjk and renders tinted glyphs", AtlasText),
             ("input: touch points and pressure reach the sim and survive snapshots", TouchChannel),
             ("math: simulation surface is transcendental-free with locked hashes", MathContract),
             ("debug: frame diff and replay batch tools", FrameDiffAndReplayBatch),
@@ -3294,6 +3295,118 @@ internal static class Program
             1,
             breakoutSession.Events.Events.Count(simEvent => simEvent.Type == "gameover"),
             "gameover fires exactly once");
+    }
+
+    private static void AtlasText()
+    {
+        // A synthetic atlas: four 2x2 glyphs in a row of an 8x2 texture.
+        // The renderer treats glyph texels as alpha coverage; colour comes
+        // from the text command (the tinted-text rule).
+        var atlas = FontAtlas.FromJson(
+            "{\"texture\":\"atlas\",\"lineHeight\":8,\"baseline\":6,\"glyphs\":[" +
+            $"{{\"cp\":{(int)'A'},\"x\":0,\"y\":0,\"w\":2,\"h\":2,\"advance\":4}}," +
+            $"{{\"cp\":{(int)'B'},\"x\":2,\"y\":0,\"w\":2,\"h\":2,\"advance\":4}}," +
+            $"{{\"cp\":{(int)'中'},\"x\":4,\"y\":0,\"w\":2,\"h\":2,\"advance\":8}}," +
+            $"{{\"cp\":{(int)'。'},\"x\":6,\"y\":0,\"w\":2,\"h\":2,\"advance\":8}}]}}");
+        AssertEqual("atlas", atlas.Texture, "atlas texture name");
+        AssertEqual(4, atlas.Find('A')!.Value.Advance, "glyph advance");
+        Assert(atlas.Find('Z') is null, "missing codepoint has no glyph");
+        AssertEqual(4, atlas.DefaultAdvance, "default advance for missing glyphs");
+
+        // Integer metrics make layout exact: measure, wrap, align, kinsoku.
+        AssertEqual("8,8", Measure(atlas, "AB"), "measure one line");
+        AssertEqual("4,16", Measure(atlas, "A\nB"), "explicit newline");
+        AssertEqual("16,8", Measure(atlas, "中中", 16f), "two wide glyphs fit exactly");
+
+        var placed = new List<GlyphQuad>();
+        TextLayout.Place("AB", atlas, 1, 0f, 0, 0f, 10f, 20f, placed);
+        AssertEqual(2, placed.Count, "two glyphs placed");
+        AssertNear(10f, placed[0].Dest.X, "first glyph x");
+        AssertNear(14f, placed[1].Dest.X, "advance 4 pen");
+        AssertNear(20f, placed[0].Dest.Y, "glyph y");
+
+        placed.Clear();
+        TextLayout.Place("AB", atlas, 1, 16f, 2, 0f, 0f, 0f, placed);
+        AssertNear(8f, placed[0].Dest.X, "right-aligned line offset");
+
+        // CJK wrap at width 16: "中中中" breaks between glyphs -> "中" / "中中".
+        placed.Clear();
+        TextLayout.Place("中中中", atlas, 1, 16f, 0, 0f, 0f, 0f, placed);
+        AssertEqual(3, placed.Count, "three glyphs");
+        AssertNear(0f, placed[1].Dest.X, "wrap: second line starts at the left");
+        AssertNear(8f, placed[2].Dest.X, "wrap: third glyph beside the second");
+
+        // Kinsoku: "。" may not start a line, so "中。中" wraps as "中。" / "中".
+        placed.Clear();
+        TextLayout.Place("中。中", atlas, 1, 16f, 0, 0f, 0f, 0f, placed);
+        AssertNear(8f, placed[1].Dest.X, "kinsoku keeps the punctuation on the line");
+        AssertNear(0f, placed[2].Dest.X, "the next glyph starts the new line");
+
+        // Missing codepoints lay out as tofu boxes (empty source, default advance).
+        placed.Clear();
+        TextLayout.Place("Z", atlas, 1, 0f, 0, 0f, 0f, 0f, placed);
+        AssertEqual(1, placed.Count, "one tofu glyph");
+        AssertNear(0f, placed[0].Source.Width, "tofu has an empty source");
+        AssertNear(3f, placed[0].Dest.Width, "tofu box width = default advance - 1");
+
+        placed.Clear();
+        TextLayout.Place("A", atlas, 2, 0f, 0, 0f, 0f, 0f, placed);
+        AssertNear(4f, placed[0].Dest.Width, "scale multiplies glyph boxes");
+
+        // Extraction: atlas labels carry pre-laid-out glyphs and a texture
+        // name; unknown fonts are diagnosed instead of crashing.
+        var catalog = new ComponentCatalog();
+        catalog.Register(new PositionCodec());
+        catalog.Register(new SpriteCodec());
+        catalog.Register(new TextCodec());
+        catalog.Register(new TextFontCodec());
+        var world = new World(catalog);
+        var label = world.Create();
+        world.Set(label, new Name { Value = "label" });
+        world.Set(label, new Position { X = 1f, Y = 1f });
+        world.Set(label, new Text { Value = "AB", Color = 0xFF0000FFu, Alpha = 1f, Scale = 1 });
+        world.Set(label, new TextFont { Font = "atlas", WrapWidth = 0f, Align = 0, LineSpacing = 0f });
+        var missing = world.Create();
+        world.Set(missing, new Name { Value = "missing" });
+        world.Set(missing, new Position { X = 1f, Y = 1f });
+        world.Set(missing, new Text { Value = "A", Color = 0xFFFFFFFFu, Alpha = 1f, Scale = 1 });
+        world.Set(missing, new TextFont { Font = "nope", WrapWidth = 0f, Align = 0, LineSpacing = 0f });
+
+        var fonts = new FontStore();
+        fonts.Register("atlas", atlas);
+        var frame = FrameExtractor.Extract(world, 8, 4, default, fonts: fonts);
+        AssertEqual(1, frame.Texts.Count, "atlas label extracted");
+        AssertEqual(2, frame.Texts[0].Glyphs!.Count, "two laid-out glyphs");
+        AssertEqual("atlas", frame.Texts[0].Texture, "glyph texture name");
+        AssertEqual("MissingFont",
+            frame.NotDrawn.Single(entry => entry.EntityName == "missing").Code,
+            "unknown font is diagnosed");
+
+        // Tinted alpha-mask rendering: texel alpha is coverage, the fill
+        // colour comes from the text; zero-alpha texels draw nothing.
+        // The B glyph box (x 2..4) is the zero-coverage one.
+        var texels = new uint[16];
+        for (var i = 0; i < texels.Length; i++)
+            texels[i] = i % 8 >= 2 && i % 8 < 4 ? 0x12345600u : 0x123456FFu;
+        var textures = new TextureStore();
+        textures.Register(new TextureData("atlas", 8, 2, texels));
+        var renderer = new SoftwareRenderer(8, 4, textures, 0x000000FFu);
+        renderer.Submit(frame);
+        AssertEqual("FF0000FF", renderer.Pixels[1 * 8 + 1].ToString("X8"), "glyph fills with the text colour");
+        AssertEqual("000000FF", renderer.Pixels[1 * 8 + 5].ToString("X8"), "zero-alpha glyph draws nothing");
+
+        // TextFont is snapshot state: the presentation config round-trips.
+        var resumed = new World(catalog);
+        resumed.ImportState(world.ExportState(tick: 0, rngState: 0));
+        var restored = resumed.Get<TextFont>(resumed.FindByName("label"));
+        AssertEqual("atlas", restored.Font, "font name survives snapshots");
+        AssertEqual(0, (int)restored.Align, "alignment survives snapshots");
+
+        static string Measure(FontAtlas font, string text, float wrapWidth = 0f)
+        {
+            var (width, height) = TextLayout.Measure(text, font, 1, wrapWidth, 0f);
+            return $"{width},{height}";
+        }
     }
 
     private static void YSortOrdering()
