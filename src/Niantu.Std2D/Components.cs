@@ -104,3 +104,34 @@ public struct Particle
 {
     public int Life;
 }
+
+/// <summary>
+/// Render-only spin of the sprite quad: <c>Degrees</c> rotates the drawn quad
+/// clockwise (Y-down screen convention) around its centre plus the
+/// (<c>PivotX</c>, <c>PivotY</c>) pixel offset. Gameplay logic should stay
+/// vector-based (aiming directions, velocities) and treat this as presentation;
+/// when a game does need angle math, use SimMath.SinDegrees/CosDegrees -- they
+/// are deterministic, unlike the platform libm.
+/// </summary>
+[Component("Rotation")]
+public struct Rotation
+{
+    public float Degrees;
+    /// <summary>Rotation pivot offset from the quad centre, in pixels.</summary>
+    public float PivotX;
+    public float PivotY;
+}
+
+/// <summary>
+/// Render-only mirror of the sprite quad about its centre: <c>X</c> mirrors
+/// left-right, <c>Y</c> top-bottom. Flips apply before any
+/// <see cref="Rotation"/> (the draw command contract). The typical use is
+/// facing directions: walk left with the same sprite sheet as walking right.
+/// Purely visual -- bounds, collision and occlusion are unchanged.
+/// </summary>
+[Component("Flip")]
+public struct Flip
+{
+    public bool X;
+    public bool Y;
+}

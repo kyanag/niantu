@@ -1,4 +1,5 @@
 using Niantu.Abstractions;
+using Niantu.Headless;
 using SdlApi = global::SDL.SDL3;
 using SdlBlendMode = global::SDL.SDL_BlendMode;
 using SdlFRect = global::SDL.SDL_FRect;
@@ -14,7 +15,7 @@ namespace Niantu.Platform.SDL3;
 
 public sealed class Sdl3RendererOptions
 {
-    /// <summary>Frame clear color, 0xRRGGBBAA. Keep in sync with SoftwareRenderer for parity.</summary>
+    /// <summary>Frame clear color, 0xRRGGBBAA, filled by the shared software rasterizer (see SoftwareRenderer.DefaultBackground).</summary>
     public uint Background { get; init; } = 0x0B1020FF;
 
     /// <summary>Texture assets for textured quads (missing textures fall back to flat colour).</summary>
@@ -26,12 +27,13 @@ public sealed class Sdl3RendererOptions
 
 /// <summary>
 /// Draws one immutable <see cref="DrawList"/> through SDL3. Frames are
-/// rasterized into an offscreen target at the logical resolution and presented
-/// to the window with nearest-neighbour letterbox scaling.
+/// rasterized by the shared CPU reference (<c>Niantu.Headless.SoftwareRenderer</c>)
+/// and uploaded to an offscreen target at the logical resolution, then
+/// presented to the window with nearest-neighbour letterbox scaling.
 ///
-/// Pixel rules mirror <c>Niantu.Headless.SoftwareRenderer</c> exactly (same
-/// background, same floor/ceil pixel coverage, same alpha composition) so both
-/// renderers can be asserted against each other frame by frame.
+/// Because rasterization is delegated, the pixels are identical to the
+/// reference renderer by construction -- axis-aligned and rotated quads alike --
+/// and the frame-level readback assertions verify the upload/present path.
 /// </summary>
 public sealed unsafe class Sdl3Renderer : IRenderer, IDisposable
 {
@@ -39,8 +41,9 @@ public sealed unsafe class Sdl3Renderer : IRenderer, IDisposable
     private readonly Sdl3RendererOptions _options;
     private readonly int _logicalWidth;
     private readonly int _logicalHeight;
-    private readonly Dictionary<string, nint> _textureCache = new(StringComparer.Ordinal);
+    private readonly SoftwareRenderer _software;
     private SdlTexture* _target;
+    private SdlTexture* _frame;
     private int _width;
     private int _height;
     private bool _disposed;
@@ -60,6 +63,7 @@ public sealed unsafe class Sdl3Renderer : IRenderer, IDisposable
         _logicalWidth = logicalWidth;
         _logicalHeight = logicalHeight;
         _options = options;
+        _software = new SoftwareRenderer(logicalWidth, logicalHeight, options.Textures, options.Background);
 
         if (!SdlApi.SDL_SetRenderVSync(_renderer, vsync ? 1 : 0))
             throw new InvalidOperationException($"SDL_SetRenderVSync failed: {SdlApi.SDL_GetError()}");
@@ -81,45 +85,25 @@ public sealed unsafe class Sdl3Renderer : IRenderer, IDisposable
 
         if (frame.Width != _width || frame.Height != _height) EnsureTarget(frame.Width, frame.Height);
 
-        // While the offscreen target is bound, draw in raw pixel coordinates.
-        SetLogicalPresentation(disabled: true);
-        SetTarget(_target);
-
         var startedAt = System.Diagnostics.Stopwatch.GetTimestamp();
-        var background = _options.Background;
-        ClearTo(background);
 
-        var textured = 0;
-        var drawCalls = 0;
-        foreach (var command in frame.Commands)
-        {
-            Rasterize(command);
-            drawCalls++;
-            if (command.Textured) textured++;
-        }
+        // Rasterize through the shared CPU reference renderer: the pixels are
+        // identical to SoftwareRenderer by construction (rotated quads included).
+        _software.Submit(frame);
 
-        // Text labels expand through the shared bitmap font: identical glyph
-        // pixels to the software reference renderer.
-        var glyphRects = 0;
-        foreach (var text in frame.Texts)
-        {
-            var rects = new List<RectF>();
-            BitmapFont.FillRects(text.Text, text.Bounds.X, text.Bounds.Y, text.Scale, rects);
-            glyphRects += rects.Count;
-            drawCalls += rects.Count;
-            foreach (var rect in rects)
-            {
-                Rasterize(new DrawCommand(text.EntityId, text.EntityName, 0, rect, text.Color, text.Alpha));
-            }
-        }
+        // While the offscreen target is bound, upload and composite in raw
+        // pixel coordinates.
+        SetLogicalPresentation(disabled: true);
+        UploadFrame();
 
+        var stats = _software.LastStats;
         LastStats = new RenderStats(
             System.Diagnostics.Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds,
-            frame.Commands.Count,
-            textured,
-            frame.Texts.Count,
-            glyphRects,
-            drawCalls,
+            stats.Commands,
+            stats.TexturedQuads,
+            stats.TextRuns,
+            stats.GlyphRects,
+            stats.DrawCalls,
             MeasureGpuDrain());
 
         SetTarget(null);
@@ -204,100 +188,23 @@ public sealed unsafe class Sdl3Renderer : IRenderer, IDisposable
     {
         if (_disposed) return;
         _disposed = true;
-        foreach (var texture in _textureCache.Values) SdlApi.SDL_DestroyTexture((SdlTexture*)texture);
-        _textureCache.Clear();
+        if (_frame is not null) SdlApi.SDL_DestroyTexture(_frame);
         if (_target is not null) SdlApi.SDL_DestroyTexture(_target);
         SdlApi.SDL_DestroyRenderer(_renderer);
     }
 
-    private void Rasterize(DrawCommand command)
+    /// <summary>Uploads the shared rasterizer's pixels and composites them into the offscreen target.</summary>
+    private void UploadFrame()
     {
-        if (command.Alpha <= 0f) return;
-
-        // Same pixel coverage as SoftwareRenderer: pixels touched by the rect.
-        var minX = Math.Max(0, (int)MathF.Floor(command.Bounds.X));
-        var minY = Math.Max(0, (int)MathF.Floor(command.Bounds.Y));
-        var maxX = Math.Min(_width, (int)MathF.Ceiling(command.Bounds.Right));
-        var maxY = Math.Min(_height, (int)MathF.Ceiling(command.Bounds.Bottom));
-        if (minX >= maxX || minY >= maxY) return;
-
-        // Textured quads blit through NEAREST sampling over the snapped rect;
-        // missing textures fall back to the flat colour.
-        if (command.Textured)
+        var pixels = _software.Pixels;
+        fixed (uint* source = pixels)
         {
-            var texture = GetTexture(command.Texture!);
-            if (texture is not null)
-            {
-                Blit(texture, command, minX, minY, maxX - minX, maxY - minY);
-                return;
-            }
+            if (!SdlApi.SDL_UpdateTexture(_frame, null, (IntPtr)source, _width * sizeof(uint)))
+                throw new InvalidOperationException($"SDL_UpdateTexture failed: {SdlApi.SDL_GetError()}");
         }
 
-        var source = command.Color;
-        var sourceAlpha = (int)(source & 0xFF);
-        var alpha = (int)MathF.Round(command.Alpha * sourceAlpha);
-        if (alpha <= 0) return;
-        if (alpha > 255) alpha = 255;
-
-        ColorBytes color = source;
-        SdlApi.SDL_SetRenderDrawBlendMode(
-            _renderer,
-            alpha >= 255 ? SdlBlendMode.SDL_BLENDMODE_NONE : SdlBlendMode.SDL_BLENDMODE_BLEND);
-        SdlApi.SDL_SetRenderDrawColor(_renderer, color.R, color.G, color.B, (byte)alpha);
-
-        SdlFRect rect = new() { x = minX, y = minY, w = maxX - minX, h = maxY - minY };
-        SdlApi.SDL_RenderFillRect(_renderer, &rect);
-    }
-
-    private void Blit(SdlTexture* texture, in DrawCommand command, int x, int y, int width, int height)
-    {
-        SdlFRect source;
-        SdlFRect* sourcePtr = null;
-        if (command.Source.Width > 0f && command.Source.Height > 0f)
-        {
-            source = new SdlFRect
-            {
-                x = command.Source.X,
-                y = command.Source.Y,
-                w = command.Source.Width,
-                h = command.Source.Height
-            };
-            sourcePtr = &source;
-        }
-
-        SdlFRect destination = new() { x = x, y = y, w = width, h = height };
-        var alphaByte = (byte)Math.Clamp((int)MathF.Round(command.Alpha * 255f), 0, 255);
-        SdlApi.SDL_SetTextureScaleMode(texture, SdlScaleMode.SDL_SCALEMODE_NEAREST);
-        SdlApi.SDL_SetTextureBlendMode(texture, SdlBlendMode.SDL_BLENDMODE_BLEND);
-        SdlApi.SDL_SetTextureAlphaMod(texture, alphaByte);
-        SdlApi.SDL_RenderTexture(_renderer, texture, sourcePtr, &destination);
-    }
-
-    private SdlTexture* GetTexture(string name)
-    {
-        if (_textureCache.TryGetValue(name, out var cached)) return (SdlTexture*)cached;
-
-        var data = _options.Textures?.TryGet(name);
-        if (data is null) return null;
-
-        var texture = SdlApi.SDL_CreateTexture(
-            _renderer,
-            SdlPixelFormat.SDL_PIXELFORMAT_RGBA8888,
-            SdlTextureAccess.SDL_TEXTUREACCESS_STATIC,
-            data.Width,
-            data.Height);
-        if (texture is null) return null;
-
-        var buffer = new uint[data.Width * data.Height];
-        data.CopyTo(buffer);
-        fixed (uint* pixels = buffer)
-        {
-            SdlApi.SDL_UpdateTexture(texture, null, (IntPtr)pixels, data.Width * sizeof(uint));
-        }
-
-        SdlApi.SDL_SetTextureScaleMode(texture, SdlScaleMode.SDL_SCALEMODE_NEAREST);
-        _textureCache[name] = (nint)texture;
-        return texture;
+        SetTarget(_target);
+        SdlApi.SDL_RenderTexture(_renderer, _frame, null, null);
     }
 
     private void EnsureTarget(int width, int height)
@@ -306,6 +213,11 @@ public sealed unsafe class Sdl3Renderer : IRenderer, IDisposable
         {
             SdlApi.SDL_DestroyTexture(_target);
             _target = null;
+        }
+        if (_frame is not null)
+        {
+            SdlApi.SDL_DestroyTexture(_frame);
+            _frame = null;
         }
 
         _target = SdlApi.SDL_CreateTexture(
@@ -317,16 +229,20 @@ public sealed unsafe class Sdl3Renderer : IRenderer, IDisposable
         if (_target is null)
             throw new InvalidOperationException($"SDL_CreateTexture failed: {SdlApi.SDL_GetError()}");
 
+        _frame = SdlApi.SDL_CreateTexture(
+            _renderer,
+            SdlPixelFormat.SDL_PIXELFORMAT_RGBA8888,
+            SdlTextureAccess.SDL_TEXTUREACCESS_STATIC,
+            width,
+            height);
+        if (_frame is null)
+            throw new InvalidOperationException($"SDL_CreateTexture failed: {SdlApi.SDL_GetError()}");
+
         SdlApi.SDL_SetTextureScaleMode(_target, SdlScaleMode.SDL_SCALEMODE_NEAREST);
+        SdlApi.SDL_SetTextureScaleMode(_frame, SdlScaleMode.SDL_SCALEMODE_NEAREST);
+        SdlApi.SDL_SetTextureBlendMode(_frame, SdlBlendMode.SDL_BLENDMODE_NONE);
         _width = width;
         _height = height;
-    }
-
-    private void ClearTo(uint color)
-    {
-        ColorBytes bytes = color;
-        SdlApi.SDL_SetRenderDrawColor(_renderer, bytes.R, bytes.G, bytes.B, bytes.A);
-        SdlApi.SDL_RenderClear(_renderer);
     }
 
     private void SetTarget(SdlTexture* texture)

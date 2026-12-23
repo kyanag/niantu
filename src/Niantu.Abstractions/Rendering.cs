@@ -16,6 +16,11 @@ public readonly record struct RectF(float X, float Y, float Width, float Height)
 /// Textured quads carry a texture name and a source rect (sprite sheets);
 /// a zero-sized Source means the whole texture. Color is the flat fallback
 /// when the texture is missing at render time.
+/// Rotation spins the quad clockwise (Y-down) around its centre plus the
+/// (PivotX, PivotY) pixel offset; zero rotation keeps the axis-aligned path.
+/// Flips mirror the quad first (about its centre), then rotation applies --
+/// the pair (Rotation, FlipX) already spans every orientation; FlipY is a
+/// convenience for straight axis mirrors.
 /// </summary>
 public readonly record struct DrawCommand(
     int EntityId,
@@ -25,7 +30,12 @@ public readonly record struct DrawCommand(
     uint Color,
     float Alpha,
     string? Texture = null,
-    RectF Source = default)
+    RectF Source = default,
+    float Rotation = 0f,
+    float PivotX = 0f,
+    float PivotY = 0f,
+    bool FlipX = false,
+    bool FlipY = false)
 {
     public bool Textured => Texture is not null;
 }

@@ -82,14 +82,41 @@ public static class FrameExtractor
                 position.Y - camera.Y,
                 size.W,
                 size.H);
-            if (bounds.Right <= 0f || bounds.Bottom <= 0f ||
-                bounds.X >= viewportWidth || bounds.Y >= viewportHeight)
+
+            // Rotation is presentation: pass it through and use the rotated
+            // corner AABB for the offscreen test.
+            var rotation = 0f;
+            var pivotX = 0f;
+            var pivotY = 0f;
+            if (world.Catalog.FindByName("Rotation") is not null &&
+                world.TryGet<Rotation>(entity, out var spin))
+            {
+                rotation = spin.Degrees;
+                pivotX = spin.PivotX;
+                pivotY = spin.PivotY;
+            }
+
+            // Flips are presentation too: they mirror the quad about its
+            // centre and change neither bounds nor occlusion.
+            var flipX = false;
+            var flipY = false;
+            if (world.Catalog.FindByName("Flip") is not null &&
+                world.TryGet<Flip>(entity, out var mirror))
+            {
+                flipX = mirror.X;
+                flipY = mirror.Y;
+            }
+
+            var screen = rotation == 0f ? bounds : RotatedAabb(bounds, rotation, pivotX, pivotY);
+
+            if (screen.Right <= 0f || screen.Bottom <= 0f ||
+                screen.X >= viewportWidth || screen.Y >= viewportHeight)
             {
                 skipped.Add(new NotDrawn(
                     entity.Id,
                     name,
                     "Offscreen",
-                    $"rect {Inv(bounds.X)},{Inv(bounds.Y)} {Inv(bounds.Width)}x{Inv(bounds.Height)} " +
+                    $"rect {Inv(screen.X)},{Inv(screen.Y)} {Inv(screen.Width)}x{Inv(screen.Height)} " +
                     $"is outside the {viewportWidth}x{viewportHeight} viewport"));
                 continue;
             }
@@ -120,7 +147,8 @@ public static class FrameExtractor
             }
 
             commands.Add(new DrawCommand(
-                entity.Id, name, sprite.Layer, bounds, sprite.Color, sprite.Alpha, textureName, source));
+                entity.Id, name, sprite.Layer, bounds, sprite.Color, sprite.Alpha, textureName, source,
+                rotation, pivotX, pivotY, flipX, flipY));
         }
 
         commands.Sort(static (left, right) =>
@@ -134,13 +162,16 @@ public static class FrameExtractor
         // over every pixel it would touch. Dropping it changes no pixels (frame
         // hashes and golden frames stay valid) and costs less to render.
         // Textured commands never occlude: their texels may carry transparency.
+        // Rotated commands sit out both roles: the axis-aligned Covers test is
+        // not valid for them.
         for (var i = 0; i < commands.Count; i++)
         {
             var covered = commands[i];
+            if (covered.Rotation != 0f) continue;
             for (var j = i + 1; j < commands.Count; j++)
             {
                 var cover = commands[j];
-                if (cover.Textured || cover.Alpha < 1f) continue;
+                if (cover.Textured || cover.Alpha < 1f || cover.Rotation != 0f) continue;
                 if (Covers(cover.Bounds, covered.Bounds))
                 {
                     skipped.Add(new NotDrawn(
@@ -167,6 +198,43 @@ public static class FrameExtractor
         outer.Y <= inner.Y &&
         outer.X + outer.Width >= inner.X + inner.Width &&
         outer.Y + outer.Height >= inner.Y + inner.Height;
+
+    /// <summary>
+    /// Axis-aligned bounding box of the quad rotated clockwise (Y-down) around
+    /// its centre plus the pivot offset. Used for offscreen checks; the same
+    /// corner transform the renderers apply.
+    /// </summary>
+    private static RectF RotatedAabb(in RectF bounds, float degrees, float pivotX, float pivotY)
+    {
+        var sin = SimMath.SinDegrees(degrees);
+        var cos = SimMath.CosDegrees(degrees);
+        var px = bounds.X + bounds.Width * 0.5f + pivotX;
+        var py = bounds.Y + bounds.Height * 0.5f + pivotY;
+
+        var minX = float.MaxValue;
+        var minY = float.MaxValue;
+        var maxX = float.MinValue;
+        var maxY = float.MinValue;
+        Span<(float X, float Y)> corners = stackalloc (float, float)[]
+        {
+            (bounds.X, bounds.Y),
+            (bounds.Right, bounds.Y),
+            (bounds.Right, bounds.Bottom),
+            (bounds.X, bounds.Bottom)
+        };
+        foreach (var (x, y) in corners)
+        {
+            var dx = x - px;
+            var dy = y - py;
+            var rx = px + dx * cos - dy * sin;
+            var ry = py + dx * sin + dy * cos;
+            if (rx < minX) minX = rx;
+            if (rx > maxX) maxX = rx;
+            if (ry < minY) minY = ry;
+            if (ry > maxY) maxY = ry;
+        }
+        return new RectF(minX, minY, maxX - minX, maxY - minY);
+    }
 
     private static void ExtractText(
         Entity entity,

@@ -1,28 +1,37 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
 using Niantu.Abstractions;
+using Niantu.Core;
 
 namespace Niantu.Headless;
 
 /// <summary>
 /// Deterministic CPU renderer for the same immutable DrawList the SDL3 renderer
 /// consumes. It produces RGBA pixels and an entity-id buffer (for `what-at`).
+/// The SDL3 renderer rasterizes through this class and only uploads/presents
+/// the result, so rotated and axis-aligned quads share one pixel rule and both
+/// renderers are identical by construction.
 /// </summary>
 public sealed class SoftwareRenderer : IRenderer
 {
-    private const uint BackgroundColor = 0x0B1020FF;
+    /// <summary>Default frame clear colour, 0xRRGGBBAA.</summary>
+    public const uint DefaultBackground = 0x0B1020FF;
 
     private int _width;
     private int _height;
     private readonly TextureStore? _textures;
+    private readonly uint _background;
     private uint[] _pixels = Array.Empty<uint>();
     private int[] _ids = Array.Empty<int>();
     private string?[] _names = Array.Empty<string?>();
 
-    public SoftwareRenderer(int width = 320, int height = 180, TextureStore? textures = null)
+    public SoftwareRenderer(
+        int width = 320, int height = 180, TextureStore? textures = null,
+        uint background = DefaultBackground)
     {
         Resize(width, height);
         _textures = textures;
+        _background = background;
     }
 
     public int Width => _width;
@@ -182,7 +191,7 @@ public sealed class SoftwareRenderer : IRenderer
 
     private void Clear()
     {
-        Array.Fill(_pixels, BackgroundColor);
+        Array.Fill(_pixels, _background);
         Array.Clear(_ids);
         Array.Clear(_names);
     }
@@ -190,6 +199,14 @@ public sealed class SoftwareRenderer : IRenderer
     private void Rasterize(DrawCommand command)
     {
         if (command.Alpha <= 0f) return;
+
+        // Zero (or any full turn) keeps the exact axis-aligned fast path;
+        // everything else goes through the rotated rasterizer.
+        if (command.Rotation % 360f != 0f)
+        {
+            RasterizeRotated(command);
+            return;
+        }
 
         var minX = Math.Max(0, (int)MathF.Floor(command.Bounds.X));
         var minY = Math.Max(0, (int)MathF.Floor(command.Bounds.Y));
@@ -217,10 +234,15 @@ public sealed class SoftwareRenderer : IRenderer
                 var pixelAlpha = alpha;
                 if (texture is not null)
                 {
+                    // Flips mirror the sample position within the snapped
+                    // target rect before the shared nearest rule.
+                    var sampleX = command.FlipX ? minX + maxX - 1 - x : x;
+                    var sampleY = command.FlipY ? minY + maxY - 1 - y : y;
+
                     // Nearest-neighbour at the dest pixel centre of the
                     // snapped target rect: the same rule the SDL renderer
                     // uses, so textured frames stay pixel identical.
-                    var texel = SampleNearest(texture, command, x, y, minX, minY, maxX - minX, maxY - minY);
+                    var texel = SampleNearest(texture, command, sampleX, sampleY, minX, minY, maxX - minX, maxY - minY);
                     var texelAlpha = (int)(texel & 0xFF);
                     pixelAlpha = (int)MathF.Round(command.Alpha * texelAlpha);
                     if (pixelAlpha <= 0) continue;
@@ -229,34 +251,182 @@ public sealed class SoftwareRenderer : IRenderer
                     srcB = (int)((texel >> 8) & 0xFF);
                 }
 
-                var index = row + x;
-                int outR;
-                int outG;
-                int outB;
-
-                if (pixelAlpha >= 255)
-                {
-                    outR = srcR;
-                    outG = srcG;
-                    outB = srcB;
-                }
-                else
-                {
-                    var dst = _pixels[index];
-                    var dstR = (int)((dst >> 24) & 0xFF);
-                    var dstG = (int)((dst >> 16) & 0xFF);
-                    var dstB = (int)((dst >> 8) & 0xFF);
-                    var inv = 255 - pixelAlpha;
-                    outR = (srcR * pixelAlpha + dstR * inv + 127) / 255;
-                    outG = (srcG * pixelAlpha + dstG * inv + 127) / 255;
-                    outB = (srcB * pixelAlpha + dstB * inv + 127) / 255;
-                }
-
-                _pixels[index] = ((uint)outR << 24) | ((uint)outG << 16) | ((uint)outB << 8) | 0xFFu;
-                _ids[index] = command.EntityId;
-                _names[index] = command.EntityName;
+                BlendPixel(row + x, srcR, srcG, srcB, pixelAlpha, command.EntityId, command.EntityName);
             }
         }
+    }
+
+    /// <summary>
+    /// Rotated quads: SAT pixel coverage over the rotated corner AABB, then the
+    /// same flat/nearest sampling and blend rules as the fast path. Positive
+    /// rotation turns the quad clockwise on screen (Y-down).
+    /// </summary>
+    private void RasterizeRotated(in DrawCommand command)
+    {
+        var bounds = command.Bounds;
+        if (bounds.Width <= 0f || bounds.Height <= 0f) return;
+
+        var sin = SimMath.SinDegrees(command.Rotation);
+        var cos = SimMath.CosDegrees(command.Rotation);
+        var px = bounds.X + bounds.Width * 0.5f + command.PivotX;
+        var py = bounds.Y + bounds.Height * 0.5f + command.PivotY;
+
+        // Forward-transformed corners: scan their AABB, cover per pixel.
+        Span<float> qx = stackalloc float[4];
+        Span<float> qy = stackalloc float[4];
+        Span<float> cx = stackalloc float[4] { bounds.X, bounds.Right, bounds.Right, bounds.X };
+        Span<float> cy = stackalloc float[4] { bounds.Y, bounds.Y, bounds.Bottom, bounds.Bottom };
+        var aabbMinX = float.MaxValue;
+        var aabbMinY = float.MaxValue;
+        var aabbMaxX = float.MinValue;
+        var aabbMaxY = float.MinValue;
+        for (var i = 0; i < 4; i++)
+        {
+            var dx = cx[i] - px;
+            var dy = cy[i] - py;
+            qx[i] = px + dx * cos - dy * sin;
+            qy[i] = py + dx * sin + dy * cos;
+            if (qx[i] < aabbMinX) aabbMinX = qx[i];
+            if (qx[i] > aabbMaxX) aabbMaxX = qx[i];
+            if (qy[i] < aabbMinY) aabbMinY = qy[i];
+            if (qy[i] > aabbMaxY) aabbMaxY = qy[i];
+        }
+
+        var minX = Math.Max(0, (int)MathF.Floor(aabbMinX));
+        var minY = Math.Max(0, (int)MathF.Floor(aabbMinY));
+        var maxX = Math.Min(_width, (int)MathF.Ceiling(aabbMaxX));
+        var maxY = Math.Min(_height, (int)MathF.Ceiling(aabbMaxY));
+        if (minX >= maxX || minY >= maxY) return;
+
+        var color = command.Color;
+        var srcR = (int)((color >> 24) & 0xFF);
+        var srcG = (int)((color >> 16) & 0xFF);
+        var srcB = (int)((color >> 8) & 0xFF);
+        var srcA = (int)(color & 0xFF);
+
+        var alpha = (int)MathF.Round(command.Alpha * srcA);
+        if (alpha <= 0 && !command.Textured) return;
+        if (alpha > 255) alpha = 255;
+
+        var texture = command.Textured ? _textures?.TryGet(command.Texture!) : null;
+
+        for (var y = minY; y < maxY; y++)
+        {
+            var row = y * _width;
+            for (var x = minX; x < maxX; x++)
+            {
+                if (!QuadIntersectsPixel(qx, qy, x, y)) continue;
+
+                var pixelAlpha = alpha;
+                if (texture is not null)
+                {
+                    // Inverse-rotate the pixel centre into the unrotated quad,
+                    // un-mirror the flips (they happen before rotation), and
+                    // sample with the same nearest rule as the fast path.
+                    var dx = x + 0.5f - px;
+                    var dy = y + 0.5f - py;
+                    var localX = px + dx * cos + dy * sin;
+                    var localY = py - dx * sin + dy * cos;
+                    if (command.FlipX) localX = bounds.X + bounds.Right - localX;
+                    if (command.FlipY) localY = bounds.Y + bounds.Bottom - localY;
+
+                    var source = command.Source;
+                    if (source.Width <= 0f || source.Height <= 0f)
+                        source = new RectF(0f, 0f, texture.Width, texture.Height);
+
+                    var u = (localX - bounds.X) / bounds.Width;
+                    var v = (localY - bounds.Y) / bounds.Height;
+                    if (u < 0f) u = 0f; else if (u > 1f) u = 1f;
+                    if (v < 0f) v = 0f; else if (v > 1f) v = 1f;
+
+                    var sx = (int)MathF.Floor(source.X + u * source.Width);
+                    var sy = (int)MathF.Floor(source.Y + v * source.Height);
+                    sx = Math.Clamp(sx, (int)MathF.Floor(source.X), (int)MathF.Ceiling(source.Right) - 1);
+                    sy = Math.Clamp(sy, (int)MathF.Floor(source.Y), (int)MathF.Ceiling(source.Bottom) - 1);
+
+                    var texel = texture.Pixel(
+                        Math.Clamp(sx, 0, texture.Width - 1),
+                        Math.Clamp(sy, 0, texture.Height - 1));
+                    var texelAlpha = (int)(texel & 0xFF);
+                    pixelAlpha = (int)MathF.Round(command.Alpha * texelAlpha);
+                    if (pixelAlpha <= 0) continue;
+                    srcR = (int)((texel >> 24) & 0xFF);
+                    srcG = (int)((texel >> 16) & 0xFF);
+                    srcB = (int)((texel >> 8) & 0xFF);
+                }
+
+                BlendPixel(row + x, srcR, srcG, srcB, pixelAlpha, command.EntityId, command.EntityName);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Rotated-quad pixel coverage: the pixel square [x,x+1]×[y,y+1] touches
+    /// the quad when all four separating axes (pixel edges and quad edges) show
+    /// strictly positive overlap. At zero rotation this is exactly the
+    /// floor/ceil rect rule of the fast path -- touching edges do not count.
+    /// </summary>
+    private static bool QuadIntersectsPixel(Span<float> qx, Span<float> qy, int x, int y)
+    {
+        Span<float> ax = stackalloc float[4];
+        Span<float> ay = stackalloc float[4];
+        ax[0] = 1f; ay[0] = 0f;
+        ax[1] = 0f; ay[1] = 1f;
+        ax[2] = qx[1] - qx[0]; ay[2] = qy[1] - qy[0];
+        ax[3] = qx[3] - qx[0]; ay[3] = qy[3] - qy[0];
+
+        var centreX = x + 0.5f;
+        var centreY = y + 0.5f;
+        for (var axis = 0; axis < 4; axis++)
+        {
+            var a = ax[axis];
+            var b = ay[axis];
+
+            var quadMin = float.MaxValue;
+            var quadMax = float.MinValue;
+            for (var i = 0; i < 4; i++)
+            {
+                var projection = qx[i] * a + qy[i] * b;
+                if (projection < quadMin) quadMin = projection;
+                if (projection > quadMax) quadMax = projection;
+            }
+
+            var centre = centreX * a + centreY * b;
+            var extent = 0.5f * (MathF.Abs(a) + MathF.Abs(b));
+            var overlap = MathF.Min(quadMax, centre + extent) - MathF.Max(quadMin, centre - extent);
+            if (overlap <= 0f) return false;
+        }
+        return true;
+    }
+
+    /// <summary>Blends one source pixel over the buffer and records the hit.</summary>
+    private void BlendPixel(int index, int srcR, int srcG, int srcB, int pixelAlpha, int entityId, string entityName)
+    {
+        int outR;
+        int outG;
+        int outB;
+
+        if (pixelAlpha >= 255)
+        {
+            outR = srcR;
+            outG = srcG;
+            outB = srcB;
+        }
+        else
+        {
+            var dst = _pixels[index];
+            var dstR = (int)((dst >> 24) & 0xFF);
+            var dstG = (int)((dst >> 16) & 0xFF);
+            var dstB = (int)((dst >> 8) & 0xFF);
+            var inv = 255 - pixelAlpha;
+            outR = (srcR * pixelAlpha + dstR * inv + 127) / 255;
+            outG = (srcG * pixelAlpha + dstG * inv + 127) / 255;
+            outB = (srcB * pixelAlpha + dstB * inv + 127) / 255;
+        }
+
+        _pixels[index] = ((uint)outR << 24) | ((uint)outG << 16) | ((uint)outB << 8) | 0xFFu;
+        _ids[index] = entityId;
+        _names[index] = entityName;
     }
 
     /// <summary>
