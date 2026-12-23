@@ -2296,6 +2296,10 @@ internal static class Program
             "niantu.games.breakout",
             first.RootElement.GetProperty("result").GetProperty("game").GetString(),
             "start binds gameId on the default session");
+        var summary = first.RootElement.GetProperty("result").GetProperty("summary").GetString()!;
+        Assert(
+            summary.Contains("tick=0") && summary.Contains("hash=") && summary.Contains("score="),
+            "state results carry a one-line summary");
 
         // Restarting the same session with another game rebinds it.
         var second = ParseResponse(protocol.HandleLine(

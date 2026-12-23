@@ -208,6 +208,9 @@ dotnet src\Niantu.Cli\bin\Debug\net10.0\niantu.dll run --ticks 200 --json
 dotnet src\Niantu.Cli\bin\Debug\net10.0\niantu.dll new-game niantu.games.asteroids
 ```
 
+真机游玩三个内置游戏用 `niantu-play --game <id>`；设备到侧的验证清单（手柄模轴/多点触控/
+手写笔压感/听感）见 [docs/device-checklist.md](docs/device-checklist.md)。
+
 ## 目录结构
 
 | 路径 | 职责 |

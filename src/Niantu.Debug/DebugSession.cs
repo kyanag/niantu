@@ -1,3 +1,4 @@
+using System.Text;
 using Niantu.Abstractions;
 using Niantu.Core;
 using Niantu.Games;
@@ -563,6 +564,17 @@ public sealed class DebugSession
         foreach (var pair in _game.Summary(_world)) output[pair.Key] = pair.Value;
         if (stopReason is not null) output["stopReason"] = stopReason;
         if (stopDetail is not null) output["stopDetail"] = stopDetail;
+
+        // One human-readable line above the machine fields: agents and people
+        // see the state at a glance instead of scanning the JSON (fields:
+        // tick/hash/entities plus the game's own summary highlights).
+        var summary = new StringBuilder("tick=").Append(tick)
+            .Append(" hash=").Append(hash)
+            .Append(" entities=").Append(_world.EntityCount);
+        foreach (var pair in _game.Summary(_world))
+            summary.Append(' ').Append(pair.Key).Append('=').Append(pair.Value);
+        if (stopReason is not null) summary.Append(" stop=").Append(stopReason);
+        output["summary"] = summary.ToString();
         return output;
     }
 

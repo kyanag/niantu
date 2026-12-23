@@ -4,6 +4,7 @@ using System.Text.Json;
 using Niantu.Abstractions;
 using Niantu.Core;
 using Niantu.Demo;
+using Niantu.Games;
 using Niantu.Headless;
 using Niantu.Input;
 using Niantu.Platform.SDL3;
@@ -55,7 +56,8 @@ internal static class Program
         var audioCheck = false;
         var gamepadCheck = false;
         var inputCheck = false;
-        var title = "niantu: " + DemoGame.Id;
+        string? gameId = null;
+        string? title = null;
 
         for (var i = 0; i < args.Length; i++)
         {
@@ -65,6 +67,9 @@ internal static class Program
                     PrintHelp();
                     return 0;
                 case "--json":
+                    break;
+                case "--game":
+                    gameId = Value(args, ref i, "--game");
                     break;
                 case "--seed":
                     seed = ParseUlong(Value(args, ref i, "--seed"), "--seed");
@@ -120,10 +125,13 @@ internal static class Program
         var actions = LoadActionMap(mapPath);
         if (inputCheck) actions = InputCheckMap();
 
-        var world = DemoGame.CreateWorld();
-        DemoGame.Populate(world);
+        var game = gameId is null ? GameCatalog.Default : GameCatalog.Find(gameId);
+        title ??= "niantu: " + game.Id;
+
+        var world = game.CreateWorld();
+        game.Populate(world);
         var recorder = new InputRecorder();
-        var session = new HeadlessSession(world, DemoGame.CreateSchedule(), recorder.Script, startTick: 0, seed: seed);
+        var session = new HeadlessSession(world, game.CreateSchedule(), recorder.Script, startTick: 0, seed: seed);
 
         if (headless && Environment.GetEnvironmentVariable("SDL_VIDEODRIVER") is null)
             Environment.SetEnvironmentVariable("SDL_VIDEODRIVER", "dummy");
@@ -131,8 +139,8 @@ internal static class Program
         using var platform = Sdl3Platform.Create(new Sdl3PlatformOptions
         {
             Title = title,
-            LogicalWidth = DemoGame.ViewportWidth,
-            LogicalHeight = DemoGame.ViewportHeight,
+            LogicalWidth = game.ViewportWidth,
+            LogicalHeight = game.ViewportHeight,
             WindowScale = scale,
             VSync = vsync,
             Hidden = hidden,
@@ -172,7 +180,7 @@ internal static class Program
         try
         {
             var checkpoints = new List<ReplayCheckpoint>();
-            var stopReason = RunLoop(platform, session, recorder, renderer, untilTick, turbo, checkpointEvery, checkpoints);
+            var stopReason = RunLoop(platform, game, session, recorder, renderer, untilTick, turbo, checkpointEvery, checkpoints);
 
             var snapshot = session.ExportSnapshot();
             var finalHash = SnapshotSerializer.HashHex(snapshot);
@@ -182,7 +190,7 @@ internal static class Program
                 var recorded = recorder.Script.UpToTick(session.Tick);
                 var replay = new ReplayFile
                 {
-                    Game = DemoGame.Id,
+                    Game = game.Id,
                     Seed = seed,
                     StartTick = 0,
                     FinalTick = session.Tick,
@@ -199,7 +207,7 @@ internal static class Program
             if (snapshotPath is not null)
                 WriteTextFile(snapshotPath, SnapshotSerializer.ToJson(snapshot));
 
-            WriteSummary(jsonRequested, session, world, seed, finalHash, stopReason, renderer, recordPath, snapshotPath);
+            WriteSummary(jsonRequested, game, session, world, seed, finalHash, stopReason, renderer, recordPath, snapshotPath);
             return 0;
         }
         finally
@@ -429,6 +437,7 @@ internal static class Program
 
     private static string RunLoop(
         Sdl3Platform platform,
+        IGame game,
         HeadlessSession session,
         InputRecorder recorder,
         Sdl3Renderer? renderer,
@@ -494,7 +503,7 @@ internal static class Program
 
             if (renderer is not null)
             {
-                renderer.Submit(DemoGame.ExtractFrame(session.World));
+                renderer.Submit(game.ExtractFrame(session.World));
                 renderer.Present();
             }
         }
@@ -502,6 +511,7 @@ internal static class Program
 
     private static void WriteSummary(
         bool jsonRequested,
+        IGame game,
         HeadlessSession session,
         World world,
         ulong seed,
@@ -514,17 +524,16 @@ internal static class Program
         var output = new Dictionary<string, object?>
         {
             ["ok"] = true,
-            ["game"] = DemoGame.Id,
+            ["game"] = game.Id,
             ["seed"] = seed,
             ["finalTick"] = session.Tick,
             ["stopReason"] = stopReason,
             ["finalHash"] = finalHash,
-            ["playerHp"] = PlayerHp(world),
-            ["score"] = world.GetResource<int>("score"),
             ["entityCount"] = world.EntityCount,
             ["eventCount"] = session.Events.Events.Count,
             ["renderer"] = renderer?.Name ?? "none"
         };
+        foreach (var pair in game.Summary(world)) output[pair.Key] = pair.Value;
         if (renderer is not null)
         {
             var stats = renderer.LastStats;
@@ -548,8 +557,9 @@ internal static class Program
             return;
         }
 
-        Console.WriteLine($"{DemoGame.Id} seed={seed} tick={session.Tick} hash={finalHash} stop={stopReason}");
-        Console.WriteLine($"hp={output["playerHp"]} score={output["score"]} entities={output["entityCount"]} events={output["eventCount"]}");
+        Console.WriteLine($"{game.Id} seed={seed} tick={session.Tick} hash={finalHash} stop={stopReason}");
+        Console.WriteLine(string.Join(" ", game.Summary(world).Select(pair => $"{pair.Key}={pair.Value}")) +
+            $" entities={output["entityCount"]} events={output["eventCount"]}");
         if (recordPath is not null) Console.WriteLine($"replay written: {recordPath}");
         if (snapshotPath is not null) Console.WriteLine($"snapshot written: {snapshotPath}");
     }
@@ -562,8 +572,18 @@ internal static class Program
 
     private static int PlayerHp(World world)
     {
+        // Games without a Health component simply show no HP in the overlay:
+        // querying an unregistered component is a query error, not damage.
         var player = world.FindByName("player");
-        return world.TryGet<Health>(player, out var health) ? health.Hp : 0;
+        if (player.IsNone) return 0;
+        try
+        {
+            return world.TryGet<Health>(player, out var health) ? health.Hp : 0;
+        }
+        catch (GameQueryException)
+        {
+            return 0;
+        }
     }
 
     private static string Value(string[] args, ref int index, string option)
