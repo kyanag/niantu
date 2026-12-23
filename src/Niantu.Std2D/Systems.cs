@@ -115,3 +115,187 @@ public sealed class ParticleSystem : ISystem
         foreach (var entity in expired) world.Destroy(entity);
     }
 }
+
+/// <summary>
+/// Advances the <c>Tween*</c> channel components and writes the animated
+/// components (<see cref="Position"/>, <see cref="Size"/>, <see cref="Sprite"/>.Alpha,
+/// <see cref="Rotation"/>.Degrees).
+/// Deterministic: entities are visited in id order and the progression uses
+/// only the deterministic math surface. A finished Once tween emits
+/// `tween.finished` (source = entity name) like AnimationSystem does.
+/// One tween per channel per entity; parallel tweens are several channels.
+/// Do not combine TweenX/TweenY with <see cref="Velocity"/> on the same entity:
+/// both write Position and the tween overwrites the velocity result.
+/// </summary>
+public sealed class TweenSystem : ISystem
+{
+    public string Name => "tween";
+
+    public void Tick(World world, TickContext ctx)
+    {
+        // Channels are opt-in: only worlds that register a Tween* component
+        // take that path, so a game that only fades needs just TweenAlpha.
+        if (world.Catalog.FindByName(nameof(TweenX)) is not null) TickX(world, ctx);
+        if (world.Catalog.FindByName(nameof(TweenY)) is not null) TickY(world, ctx);
+        if (world.Catalog.FindByName(nameof(TweenW)) is not null) TickW(world, ctx);
+        if (world.Catalog.FindByName(nameof(TweenH)) is not null) TickH(world, ctx);
+        if (world.Catalog.FindByName(nameof(TweenAlpha)) is not null) TickAlpha(world, ctx);
+        if (world.Catalog.FindByName(nameof(TweenColor)) is not null) TickColor(world, ctx);
+        if (world.Catalog.FindByName(nameof(TweenRotation)) is not null) TickRotation(world, ctx);
+    }
+
+    private static void TickX(World world, TickContext ctx)
+    {
+        foreach (var entity in world.Query<TweenX>())
+        {
+            var tween = world.Get<TweenX>(entity);
+            if (tween.Finished) continue;
+            tween.Elapsed++;
+            var value = TweenMath.StepValue(
+                tween.From, tween.To, tween.Elapsed, tween.Delay, tween.Duration,
+                tween.Easing, tween.Mode, out tween.Finished);
+            if (world.TryGet<Position>(entity, out var position))
+            {
+                position.X = value;
+                world.Set(entity, position);
+            }
+            world.Set(entity, tween);
+            if (tween.Finished) EmitFinished(world, ctx, entity, "x", tween.To);
+        }
+    }
+
+    private static void TickY(World world, TickContext ctx)
+    {
+        foreach (var entity in world.Query<TweenY>())
+        {
+            var tween = world.Get<TweenY>(entity);
+            if (tween.Finished) continue;
+            tween.Elapsed++;
+            var value = TweenMath.StepValue(
+                tween.From, tween.To, tween.Elapsed, tween.Delay, tween.Duration,
+                tween.Easing, tween.Mode, out tween.Finished);
+            if (world.TryGet<Position>(entity, out var position))
+            {
+                position.Y = value;
+                world.Set(entity, position);
+            }
+            world.Set(entity, tween);
+            if (tween.Finished) EmitFinished(world, ctx, entity, "y", tween.To);
+        }
+    }
+
+    private static void TickW(World world, TickContext ctx)
+    {
+        foreach (var entity in world.Query<TweenW>())
+        {
+            var tween = world.Get<TweenW>(entity);
+            if (tween.Finished) continue;
+            tween.Elapsed++;
+            var value = TweenMath.StepValue(
+                tween.From, tween.To, tween.Elapsed, tween.Delay, tween.Duration,
+                tween.Easing, tween.Mode, out tween.Finished);
+            if (world.TryGet<Size>(entity, out var size))
+            {
+                size.W = value;
+                world.Set(entity, size);
+            }
+            world.Set(entity, tween);
+            if (tween.Finished) EmitFinished(world, ctx, entity, "w", tween.To);
+        }
+    }
+
+    private static void TickH(World world, TickContext ctx)
+    {
+        foreach (var entity in world.Query<TweenH>())
+        {
+            var tween = world.Get<TweenH>(entity);
+            if (tween.Finished) continue;
+            tween.Elapsed++;
+            var value = TweenMath.StepValue(
+                tween.From, tween.To, tween.Elapsed, tween.Delay, tween.Duration,
+                tween.Easing, tween.Mode, out tween.Finished);
+            if (world.TryGet<Size>(entity, out var size))
+            {
+                size.H = value;
+                world.Set(entity, size);
+            }
+            world.Set(entity, tween);
+            if (tween.Finished) EmitFinished(world, ctx, entity, "h", tween.To);
+        }
+    }
+
+    private static void TickAlpha(World world, TickContext ctx)
+    {
+        foreach (var entity in world.Query<TweenAlpha>())
+        {
+            var tween = world.Get<TweenAlpha>(entity);
+            if (tween.Finished) continue;
+            tween.Elapsed++;
+            var value = TweenMath.StepValue(
+                tween.From, tween.To, tween.Elapsed, tween.Delay, tween.Duration,
+                tween.Easing, tween.Mode, out tween.Finished);
+            if (world.TryGet<Sprite>(entity, out var sprite))
+            {
+                sprite.Alpha = SimMath.Clamp(value, 0f, 1f);
+                world.Set(entity, sprite);
+            }
+            world.Set(entity, tween);
+            if (tween.Finished) EmitFinished(world, ctx, entity, "alpha", tween.To);
+        }
+    }
+
+    private static void TickRotation(World world, TickContext ctx)
+    {
+        foreach (var entity in world.Query<TweenRotation>())
+        {
+            var tween = world.Get<TweenRotation>(entity);
+            if (tween.Finished) continue;
+            tween.Elapsed++;
+            var value = TweenMath.StepValue(
+                tween.From, tween.To, tween.Elapsed, tween.Delay, tween.Duration,
+                tween.Easing, tween.Mode, out tween.Finished);
+            if (world.TryGet<Rotation>(entity, out var rotation))
+            {
+                rotation.Degrees = value;
+                world.Set(entity, rotation);
+            }
+            world.Set(entity, tween);
+            if (tween.Finished) EmitFinished(world, ctx, entity, "rotation", tween.To);
+        }
+    }
+
+    private static void TickColor(World world, TickContext ctx)
+    {
+        foreach (var entity in world.Query<TweenColor>())
+        {
+            var tween = world.Get<TweenColor>(entity);
+            if (tween.Finished) continue;
+            tween.Elapsed++;
+            var value = TweenMath.StepColor(
+                tween.From, tween.To, tween.Elapsed, tween.Delay, tween.Duration,
+                tween.Easing, tween.Mode, out tween.Finished);
+            if (world.TryGet<Sprite>(entity, out var sprite))
+            {
+                sprite.Color = value;
+                world.Set(entity, sprite);
+            }
+            world.Set(entity, tween);
+            if (tween.Finished)
+                EmitFinished(world, ctx, entity, "color",
+                    "0x" + tween.To.ToString("X8", CultureInfo.InvariantCulture));
+        }
+    }
+
+    private static void EmitFinished(World world, TickContext ctx, Entity entity, string channel, float to) =>
+        EmitFinished(world, ctx, entity, channel, to.ToString(CultureInfo.InvariantCulture));
+
+    private static void EmitFinished(World world, TickContext ctx, Entity entity, string channel, string to)
+    {
+        var name = world.TryGet<Name>(entity, out var entityName) ? entityName.Value : entity.ToString();
+        ctx.Emit("tween.finished", name, new Dictionary<string, string>
+        {
+            ["channel"] = channel,
+            ["to"] = to
+        });
+    }
+}

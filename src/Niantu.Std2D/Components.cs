@@ -105,6 +105,119 @@ public struct Particle
     public int Life;
 }
 
+// Tween channels: one component per animated channel so parallel tweens
+// (move + fade, scale + slide) are just several components on one entity.
+// TweenSystem advances them and writes the animated components; state is part
+// of the snapshot, so tweens replay identically. Common fields on every
+// channel: From/To endpoints, Duration and Delay in ticks, Elapsed ticks since
+// the tween was set, Easing id (see TweenEase) and Mode (see TweenMode).
+// Finished is set when a Once tween reaches its target.
+
+/// <summary>Tweens <see cref="Position.X"/> toward <c>To</c>.</summary>
+[Component("TweenX")]
+public struct TweenX
+{
+    public float From;
+    public float To;
+    public int Duration;
+    public int Delay;
+    public int Elapsed;
+    public byte Easing;
+    public byte Mode;
+    public bool Finished;
+}
+
+/// <summary>Tweens <see cref="Position.Y"/> toward <c>To</c>.</summary>
+[Component("TweenY")]
+public struct TweenY
+{
+    public float From;
+    public float To;
+    public int Duration;
+    public int Delay;
+    public int Elapsed;
+    public byte Easing;
+    public byte Mode;
+    public bool Finished;
+}
+
+/// <summary>Tweens <see cref="Size.W"/> toward <c>To</c>.</summary>
+[Component("TweenW")]
+public struct TweenW
+{
+    public float From;
+    public float To;
+    public int Duration;
+    public int Delay;
+    public int Elapsed;
+    public byte Easing;
+    public byte Mode;
+    public bool Finished;
+}
+
+/// <summary>Tweens <see cref="Size.H"/> toward <c>To</c>.</summary>
+[Component("TweenH")]
+public struct TweenH
+{
+    public float From;
+    public float To;
+    public int Duration;
+    public int Delay;
+    public int Elapsed;
+    public byte Easing;
+    public byte Mode;
+    public bool Finished;
+}
+
+/// <summary>Tweens <see cref="Sprite.Alpha"/> toward <c>To</c> (applied clamped to 0..1).</summary>
+[Component("TweenAlpha")]
+public struct TweenAlpha
+{
+    public float From;
+    public float To;
+    public int Duration;
+    public int Delay;
+    public int Elapsed;
+    public byte Easing;
+    public byte Mode;
+    public bool Finished;
+}
+
+/// <summary>
+/// Tweens <see cref="Rotation.Degrees"/> toward <c>To</c>. Plain value lerp
+/// like every channel: no shortest-arc wrapping, so continuous spins write
+/// <c>To = From + 360</c> (one turn) and the end snaps to the exact target.
+/// </summary>
+[Component("TweenRotation")]
+public struct TweenRotation
+{
+    public float From;
+    public float To;
+    public int Duration;
+    public int Delay;
+    public int Elapsed;
+    public byte Easing;
+    public byte Mode;
+    public bool Finished;
+}
+
+/// <summary>
+/// Tweens <see cref="Sprite.Color"/> (0xRRGGBBAA) toward <c>To</c>: the four
+/// byte channels lerp independently through the shared easing.
+/// </summary>
+[Component("TweenColor")]
+public struct TweenColor
+{
+    public uint From;
+    public uint To;
+    public int Duration;
+    public int Delay;
+    public int Elapsed;
+    public byte Easing;
+    public byte Mode;
+    public bool Finished;
+}
+
 /// <summary>
 /// Render-only spin of the sprite quad: <c>Degrees</c> rotates the drawn quad
 /// clockwise (Y-down screen convention) around its centre plus the
