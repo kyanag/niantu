@@ -13,7 +13,7 @@
 > 已实现且通过测试：固定步长 tick、World/ECS、组件 schema（**Roslyn source generator 生成**）、
 > 确定性 RNG、JSON 快照与 FNV-1a 状态哈希（规范字节有冻结测试）、输入脚本回放、watch 停止条件、
 > `--get` 路径查询、事件因果链（`why-died`）、不可变 draw list、软件参考渲染器（PNG + 实体 ID buffer）、
-> `run` / `replay` / `events` / `describe` / `eval` / `new-game` / `observe` 七个 CLI 命令、一个可玩的 headless 示例游戏和 65 个自测。
+> `run` / `replay` / `events` / `describe` / `eval` / `new-game` / `observe` 七个 CLI 命令、四个内置游戏（demo / Breakout / Sokoban / Platformer）和 66 个自测。
 > M2：SDL3 窗口 + 键盘/手柄动作映射（`ActionMap`）+ 固定 tick 循环（`TickClock`）+ 窗口宿主
 > `niantu-play`（实时输入按生效 tick 录制为回放文件，`niantu replay` 校验同哈希）+
 > `Sdl3Renderer` 消费同一 draw list 并与 `SoftwareRenderer` 帧级对齐（读回像素断言）；

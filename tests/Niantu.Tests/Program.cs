@@ -76,6 +76,7 @@ internal static class Program
             ("replay: mid-run start, checkpoint verification and full input streams", ReplayMidRunAndCheckpoints),
             ("events: export, import verification and offline aggregate", EventsLogRoundtrip),
             ("games: registry, deterministic runs and the sokoban solve", GameCatalogAndGames),
+            ("platformer: frozen hashes, the authored solve and the death chain", PlatformerSolve),
             ("eval: bank diagnose finds flaky tasks, dead checks and duplicates", EvalBankDiagnose),
             ("textures: dds and ktx compressed containers decode", CompressedTextureDecode),
             ("rendering: occlusion culling preserves pixels and reports Occluded", OcclusionCulling),
@@ -2667,12 +2668,58 @@ internal static class Program
         }
     }
 
+    private static void PlatformerSolve()
+    {
+        // The mini platformer (scope.md target type): deterministic physics,
+        // and the authored speedrun really solves it (all gems + the flag).
+        var platformer = GameCatalog.Find("niantu.games.platformer");
+
+        var idleWorld = platformer.CreateWorld();
+        platformer.Populate(idleWorld);
+        var idleSession = new HeadlessSession(
+            idleWorld, platformer.CreateSchedule(), new InputScript(), startTick: 0, seed: 0);
+        var idleResult = idleSession.Run(new RunOptions { UntilTick = 600 });
+        AssertEqual("49f628000f397cde", idleResult.FinalHash, "platformer idle determinism");
+
+        // The reference solution lives with the eval fixtures.
+        var root = FindRepoRoot();
+        if (root is null) throw new TestSkippedException("repository root not found");
+        var script = InputScript.FromJson(
+            File.ReadAllText(Path.Combine(root, "tasks", "fixtures", "creative-script-platformer.inputs.json")),
+            "fixture");
+
+        var solveWorld = platformer.CreateWorld();
+        platformer.Populate(solveWorld);
+        var solveSession = new HeadlessSession(
+            solveWorld, platformer.CreateSchedule(), script, startTick: 0, seed: 0);
+        var solveResult = solveSession.Run(new RunOptions { UntilTick = 500 });
+        AssertEqual("3b68128dd65bc276", solveResult.FinalHash, "platformer solve determinism");
+        var solveSummary = platformer.Summary(solveWorld);
+        AssertEqual(3, (int)solveSummary["score"]!, "all three gems collected");
+        AssertEqual(1, (int)solveSummary["solved"]!, "flag reached");
+
+        // Walking into the spike dies with the standard causal chain.
+        var walk = new InputScript();
+        walk.Events.Add(new InputEvent { Tick = 1, Action = "move.right", Down = true });
+        var deathWorld = platformer.CreateWorld();
+        platformer.Populate(deathWorld);
+        var deathSession = new HeadlessSession(
+            deathWorld, platformer.CreateSchedule(), walk, startTick: 0, seed: 0);
+        deathSession.Run(new RunOptions { UntilTick = 40 });
+        var chain = deathSession.Events.Events
+            .Where(e => e.Type is "contact" or "damage" or "died")
+            .Select(e => e.Type)
+            .ToArray();
+        AssertEqual("contact/damage/died", string.Join("/", chain), "spike death chain");
+    }
+
     private static void GameCatalogAndGames()
     {
-        // Registry: three built-in games, the demo stays the default.
-        AssertEqual(3, GameCatalog.All.Count, "built-in games");
+        // Registry: four built-in games, the demo stays the default.
+        AssertEqual(4, GameCatalog.All.Count, "built-in games");
         AssertEqual("niantu.demo.slimes", GameCatalog.Default.Id, "default game");
         AssertEqual("niantu.games.breakout", GameCatalog.Find("niantu.games.breakout").Id, "breakout registered");
+        AssertEqual("niantu.games.platformer", GameCatalog.Find("niantu.games.platformer").Id, "platformer registered");
         AssertThrows<KeyNotFoundException>(() => GameCatalog.Find("no.such.game"));
 
         // Breakout: a no-input run is deterministic and plays by itself.
@@ -2737,7 +2784,7 @@ internal static class Program
         var describe = RunCli("describe", "--game", "niantu.games.sokoban", "--json");
         var describeJson = JsonDocument.Parse(describe.StdOut).RootElement;
         AssertEqual("niantu.games.sokoban", describeJson.GetProperty("game").GetString(), "describe follows --game");
-        AssertEqual(3, describeJson.GetProperty("games").GetArrayLength(), "describe lists every game");
+        AssertEqual(4, describeJson.GetProperty("games").GetArrayLength(), "describe lists every game");
 
         // Eval tasks bind to a game and reject unknown ones at load time.
         var task = TaskSpec.FromJson(

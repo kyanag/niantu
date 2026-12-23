@@ -10,7 +10,8 @@ public static class GameCatalog
     {
         new DemoGameDescriptor(),
         new Breakout.BreakoutGame(),
-        new Sokoban.SokobanGame()
+        new Sokoban.SokobanGame(),
+        new Platformer.PlatformerGame(),
     };
 
     public static IGame Default => Games[0];

@@ -8,7 +8,7 @@ Niantu 是一个面向 AI coding agent 的确定性、headless 优先的 2D 游�
 目标是让 agent 能**查询状态、复现问题、停在出问题的 tick、问清"为什么"**，而不是靠截图和 print 猜。
 
 当前状态：**M0/M1 垂直切片可用**（固定 tick、ECS、快照/回放、watch、查询、因果事件链、
-draw list + 不可见原因、软件参考渲染器输出 PNG/ID buffer、CLI、headless 示例游戏、65 个自测），
+draw list + 不可见原因、软件参考渲染器输出 PNG/ID buffer、CLI、headless 示例游戏、66 个自测），
 **M2 第一步已落地**：SDL3 窗口 + 键盘动作映射 + 固定 tick 循环 + 实时输入录制回放文件
 （`niantu-play`），SDL 渲染器消费同一 draw list 并与软件渲染器逐帧对齐（读回像素断言）。
 **M3 生成器与调试服务已落地**：`Niantu.CodeGen`（Roslyn source generator）为组件生成规范 JSON 编解码器、
@@ -92,7 +92,7 @@ powershell -File tools/release.ps1 -Version 2.0.0
 
 ```powershell
 dotnet build Niantu.slnx
-dotnet run --project tests\Niantu.Tests\Niantu.Tests.csproj --no-build   # 实测 65/65 通过
+dotnet run --project tests\Niantu.Tests\Niantu.Tests.csproj --no-build   # 实测 66/66 通过
 ```
 
 下文把三个入口简写为（先在 PowerShell 会话里定义）：
@@ -327,7 +327,7 @@ dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- run --ticks 
   --input examples\inputs.json --events-in out\events.json --json
 dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- events out\events.json --type gem.spawned --json
 
-# 内置游戏：Breakout（动作）/ Sokoban（解谜），--game 全链分发（run/replay/describe/eval/debug）
+# 内置游戏：Breakout（动作）/ Sokoban（解谜）/ Platformer（平台跳跃），--game 全链分发（run/replay/describe/eval/debug）
 dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- run --game niantu.games.breakout --ticks 300 --seed 0 --json
 dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- describe --game niantu.games.sokoban --json
 
@@ -461,12 +461,12 @@ sprite sheet、`events --timeline` 因果时间线——一个 bug 从"复现"�
 | `src/Niantu.Input` | **设备中立输入策略层**：`ActionMap`（键/手柄按钮/手柄轴/触摸区域/滑动手势/量化模拟轴 六类词表）、`ActionInputSource`（多来源合成 + 多点触控 + 指针通道）、`InputTransition`/`PointerSample`/`AnalogChange` |
 | `src/Niantu.Platform.SDL3` | SDL3 平台适配器（M2）：`Sdl3Platform`（窗口/事件泵：键盘/手柄/鼠标/触摸 → 动作与指针）、`Sdl3Renderer`（消费 DrawList，可读回像素）、`TickClock`；SDL 类型只出现在这里 |
 | `src/Niantu.Demo` | 编译后的 C# 示例玩法：`player` / `slime` / `gem`，5 个固定顺序系统，draw list 提取与 `why-died` |
-| `src/Niantu.Games` | 游戏注册表（`IGame`/`GameCatalog` 编译期静态表，`--game` 分发）+ 两款内置游戏：Breakout（动作）、Sokoban（解谜，整数网格零 RNG） |
+| `src/Niantu.Games` | 游戏注册表（`IGame`/`GameCatalog` 编译期静态表，`--game` 分发）+ 三款内置游戏：Breakout（动作）、Sokoban（解谜，整数网格零 RNG）、Platformer（平台跳跃：可变跳、瓦片碰撞、单向移动平台） |
 | `src/Niantu.Play` | 窗口宿主 `niantu-play`：SDL3 窗口 + 固定 tick 循环 + 实时输入录制（写出 `niantu replay` 可验证的回放文件） |
 | `src/Niantu.Debug` | 常驻调试服务 `niantu-debug`：stdio/TCP JSON-RPC 2.0（`debug/*` 方法、多会话注册表）+ MCP 工具层 + 崩溃包 |
 | `src/Niantu.Eval` | 评测任务判分：`TaskSpec`（任务 JSON）+ `TaskGrader`（answer 比对 / behavior 断言，9 种 check） |
 | `src/Niantu.Cli` | 可执行文件 `niantu`：`run`（含 `--scenario`）、`replay`、`events`、`describe`、`eval` |
-| `tests/Niantu.Tests` | 控制台测试程序（65 个自测；SDL 相关用例在无显示环境时自动跳过） |
+| `tests/Niantu.Tests` | 控制台测试程序（66 个自测；SDL 相关用例在无显示环境时自动跳过） |
 | `tasks/` | 自带评测任务集（36 个，含 3 个故意留 bug 的修复题）+ 样例答案 + 坏场景/回放 fixture（`behavior-fix-*` 故意留 bug） |
 | `golden/` | golden 帧库：参考渲染器 6 帧冻结 PNG + `manifest.json` 帧哈希（`NIANTU_UPDATE_GOLDEN=1` 再生） |
 | `opencode.json` | 项目级 opencode 配置：自动挂载 `niantu-debug` MCP 服务器（21 个调试工具随每个会话可用）。注意：MCP 会话运行期间会锁住 `src/Niantu.Debug/bin`，构建前先 `/mcps` 断开或结束 `niantu-debug` 进程 |
