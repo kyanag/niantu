@@ -200,9 +200,9 @@ public sealed class PlatformerPhysicsSystem : ISystem
             world.Set(player, position);
             world.Set(player, velocity);
             world.Set(player, state);
-            ctx.Emit("fell", "player");
-            ctx.Emit("damage", "player");
-            ctx.Emit("died", "player");
+            var fell = ctx.Emit("fell", "player");
+            var fallDamage = ctx.Emit("damage", "player", null, fell);
+            ctx.Emit("died", "player", null, fallDamage);
             return;
         }
 
@@ -287,8 +287,8 @@ public sealed class PlatformerInteractSystem : ISystem
     {
         state.Dead = 1;
         world.Set(player, state);
-        ctx.Emit("contact", source, new Dictionary<string, string> { ["with"] = "player" });
-        ctx.Emit("damage", source);
-        ctx.Emit("died", "player");
+        var contact = ctx.Emit("contact", source, new Dictionary<string, string> { ["with"] = "player" });
+        var damage = ctx.Emit("damage", source, null, contact);
+        ctx.Emit("died", "player", null, damage);
     }
 }

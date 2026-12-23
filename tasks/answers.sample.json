@@ -10,6 +10,7 @@
     "answer-breakout-lives-left": 1,
     "answer-sokoban-moves": 12,
     "answer-boxes-pushed": 4,
+    "answer-platformer-jump-y": 102.75,
     "answer-demo-events-200": 8,
     "render-pixel-breakout": "paddle",
     "session-what-at-paddle": [

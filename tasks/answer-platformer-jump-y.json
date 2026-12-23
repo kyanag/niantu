@@ -1,0 +1,15 @@
+{
+  "id": "answer-platformer-jump-y",
+  "kind": "answer",
+  "game": "niantu.games.platformer",
+  "prompt": "物理题（平台跳跃）：玩家在 tick 1 起跳并按住 jump 到 tick 11 松开（seed 0，无其他输入）。tick 12 时玩家 Position.Y 恰是多少？提交一个数（允许小数）。提示：跳跃是确定性抛物线，手感常量在 PlatformerGame（JumpImpulse/Gravity/JumpHoldGravity/MaxJumpHold）。",
+  "seed": 0,
+  "untilTick": 12,
+  "inputs": [
+    { "tick": 1, "action": "jump", "down": true },
+    { "tick": 11, "action": "jump", "down": false }
+  ],
+  "checks": [
+    { "type": "query", "path": "player.Position.Y", "expect": 102.75 }
+  ]
+}
