@@ -2,6 +2,13 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <AssemblyName>niantu</AssemblyName>
+    <!-- dotnet tool packaging: `dotnet tool install -g Niantu.Cli` gives the
+         `niantu` command on any machine with the .NET runtime (the AOT
+         single-file route needs no runtime at all; see tools/release.ps1). -->
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>niantu</ToolCommandName>
+    <PackageId>Niantu.Cli</PackageId>
+    <Description>Niantu (粘土引擎): deterministic headless-first 2D game engine CLI for AI coding agents.</Description>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Niantu.Abstractions\Niantu.Abstractions.csproj" />

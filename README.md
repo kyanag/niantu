@@ -56,7 +56,31 @@ CosDegrees` 确定性三角（纯 `+−×÷` + IEEE 余数，替代平台 libm�
 - **输入流格式**：动作/指针/模拟/触点四类事件与回放文件（含中段起点/检查点），加性扩展
 - **评测任务集**：answer/behavior/session 三类、17 种 check 词表
 
-明确**不承诺**的部分：真机手感/触控/听感体验（A2 挂账）、macOS CI（容量恢复后回矩阵）。
+v2.0.0 新增冻结面：
+
+- **任务格式 v2（创作面）**：`answerFile` 工作产物、`<scenario>.base` 起始态、盲测导出约定
+  （stub/起始态换装）、`--work-dir` 判分口径（缺文件=未作答，不回落参考解）
+- **观察输出面**：帧序列文件名（`tick-NNNNNN.png`）与 PNG 编码、sprite sheet 网格、
+  `events --timeline` 因果树、`observe` 面板 `--json` 形状
+- **脚手架输出**：`new-game` 三件套模板（Components/Systems/Game）与 GameCatalog 注册插线行为
+
+破坏性变更流程：稳定面任何不兼容改动 = 弃用一版 + 版本号进位（major）；哈希合同面（快照字节、
+冻结语料）只允许条件写出式的新增，历史字节零改动是硬线。完整流程见 [docs/design.md](docs/design.md) §3.2。
+
+明确**不承诺**的部分：真机手感/触控/听感体验（A2 挂账）、macOS CI（容量两次实测不可用，恢复后一行回矩阵）。
+
+## 安装（一条命令，两路线实测）
+
+```
+# A. dotnet tool——任何有 .NET 运行时的机器，给出 niantu 命令
+dotnet pack src\Niantu.Cli\Niantu.Cli.csproj -c Release -o dist -p:PackageVersion=2.0.0
+dotnet tool install -g Niantu.Cli --add-source dist --version 2.0.0
+
+# B. NativeAOT 单文件——零运行时依赖；一键出产物 + SHA-256 + 冒烟
+powershell -File tools/release.ps1 -Version 2.0.0
+# 产物 dist\<rid>\niantu(.exe) / niantu-play / niantu-debug；跨 RID 交叉发布需
+# 目标平台工具链，CI 三平台 job 产正牌产物（artifacts: niantu-<rid>）
+```
 
 ## 快速开始：做 / 修 / 查一个游戏
 

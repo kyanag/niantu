@@ -12,7 +12,7 @@ namespace Niantu.Debug;
 /// </summary>
 public static class CrashBundleBuilder
 {
-    public const string EngineVersion = "0.1.0";
+    public const string EngineVersion = "2.0.0";
 
     public static Dictionary<string, object?> Build(
         HeadlessSession session,

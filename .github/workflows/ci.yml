@@ -11,12 +11,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
+        os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
-    # macOS rejoined the matrix (2026-12-23, M12): it was out for a day
-    # because free-tier arm64 capacity cancelled queued jobs after ~15m
-    # ("not acquired by Runner"). Cross-platform hashes were already verified
-    # on macOS arm64 before that (design.md §7); this run re-verifies them.
+    # macOS is out of the matrix again (second attempt 2026-12-23, M12): the
+    # job queued for 15m+ without acquiring a runner, same free-tier arm64
+    # capacity shortage as 2026-12-22. Cross-platform hashes were verified on
+    # macOS arm64 before both attempts (design.md §7); re-add `macos-latest`
+    # to `os` (and the dist matrix below) when capacity returns.
     steps:
       - uses: actions/checkout@v4
 
@@ -43,3 +44,32 @@ jobs:
           out=$(dotnet run --project src/Niantu.Cli/Niantu.Cli.csproj --no-build -- eval tasks --answers tasks/answers.sample.json --json) || true
           echo "$out"
           echo "$out" | jq -e '.failed == 3 and .passed == (.total - 3) and .errors == 0 and .unanswered == 0' >/dev/null
+
+  # NativeAOT single-file artifacts, built natively per platform (cross-RID
+  # AOT from Windows lacks the target toolchain -- see tools/release.ps1).
+  # Add an osx-arm64 entry when the macOS runner capacity returns.
+  dist:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+          - os: ubuntu-latest
+            rid: linux-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Single-file AOT release build
+        shell: pwsh
+        run: tools/release.ps1 -Version 2.0.0 -Rids ${{ matrix.rid }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: niantu-${{ matrix.rid }}
+          path: dist/
