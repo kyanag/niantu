@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Buffers;
+using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 using Niantu.Abstractions;
@@ -47,8 +48,15 @@ internal static class Program
             ("collision: overlap tests and minimal push vectors", CollisionRules),
             ("spatial hash: canonical queries independent of insertion order", SpatialHashRules),
             ("tilemap: tile queries and resource codec roundtrip", TilemapRules),
+            ("tiled: csv and base64 layers, atlas rects and objects parse", TiledMapParsing),
+            ("tiles: extraction emits camera-culled tilemap quads with atlas rects", TilemapExtraction),
+            ("trig: deterministic degree sin/cos track libm and fold exactly", TrigDeterminism),
+            ("rotation: rotated quads cover, hit-test, sample and blend like the fast path", RotatedRasterization),
+            ("transforms: extraction passes rotation and flip through, sits out occlusion", RotationExtraction),
             ("camera: extraction shifts bounds and flips offscreen reasons", CameraExtraction),
             ("systems: movement and animation advance deterministically", StdSystems),
+            ("tween: easing whitelist, channel tweens and modes advance deterministically", TweenChannels),
+            ("tween: state enters the snapshot and identical runs reproduce the hash", TweenDeterminism),
             ("text: bitmap font extraction, rendering and not-drawn reasons", TextRendering),
             ("audio: cues queue per tick, drain into hosts and never touch state", AudioCues),
             ("textures: png decode, sprite-sheet extraction and nearest sampling", TexturesAndSheets),
@@ -597,6 +605,25 @@ internal static class Program
                 var blended = MaxRgbDiff(software.Pixels, renderer.ReadbackRgba8888(), out at);
                 Assert(blended <= 2, $"blended frame should match within blend rounding (max diff {blended} at {at})");
 
+                // Rotated quads (flat and textured) rasterize through the same
+                // shared core on both backends: exact match expected.
+                var rotated = new DrawList(
+                    frame.Width,
+                    frame.Height,
+                    new List<DrawCommand>
+                    {
+                        new(11, "spin", 1, new RectF(30f, 40f, 24f, 12f), 0xFF6600FF, 1f, null, default, 30f),
+                        new(12, "tilt", 1, new RectF(80f, 30f, 16f, 16f), 0x00FFFFFF, 0.75f, "check", default, -20f, 2f, 1f),
+                        new(13, "turn", 2, new RectF(120f, 60f, 18f, 10f), 0xAA00FFFF, 1f, null, default, 360f),
+                        new(14, "flop", 2, new RectF(150f, 30f, 16f, 16f), 0xFFFFFFFF, 1f, "check", default, 90f, 0f, 0f, true, true)
+                    },
+                    Array.Empty<NotDrawn>());
+
+                software.Submit(rotated);
+                renderer.Submit(rotated);
+                var rotatedDiff = MaxChannelDiff(software.Pixels, renderer.ReadbackRgba8888(), out at);
+                Assert(rotatedDiff == 0, $"rotated frame must match exactly (max diff {rotatedDiff} at {at})");
+
                 // Opaque text labels must match exactly: both renderers expand
                 // glyphs through the shared bitmap font.
                 var labelled = new DrawList(
@@ -1033,6 +1060,626 @@ internal static class Program
         Assert(oneShot.Finished, "non-looping finished");
         AssertEqual(1, session.Events.Events.Count(e => e.Type == "animation.finished"), "one finish event");
         AssertEqual("once", session.Events.Events.First(e => e.Type == "animation.finished").Source, "finish event source");
+    }
+
+    private static void TweenChannels()
+    {
+        // Every easing starts at 0 and ends at 1; BackOut overshoots in between.
+        for (byte easing = 0; easing < TweenEase.Count; easing++)
+        {
+            AssertNear(0f, TweenEase.Apply(easing, 0f), $"easing {easing} starts at 0", 1e-6f);
+            AssertNear(1f, TweenEase.Apply(easing, 1f), $"easing {easing} ends at 1", 1e-6f);
+        }
+        AssertNear(0.75f, TweenEase.Apply(TweenEase.QuadOut, 0.5f), "quad out midpoint");
+        Assert(TweenEase.Apply(TweenEase.BackOut, 0.7f) > 1f, "back out overshoots the target");
+        AssertThrows<GameQueryException>(() => TweenEase.Apply(42, 0.5f), "unknown easing is rejected");
+
+        var catalog = new ComponentCatalog();
+        catalog.Register(new PositionCodec());
+        catalog.Register(new SizeCodec());
+        catalog.Register(new SpriteCodec());
+        catalog.Register(new RotationCodec());
+        catalog.Register(new TweenXCodec());
+        catalog.Register(new TweenYCodec());
+        catalog.Register(new TweenWCodec());
+        catalog.Register(new TweenHCodec());
+        catalog.Register(new TweenAlphaCodec());
+        catalog.Register(new TweenColorCodec());
+        catalog.Register(new TweenRotationCodec());
+        var world = new World(catalog);
+
+        var mover = world.Create();
+        world.Set(mover, new Name { Value = "mover" });
+        world.Set(mover, new Position { X = 100f, Y = 50f });
+        Tweens.MoveTo(world, mover, 110f, 60f, 10, TweenEase.QuadOut);
+
+        var looper = world.Create();
+        world.Set(looper, new Name { Value = "looper" });
+        world.Set(looper, new Position { X = 0f, Y = 0f });
+        world.Set(looper, new TweenX { From = 0f, To = 10f, Duration = 10, Mode = TweenMode.Loop });
+
+        var yoyoer = world.Create();
+        world.Set(yoyoer, new Name { Value = "yoyoer" });
+        world.Set(yoyoer, new Position { X = 0f, Y = 0f });
+        world.Set(yoyoer, new TweenX { From = 0f, To = 10f, Duration = 10, Mode = TweenMode.Yoyo });
+
+        var delayed = world.Create();
+        world.Set(delayed, new Name { Value = "delayed" });
+        world.Set(delayed, new Position { X = 5f, Y = 0f });
+        world.Set(delayed, new TweenX { From = 5f, To = 15f, Duration = 10, Delay = 5 });
+
+        var fader = world.Create();
+        world.Set(fader, new Name { Value = "fader" });
+        world.Set(fader, new Position { X = 0f, Y = 0f });
+        world.Set(fader, new Sprite { Color = 0xFFFFFFFF, Layer = 1, Visible = true, Alpha = 0.5f });
+        world.Set(fader, new TweenAlpha { From = 0.5f, To = 2f, Duration = 5 });
+
+        var underfader = world.Create();
+        world.Set(underfader, new Name { Value = "underfader" });
+        world.Set(underfader, new Position { X = 0f, Y = 0f });
+        world.Set(underfader, new Sprite { Color = 0xFFFFFFFF, Layer = 1, Visible = true, Alpha = 0.5f });
+        world.Set(underfader, new TweenAlpha { From = 0.5f, To = -1f, Duration = 5 });
+
+        var grower = world.Create();
+        world.Set(grower, new Name { Value = "grower" });
+        world.Set(grower, new Position { X = 0f, Y = 0f });
+        world.Set(grower, new Size { W = 10f, H = 10f });
+        Tweens.SizeTo(world, grower, 20f, 30f, 10);
+
+        var instant = world.Create();
+        world.Set(instant, new Name { Value = "instant" });
+        world.Set(instant, new Position { X = 1f, Y = 0f });
+        world.Set(instant, new TweenX { From = 1f, To = 2f, Duration = 0 });
+
+        var spinner = world.Create();
+        world.Set(spinner, new Name { Value = "spinner" });
+        world.Set(spinner, new Rotation { Degrees = 0f });
+        Tweens.SpinTo(world, spinner, 90f, 10);
+
+        var wrapper = world.Create();
+        world.Set(wrapper, new Name { Value = "wrapper" });
+        world.Set(wrapper, new Rotation { Degrees = 350f });
+        world.Set(wrapper, new TweenRotation { From = 350f, To = 370f, Duration = 10 });
+
+        var spun = world.Create();
+        world.Set(spun, new Name { Value = "spun" });
+        world.Set(spun, new Rotation { Degrees = 0f });
+        Tweens.SpinBy(world, spun, 45f, 5, TweenEase.Linear, delayTicks: 2);
+
+        var tinter = world.Create();
+        world.Set(tinter, new Name { Value = "tinter" });
+        world.Set(tinter, new Position { X = 0f, Y = 0f });
+        world.Set(tinter, new Sprite { Color = 0xFF0000FF, Layer = 1, Visible = true, Alpha = 1f });
+        Tweens.ColorTo(world, tinter, 0x0000FFFF, 10);
+
+        var session = new HeadlessSession(world, new Schedule().Add(new TweenSystem()), null, startTick: 0, seed: 0);
+
+        for (var i = 0; i < 3; i++) session.Step();
+        AssertNear(105.1f, world.Get<Position>(mover).X, "quad out progress at tick 3");
+        AssertNear(5f, world.Get<Position>(delayed).X, "delay holds the start value");
+        AssertNear(1f, world.Get<Sprite>(fader).Alpha, "fade above range clamps early");
+        AssertNear(0f, world.Get<Sprite>(underfader).Alpha, "fade below range clamps early");
+        AssertNear(2f, world.Get<Position>(instant).X, "zero duration snaps immediately");
+        Assert(world.Get<TweenX>(instant).Finished, "zero duration finishes");
+
+        for (var i = 0; i < 2; i++) session.Step();
+        AssertNear(107.5f, world.Get<Position>(mover).X, "quad out midpoint at tick 5");
+        AssertNear(1f, world.Get<Sprite>(fader).Alpha, "fade target above 1 clamps");
+        AssertNear(0f, world.Get<Sprite>(underfader).Alpha, "fade target below 0 clamps");
+        AssertNear(45f, world.Get<Rotation>(spinner).Degrees, "spin progress at tick 5");
+        Assert(world.Get<Sprite>(tinter).Color == 0x800080FFu, "colour bytes lerp with midpoint rounding");
+
+        for (var i = 0; i < 5; i++) session.Step();
+        AssertNear(110f, world.Get<Position>(mover).X, "once tween snaps to the target");
+        AssertNear(60f, world.Get<Position>(mover).Y, "parallel y channel arrives with x");
+        Assert(world.Get<TweenX>(mover).Finished, "once tween finishes");
+        AssertNear(20f, world.Get<Size>(grower).W, "size w arrives");
+        AssertNear(30f, world.Get<Size>(grower).H, "size h arrives");
+        AssertNear(90f, world.Get<Rotation>(spinner).Degrees, "spin snaps to the target");
+        Assert(world.Get<TweenRotation>(spinner).Finished, "spin finishes");
+        AssertNear(370f, world.Get<Rotation>(wrapper).Degrees, "angle tween keeps value semantics through the seam");
+        Assert(world.Get<TweenRotation>(wrapper).Finished, "seam spin finishes");
+        AssertNear(45f, world.Get<Rotation>(spun).Degrees, "spin-by lands after its delay");
+        Assert(world.Get<Sprite>(tinter).Color == 0x0000FFFFu, "colour tween snaps to the target");
+        Assert(world.Get<TweenColor>(tinter).Finished, "colour tween finishes");
+
+        for (var i = 0; i < 2; i++) session.Step();
+        AssertNear(2f, world.Get<Position>(looper).X, "loop restarts from the beginning");
+
+        for (var i = 0; i < 3; i++) session.Step();
+        AssertNear(15f, world.Get<Position>(delayed).X, "delayed tween completes after the delay");
+        Assert(world.Get<TweenX>(delayed).Finished, "delayed tween finishes");
+        AssertNear(5f, world.Get<Position>(yoyoer).X, "yoyo comes back halfway");
+
+        for (var i = 0; i < 15; i++) session.Step();
+        AssertNear(10f, world.Get<Position>(yoyoer).X, "yoyo forward phase is full range");
+        Assert(!world.Get<TweenX>(looper).Finished, "loop never finishes");
+        Assert(!world.Get<TweenX>(yoyoer).Finished, "yoyo never finishes");
+
+        var finishes = session.Events.Events.Where(e => e.Type == "tween.finished").ToList();
+        AssertEqual(12, finishes.Count, "each finished channel emits exactly once");
+        AssertEqual(2, finishes.Count(e => e.Source == "mover"), "parallel channels emit separately");
+        AssertEqual(3, finishes.Count(e => e.Data["channel"] == "rotation"), "rotation channel events");
+        var moverX = finishes.First(e => e.Source == "mover" && e.Data["channel"] == "x");
+        AssertEqual("110", moverX.Data["to"], "finish event carries the target");
+        AssertEqual("0x0000FFFF", finishes.First(e => e.Source == "tinter").Data["to"], "colour target as hex");
+
+        Tweens.Stop(world, mover);
+        Assert(!world.Has<TweenX>(mover) && !world.Has<TweenY>(mover), "stop removes the channels");
+        Tweens.Stop(world, spinner);
+        Assert(!world.Has<TweenRotation>(spinner), "stop removes the rotation channel");
+        AssertThrows<GameQueryException>(() => Tweens.MoveTo(world, looper, 1f, 1f, 10, easing: 42), "helpers validate easings");
+    }
+
+    private static void TweenDeterminism()
+    {
+        // The generated codec freezes the canonical snapshot field order.
+        var json = WriteComponent(new TweenXCodec(), new TweenX
+        {
+            From = 1f, To = 2f, Duration = 3, Delay = 4, Elapsed = 5, Easing = 6, Mode = 7, Finished = true
+        });
+        using var doc = JsonDocument.Parse(json);
+        var keys = doc.RootElement.EnumerateObject().Select(p => p.Name).ToArray();
+        AssertEqual(
+            "From,To,Duration,Delay,Elapsed,Easing,Mode,Finished",
+            string.Join(",", keys),
+            "TweenX canonical field order");
+        var roundtrip = new TweenXCodec().Read(doc.RootElement);
+        AssertNear(1f, roundtrip.From, "codec roundtrip From");
+        AssertNear(2f, roundtrip.To, "codec roundtrip To");
+        AssertEqual(5, roundtrip.Elapsed, "codec roundtrip Elapsed");
+        Assert(roundtrip.Finished, "codec roundtrip Finished");
+
+        var rotationJson = WriteComponent(new TweenRotationCodec(), new TweenRotation
+        {
+            From = 1f, To = 2f, Duration = 3, Delay = 4, Elapsed = 5, Easing = 6, Mode = 7, Finished = true
+        });
+        using var rotationDoc = JsonDocument.Parse(rotationJson);
+        AssertEqual(
+            "From,To,Duration,Delay,Elapsed,Easing,Mode,Finished",
+            string.Join(",", rotationDoc.RootElement.EnumerateObject().Select(p => p.Name).ToArray()),
+            "TweenRotation canonical field order");
+
+        var colorJson = WriteComponent(new TweenColorCodec(), new TweenColor
+        {
+            From = 1u, To = 2u, Duration = 3, Delay = 4, Elapsed = 5, Easing = 6, Mode = 7, Finished = true
+        });
+        using var colorDoc = JsonDocument.Parse(colorJson);
+        AssertEqual(
+            "From,To,Duration,Delay,Elapsed,Easing,Mode,Finished",
+            string.Join(",", colorDoc.RootElement.EnumerateObject().Select(p => p.Name).ToArray()),
+            "TweenColor canonical field order");
+
+        // Tween state is snapshot state: identical runs must hash identically.
+        var first = RunTweenDemo();
+        var second = RunTweenDemo();
+        AssertEqual(first, second, "identical tween runs produce the same hash");
+    }
+
+    private static string RunTweenDemo()
+    {
+        var catalog = new ComponentCatalog();
+        catalog.Register(new PositionCodec());
+        catalog.Register(new SpriteCodec());
+        catalog.Register(new RotationCodec());
+        catalog.Register(new TweenXCodec());
+        catalog.Register(new TweenYCodec());
+        catalog.Register(new TweenAlphaCodec());
+        catalog.Register(new TweenColorCodec());
+        catalog.Register(new TweenRotationCodec());
+        var world = new World(catalog);
+
+        var mover = world.Create();
+        world.Set(mover, new Name { Value = "mover" });
+        world.Set(mover, new Position { X = 10f, Y = 10f });
+        world.Set(mover, new Sprite { Color = 0xFFFFFFFF, Layer = 1, Visible = true, Alpha = 1f });
+        world.Set(mover, new Rotation());
+        Tweens.MoveTo(world, mover, 50f, 30f, 12, TweenEase.CubicOut);
+        Tweens.FadeTo(world, mover, 0f, 8);
+        Tweens.SpinTo(world, mover, 120f, 15, TweenEase.QuadOut);
+        Tweens.ColorTo(world, mover, 0x00FF00FF, 20);
+
+        var session = new HeadlessSession(world, new Schedule().Add(new TweenSystem()), null, startTick: 0, seed: 0);
+        return session.Run(new RunOptions { UntilTick = 20 }).FinalHash;
+    }
+
+    private static void TiledMapParsing()
+    {
+        // 4x3 map, one tileset (firstgid 3), three tile layers in three
+        // encodings (csv / base64 zlib / base64 gzip) plus an object layer.
+        var tmx = @"<map orientation=""orthogonal"" width=""4"" height=""3"" tilewidth=""16"" tileheight=""16"">
+  <tileset firstgid=""3"" name=""overworld"" tilewidth=""16"" tileheight=""16"" tilecount=""8"" columns=""4"" margin=""1"" spacing=""2"">
+    <image source=""overworld.png"" width=""72"" height=""36""/>
+  </tileset>
+  <layer name=""ground"" width=""4"" height=""3"">
+    <data encoding=""csv"">
+0,3,4,0,
+5,0,0,6,
+0,0,0,0
+    </data>
+  </layer>
+  <layer name=""props"" width=""4"" height=""3"">
+    <data encoding=""base64"" compression=""zlib"">" +
+            Base64Layer(new uint[] { 0, 0, 3, 0, 0, 0, 0, 0, 0, 4, 0, 0 }, zlib: true) + @"</data>
+  </layer>
+  <layer name=""marks"" width=""4"" height=""3"">
+    <data encoding=""base64"" compression=""gzip"">" +
+            Base64Layer(new uint[] { 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 5 }, zlib: false) + @"</data>
+  </layer>
+  <objectgroup name=""spawns"">
+    <object id=""1"" name=""player"" type=""player"" x=""10"" y=""20"" width=""16"" height=""16""/>
+    <object id=""2"" name=""hint"" x=""40"" y=""60""/>
+  </objectgroup>
+</map>";
+
+        var map = TiledMap.Parse(tmx);
+        AssertEqual(4, map.Width, "map width");
+        AssertEqual(3, map.Height, "map height");
+        AssertNear(16f, map.TileSize, "tile size");
+        AssertEqual(3, map.Layers.Count, "three tile layers");
+        AssertEqual(3, map.Tileset.FirstGid, "firstgid");
+        AssertEqual(4, map.Tileset.Columns, "columns");
+
+        // ToTileBytes: gid 0 stays empty, gids become local id + 1.
+        AssertEqual("0,1,2,0,3,0,0,4,0,0,0,0", string.Join(",", map.ToTileBytes("ground")), "csv layer values");
+        AssertEqual("0,0,1,0,0,0,0,0,0,2,0,0", string.Join(",", map.ToTileBytes("props")), "zlib layer values");
+        AssertEqual("0,0,0,0,1,0,0,0,0,0,0,3", string.Join(",", map.ToTileBytes("marks")), "gzip layer values");
+        AssertEqual("0,1,2,0,3,0,0,4,0,0,0,0", string.Join(",", map.ToTileBytes()), "default layer is the first");
+        AssertThrows<InvalidDataException>(() => map.ToTileBytes("nope"), "unknown layer name is rejected");
+
+        // Atlas grid: margin 1, spacing 2, 16px tiles, 4 columns.
+        var atlas = map.BuildAtlas("overworld");
+        AssertEqual("overworld", atlas.Texture, "atlas texture name");
+        var first = atlas.SourceRect(0);
+        AssertNear(1f, first.X, "atlas margin x");
+        AssertNear(1f, first.Y, "atlas margin y");
+        AssertNear(16f, first.Width, "atlas tile width");
+        var sixth = atlas.SourceRect(5);
+        AssertNear(19f, sixth.X, "atlas column step includes spacing");
+        AssertNear(19f, sixth.Y, "atlas row step includes spacing");
+
+        // Objects keep Tiled pixel coordinates.
+        AssertEqual(2, map.Objects.Count, "objects");
+        AssertEqual("player", map.Objects[0].Type, "object type");
+        AssertNear(40f, map.Objects[1].X, "object x");
+
+        // Rejected features carry actionable messages.
+        // Flip flags parse into per-cell orientations (Tiled's full D4 set:
+        // identity, H, V, H+V=180°, and the four diagonal states).
+        var flagCells = new uint[]
+        {
+            1,
+            0x40000000u | 1,   // V
+            0x80000000u | 1,   // H
+            0xC0000000u | 1,   // H+V
+            0x20000000u | 1,   // D
+            0xA0000000u | 1,   // D+H
+            0x60000000u | 1,   // D+V
+            0xE0000000u | 1    // D+H+V
+        };
+        var flagMap = TiledMap.Parse(
+            "<map orientation=\"orthogonal\" width=\"8\" height=\"1\" tilewidth=\"16\" tileheight=\"16\">" +
+            "<tileset firstgid=\"1\" name=\"t\" tilewidth=\"16\" tileheight=\"16\" tilecount=\"4\" columns=\"2\">" +
+            "<image source=\"t.png\" width=\"32\" height=\"16\"/></tileset>" +
+            "<layer name=\"main\" width=\"8\" height=\"1\"><data encoding=\"csv\">" +
+            string.Join(",", flagCells) + "</data></layer></map>");
+        AssertEqual("1,1,1,1,1,1,1,1", string.Join(",", flagMap.ToTileBytes("main")), "flip bits stay out of the values");
+        var orientations = flagMap.ToTileOrientations("main");
+        AssertOrientation(orientations, 0, 0, 0, false, false, "identity");
+        AssertOrientation(orientations, 1, 0, 0, false, true, "vertical flip");
+        AssertOrientation(orientations, 2, 0, 0, true, false, "horizontal flip");
+        AssertOrientation(orientations, 3, 0, 2, false, false, "h+v turns 180");
+        AssertOrientation(orientations, 4, 0, 3, true, false, "diagonal transposes");
+        AssertOrientation(orientations, 5, 0, 1, false, false, "diagonal+h turns 90");
+        AssertOrientation(orientations, 6, 0, 3, false, false, "diagonal+v turns 270");
+        AssertOrientation(orientations, 7, 0, 1, true, false, "diagonal+h+v turns 90 and flips");
+
+        var hex = AssertThrows<InvalidDataException>(
+            () => TiledMap.Parse(TinyMap($"<data encoding=\"csv\">1,{0x10000001u}</data>")),
+            "rotated-hex flag is rejected");
+        Assert(hex.Message.Contains("hex"), "hex flag error names the problem");
+
+        var bigGid = AssertThrows<InvalidDataException>(
+            () => TiledMap.Parse(TinyMap("<data encoding=\"csv\">1,300</data>")).ToTileBytes(),
+            "gids beyond byte range are rejected");
+        Assert(bigGid.Message.Contains("254"), "byte range error names the limit");
+
+        AssertThrows<InvalidDataException>(
+            () => TiledMap.Parse(tmx.Replace("orientation=\"orthogonal\"", "orientation=\"isometric\"")),
+            "non-orthogonal maps are rejected");
+        AssertThrows<InvalidDataException>(
+            () => TiledMap.Parse(tmx.Replace("tileheight=\"16\"", "tileheight=\"8\"")),
+            "non-square tiles are rejected");
+        AssertThrows<InvalidDataException>(
+            () => TiledMap.Parse(tmx.Replace("</tileset>",
+                "</tileset><tileset firstgid=\"9\"><image source=\"b.png\" width=\"16\" height=\"16\"/></tileset>")),
+            "multiple tilesets are rejected");
+
+        // External .tsx tilesets resolve against the base directory.
+        var dir = Path.Combine(Path.GetTempPath(), "niantu-tmx-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            File.WriteAllText(Path.Combine(dir, "tiles.tsx"),
+                "<tileset name=\"ext\" tilewidth=\"16\" tileheight=\"16\" tilecount=\"4\" columns=\"2\" margin=\"2\">" +
+                "<image source=\"ext.png\" width=\"36\" height=\"36\"/></tileset>");
+            var external = "<map orientation=\"orthogonal\" width=\"2\" height=\"1\" tilewidth=\"16\" tileheight=\"16\">" +
+                "<tileset firstgid=\"1\" source=\"tiles.tsx\"/>" +
+                "<layer name=\"main\" width=\"2\" height=\"1\"><data encoding=\"csv\">1,2</data></layer></map>";
+            var loaded = TiledMap.Parse(external, dir);
+            AssertEqual("ext", loaded.Tileset.Name, "external tileset name");
+            AssertNear(2f, loaded.Tileset.Margin, "external tileset margin");
+            AssertEqual("1,2", string.Join(",", loaded.ToTileBytes()), "external tileset values");
+            AssertThrows<InvalidDataException>(
+                () => TiledMap.Parse(external),
+                "external tileset without a base directory is rejected");
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    private static void AssertOrientation(
+        TileOrientations grid, int x, int y, int quarters, bool flipX, bool flipY, string what)
+    {
+        var orientation = grid.At(x, y);
+        AssertEqual(quarters, orientation.Quarters, what + " quarters");
+        Assert(orientation.FlipX == flipX, what + " flip x");
+        Assert(orientation.FlipY == flipY, what + " flip y");
+    }
+
+    private static void TilemapExtraction()
+    {
+        var catalog = new ComponentCatalog();
+        catalog.Register(new PositionCodec());
+        catalog.Register(new SizeCodec());
+        catalog.Register(new SpriteCodec());
+        var world = new World(catalog);
+
+        var hero = world.Create();
+        world.Set(hero, new Name { Value = "hero" });
+        world.Set(hero, new Position { X = 20f, Y = 20f });
+        world.Set(hero, new Size { W = 10f, H = 10f });
+        world.Set(hero, new Sprite { Color = 0xFF0000FF, Layer = 5, Visible = true, Alpha = 1f });
+
+        // 4x3 grid with tiles at (0,0)=1, (3,0)=2, (2,2)=3; 2-column atlas.
+        var tiles = new TilemapData(4, 3, 16f, new byte[]
+        {
+            1, 0, 0, 2,
+            0, 0, 0, 0,
+            0, 0, 3, 0
+        });
+        var atlas = new TilesetAtlas("tiles", 2, 16f, 16f);
+        var orientations = new TileOrientations(4, 3);
+        orientations.Set(0, 0, 1, false, false);
+        orientations.Set(3, 0, 0, true, true);
+
+        var frame = FrameExtractor.Extract(world, 64, 48, default, null, tiles, atlas, orientations);
+        AssertEqual(4, frame.Commands.Count, "three tiles plus the hero");
+        var firstTile = Command(frame, "tile.0.0");
+        AssertEqual(0, firstTile.EntityId, "tile pixels carry no entity id");
+        AssertNear(0f, firstTile.Bounds.X, "tile bounds x");
+        AssertNear(0f, firstTile.Bounds.Y, "tile bounds y");
+        Assert(firstTile.Texture == "tiles", "tile texture name");
+        AssertNear(0f, firstTile.Source.X, "atlas source x for local id 0");
+        AssertNear(0f, firstTile.Source.Y, "atlas source y for local id 0");
+        AssertNear(90f, firstTile.Rotation, "tile orientation passes through");
+        Assert(!firstTile.FlipX && !firstTile.FlipY, "identity flips pass through");
+
+        var cornerTile = Command(frame, "tile.3.0"); // value 2 -> local id 1 -> column 1
+        AssertNear(16f, cornerTile.Source.X, "atlas source x for local id 1");
+        AssertNear(0f, cornerTile.Source.Y, "atlas source y for local id 1");
+        AssertNear(0f, cornerTile.Rotation, "flipped tile keeps zero rotation");
+        Assert(cornerTile.FlipX && cornerTile.FlipY, "tile flips pass through");
+        var lowerTile = Command(frame, "tile.2.2"); // value 3 -> local id 2 -> column 0 row 1
+        AssertNear(0f, lowerTile.Source.X, "atlas source x for local id 2");
+        AssertNear(16f, lowerTile.Source.Y, "atlas source y for local id 2");
+        AssertEqual("hero", frame.Commands[^1].EntityName, "entities draw above tile layer 0");
+        AssertEqual(0, frame.NotDrawn.Count, "tiles produce no not-drawn reasons");
+
+        // Camera shift culls offscreen tiles and moves the survivors.
+        var camera = new Camera { X = 16f, Y = 16f };
+        var shifted = FrameExtractor.Extract(world, 64, 48, camera, null, tiles, atlas);
+        AssertEqual(2, shifted.Commands.Count, "camera culls offscreen tiles");
+        var moved = Command(shifted, "tile.2.2");
+        AssertNear(16f, moved.Bounds.X, "shifted tile bounds x");
+        AssertNear(16f, moved.Bounds.Y, "shifted tile bounds y");
+        AssertEqual("hero", Command(shifted, "hero").EntityName, "hero still extracted");
+
+        // Flat fallback without an atlas: one tint, no texture.
+        var flat = FrameExtractor.Extract(world, 64, 48, default, null, tiles, tileColor: 0x112233FFu);
+        AssertEqual(4, flat.Commands.Count, "flat tiles are extracted too");
+        var flatTile = Command(flat, "tile.0.0");
+        Assert(flatTile.Texture is null, "flat tiles carry no texture");
+        Assert(flatTile.Color == 0x112233FFu, "flat tile colour");
+    }
+
+    private static DrawCommand Command(DrawList frame, string name) =>
+        frame.Commands.Single(command => command.EntityName == name);
+
+    private static void TrigDeterminism()
+    {
+        // The deterministic trig tracks the platform libm well past pixel
+        // precision across four turns in both directions.
+        for (var degrees = -720f; degrees <= 720f; degrees += 7.5f)
+        {
+            var radians = degrees * (MathF.PI / 180f);
+            AssertNear(MathF.Sin(radians), SimMath.SinDegrees(degrees), $"sin({degrees})", 1e-5f);
+            AssertNear(MathF.Cos(radians), SimMath.CosDegrees(degrees), $"cos({degrees})", 1e-5f);
+        }
+
+        AssertNear(0f, SimMath.SinDegrees(0f), "sin 0", 1e-7f);
+        AssertNear(1f, SimMath.SinDegrees(90f), "sin 90", 1e-6f);
+        AssertNear(-1f, SimMath.SinDegrees(-90f), "sin -90", 1e-6f);
+        AssertNear(1f, SimMath.CosDegrees(0f), "cos 0", 1e-6f);
+        AssertNear(-1f, SimMath.CosDegrees(180f), "cos 180", 1e-6f);
+        AssertNear(0f, SimMath.CosDegrees(90f), "cos 90", 1e-6f);
+
+        // Quadrant folding is exact: same argument, same bits.
+        Assert(SimMath.SinDegrees(450f) == SimMath.SinDegrees(90f), "period folding is bit-exact");
+        Assert(SimMath.CosDegrees(360f) == SimMath.CosDegrees(0f), "full turn is bit-exact");
+        Assert(SimMath.SinDegrees(-315f) == SimMath.SinDegrees(45f), "negative folding is bit-exact");
+    }
+
+    private static void RotatedRasterization()
+    {
+        var store = new TextureStore();
+        store.Register(new TextureData("quad", 2, 2, new uint[]
+        {
+            0xFF0000FF, 0x00FF00FF,
+            0x0000FFFF, 0xFFFFFFFF
+        }));
+
+        // A 10x4 bar rotated 90 degrees about its centre (11,5) becomes 4x10.
+        var spin = new DrawCommand(1, "spin", 0, new RectF(6f, 3f, 10f, 4f), 0xFF0000FF, 1f, Rotation: 90f);
+        var renderer = new SoftwareRenderer(32, 16, store);
+        renderer.Submit(new DrawList(32, 16, new[] { spin }, Array.Empty<NotDrawn>()));
+
+        AssertEqual(1, renderer.HitAt(11, 5).EntityId, "rotated centre hits");
+        AssertEqual(1, renderer.HitAt(10, 1).EntityId, "rotated arm reaches up");
+        AssertEqual(1, renderer.HitAt(12, 9).EntityId, "rotated arm reaches down");
+        AssertEqual(0, renderer.HitAt(6, 3).EntityId, "unrotated corner is empty");
+        AssertEqual(0, renderer.HitAt(16, 5).EntityId, "outside the rotated quad");
+        Assert(renderer.HitAt(11, 5).EntityName == "spin", "rotated pixels keep the entity name");
+
+        // The rotated path blends exactly like the fast path: red at Alpha 0.5
+        // over the default background rounds to the same integer formula.
+        var half = new DrawCommand(2, "half", 0, new RectF(2f, 2f, 10f, 4f), 0xFF0000FF, 0.5f, Rotation: 30f);
+        renderer.Submit(new DrawList(32, 16, new[] { half }, Array.Empty<NotDrawn>()));
+        AssertEqual(2, renderer.HitAt(7, 4).EntityId, "half-transparent rotated quad hits");
+        Assert(renderer.Pixels[4 * 32 + 7] == 0x850810FFu, "blend formula matches the fast path");
+
+        // A full turn takes the exact fast path: bit-identical pixels.
+        var plain = new DrawCommand(3, "bar", 0, new RectF(6f, 3f, 10f, 4f), 0xFF0000FF, 1f);
+        var turned = new DrawCommand(3, "bar", 0, new RectF(6f, 3f, 10f, 4f), 0xFF0000FF, 1f, Rotation: 360f);
+        var left = new SoftwareRenderer(32, 16, store);
+        var right = new SoftwareRenderer(32, 16, store);
+        left.Submit(new DrawList(32, 16, new[] { plain }, Array.Empty<NotDrawn>()));
+        right.Submit(new DrawList(32, 16, new[] { turned }, Array.Empty<NotDrawn>()));
+        AssertEqual(left.ComputeFrameHash(), right.ComputeFrameHash(), "full turn equals the fast path");
+
+        // Rotated textured sampling: 90 degrees maps the top-left texel to the
+        // top-right of the rotated quad.
+        var textured = new DrawCommand(4, "tex", 0, new RectF(10f, 2f, 8f, 8f), 0xFFFFFFFF, 1f, "quad", default, 90f);
+        renderer.Submit(new DrawList(32, 16, new[] { textured }, Array.Empty<NotDrawn>()));
+        Assert(renderer.Pixels[3 * 32 + 17] == 0xFF0000FFu, "rotated texture samples the top-left texel");
+
+        var again = new SoftwareRenderer(32, 16, store);
+        again.Submit(new DrawList(32, 16, new[] { textured }, Array.Empty<NotDrawn>()));
+        AssertEqual(renderer.ComputeFrameHash(), again.ComputeFrameHash(), "rotated rendering is deterministic");
+
+        // Flips mirror the sample: FlipX puts the top-left texel at the
+        // top-right of the quad, FlipY at the bottom-left.
+        var flipX = new DrawCommand(5, "fx", 0, new RectF(10f, 2f, 8f, 8f), 0xFFFFFFFF, 1f, "quad", default, 0f, 0f, 0f, true, false);
+        renderer.Submit(new DrawList(32, 16, new[] { flipX }, Array.Empty<NotDrawn>()));
+        Assert(renderer.Pixels[3 * 32 + 17] == 0xFF0000FFu, "flip x mirrors the top-left texel to the top-right");
+
+        var flipY = new DrawCommand(6, "fy", 0, new RectF(10f, 2f, 8f, 8f), 0xFFFFFFFF, 1f, "quad", default, 0f, 0f, 0f, false, true);
+        renderer.Submit(new DrawList(32, 16, new[] { flipY }, Array.Empty<NotDrawn>()));
+        Assert(renderer.Pixels[3 * 32 + 11] == 0x0000FFFFu, "flip y mirrors the top-left texel to the bottom-left");
+
+        // Flips compose before rotation: the inverse rotation lands in the
+        // un-mirrored frame first (Tiled's diagonal states live here).
+        var spunFlip = new DrawCommand(7, "sf", 0, new RectF(10f, 2f, 8f, 8f), 0xFFFFFFFF, 1f, "quad", default, 90f, 0f, 0f, true, false);
+        renderer.Submit(new DrawList(32, 16, new[] { spunFlip }, Array.Empty<NotDrawn>()));
+        Assert(renderer.Pixels[3 * 32 + 17] == 0x00FF00FFu, "flip un-mirrors after the inverse rotation");
+    }
+
+    private static void RotationExtraction()
+    {
+        var catalog = new ComponentCatalog();
+        catalog.Register(new PositionCodec());
+        catalog.Register(new SizeCodec());
+        catalog.Register(new SpriteCodec());
+        catalog.Register(new RotationCodec());
+        catalog.Register(new FlipCodec());
+        var world = new World(catalog);
+
+        var spin = world.Create();
+        world.Set(spin, new Name { Value = "spin" });
+        world.Set(spin, new Position { X = 10f, Y = 10f });
+        world.Set(spin, new Size { W = 10f, H = 10f });
+        world.Set(spin, new Sprite { Color = 0xFF0000FF, Layer = 1, Visible = true, Alpha = 1f });
+        world.Set(spin, new Rotation { Degrees = 45f, PivotX = 2f, PivotY = -3f });
+
+        var hidden = world.Create();
+        world.Set(hidden, new Name { Value = "hidden" });
+        world.Set(hidden, new Position { X = 12f, Y = 12f });
+        world.Set(hidden, new Size { W = 4f, H = 4f });
+        world.Set(hidden, new Sprite { Color = 0x00FF00FF, Layer = 0, Visible = true, Alpha = 1f });
+
+        var cover = world.Create();
+        world.Set(cover, new Name { Value = "cover" });
+        world.Set(cover, new Position { X = 5f, Y = 5f });
+        world.Set(cover, new Size { W = 30f, H = 30f });
+        world.Set(cover, new Sprite { Color = 0x0000FFFF, Layer = 2, Visible = true, Alpha = 1f });
+        world.Set(cover, new Flip { Y = true });
+
+        var mirror = world.Create();
+        world.Set(mirror, new Name { Value = "mirror" });
+        world.Set(mirror, new Position { X = 40f, Y = 40f });
+        world.Set(mirror, new Size { W = 6f, H = 6f });
+        world.Set(mirror, new Sprite { Color = 0xFFFFFFFF, Layer = 1, Visible = true, Alpha = 1f });
+        world.Set(mirror, new Flip { X = true });
+
+        // The unrotated rect is outside the viewport, but the rotated AABB
+        // pokes back in: rotation-aware offscreen checks keep it.
+        var edge = world.Create();
+        world.Set(edge, new Name { Value = "edge" });
+        world.Set(edge, new Position { X = 64.5f, Y = 10f });
+        world.Set(edge, new Size { W = 4f, H = 4f });
+        world.Set(edge, new Sprite { Color = 0xFFFFFFFF, Layer = 1, Visible = true, Alpha = 1f });
+        world.Set(edge, new Rotation { Degrees = 45f });
+
+        var far = world.Create();
+        world.Set(far, new Name { Value = "far" });
+        world.Set(far, new Position { X = 200f, Y = 200f });
+        world.Set(far, new Size { W = 4f, H = 4f });
+        world.Set(far, new Sprite { Color = 0xFFFFFFFF, Layer = 1, Visible = true, Alpha = 1f });
+        world.Set(far, new Rotation { Degrees = 30f });
+
+        var frame = FrameExtractor.Extract(world, 64, 64, default);
+
+        var spinCommand = frame.Commands.Single(c => c.EntityName == "spin");
+        AssertNear(45f, spinCommand.Rotation, "rotation passes through");
+        AssertNear(2f, spinCommand.PivotX, "pivot x passes through");
+        AssertNear(-3f, spinCommand.PivotY, "pivot y passes through");
+
+        Assert(frame.Commands.Any(c => c.EntityName == "edge"), "rotated AABB brings the edge quad on screen");
+        AssertEqual("Offscreen", frame.NotDrawn.Single(n => n.EntityName == "far").Code, "far rotated quad is offscreen");
+
+        // Rotated quads sit out occlusion in both directions: the flipped
+        // cover hides the axis-aligned "hidden" (flips change no bounds, so
+        // Covers stays valid) but never the rotated "spin".
+        Assert(frame.Commands.Any(c => c.EntityName == "spin"), "rotated quads are never occluded");
+        AssertEqual("Occluded", frame.NotDrawn.Single(n => n.EntityName == "hidden").Code, "axis-aligned occlusion still works");
+
+        var mirrorCommand = frame.Commands.Single(c => c.EntityName == "mirror");
+        Assert(mirrorCommand.FlipX && !mirrorCommand.FlipY, "flip passes through");
+        Assert(Command(frame, "cover").FlipY, "flipped quad keeps its flip in the draw command");
+        AssertNear(0f, mirrorCommand.Rotation, "flip does not disturb the rotation field");
+    }
+
+    private static string TinyMap(string dataElement) =>
+        "<map orientation=\"orthogonal\" width=\"2\" height=\"1\" tilewidth=\"16\" tileheight=\"16\">" +
+        "<tileset firstgid=\"1\" name=\"t\" tilewidth=\"16\" tileheight=\"16\" tilecount=\"4\" columns=\"2\">" +
+        "<image source=\"t.png\" width=\"32\" height=\"16\"/></tileset>" +
+        "<layer name=\"main\" width=\"2\" height=\"1\">" + dataElement + "</layer></map>";
+
+    private static string Base64Layer(uint[] cells, bool zlib)
+    {
+        var bytes = new byte[cells.Length * 4];
+        for (var i = 0; i < cells.Length; i++)
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(i * 4, 4), cells[i]);
+        using var output = new MemoryStream();
+        using (Stream compressor = zlib
+            ? new ZLibStream(output, CompressionLevel.Fastest, leaveOpen: true)
+            : new GZipStream(output, CompressionLevel.Fastest, leaveOpen: true))
+        {
+            compressor.Write(bytes);
+        }
+        return Convert.ToBase64String(output.ToArray());
     }
 
     private static void ScenarioLoading()
@@ -3413,6 +4060,19 @@ internal static class Program
     {
         if (MathF.Abs(expected - actual) > tolerance)
             throw new InvalidOperationException($"{what}: expected ~{expected}, got {actual}");
+    }
+
+    private static TException AssertThrows<TException>(Action action, string what) where TException : Exception
+    {
+        try
+        {
+            action();
+        }
+        catch (TException exception)
+        {
+            return exception;
+        }
+        throw new InvalidOperationException($"{what}: expected {typeof(TException).Name}, but none was thrown");
     }
 
     private static string AssertDebugCode(Action action)
