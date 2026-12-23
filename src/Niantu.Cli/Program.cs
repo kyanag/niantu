@@ -126,6 +126,11 @@ public static class Program
         string? scenarioPath = null;
         string? shotPath = null;
         var shotScale = 1;
+        string? framesOutPath = null;
+        var framesEvery = 10;
+        var framesMax = 240;
+        string? sheetOutPath = null;
+        var sheetColumns = 8;
         var whyNotVisible = new List<string>();
         var whatAtList = new List<(int X, int Y)>();
         WatchExpression? watch = null;
@@ -173,6 +178,21 @@ public static class Program
                     break;
                 case "--scenario":
                     scenarioPath = Value(args, ref i, option);
+                    break;
+                case "--frames-out":
+                    framesOutPath = Value(args, ref i, option);
+                    break;
+                case "--frames-every":
+                    framesEvery = ParseInt(Value(args, ref i, option), option, minimum: 1);
+                    break;
+                case "--frames-max":
+                    framesMax = ParseInt(Value(args, ref i, option), option, minimum: 1);
+                    break;
+                case "--sheet-out":
+                    sheetOutPath = Value(args, ref i, option);
+                    break;
+                case "--sheet-columns":
+                    sheetColumns = ParseInt(Value(args, ref i, option), option, minimum: 1);
                     break;
                 case "--shot":
                     shotPath = Value(args, ref i, option);
@@ -273,14 +293,58 @@ public static class Program
             session = new HeadlessSession(world, game.CreateSchedule(), script, startTick: 0, seed: seed);
         }
 
-        var result = session.Run(new RunOptions
+        var runOptions = new RunOptions
         {
             UntilTick = untilTick,
             StopWhen = watch,
             StopOnEventType = stopOnEvent,
             StopOnEventSource = stopOnEventSource,
             CheckpointEvery = checkpointEvery
-        });
+        };
+
+        RunResult result;
+        var capturedFrames = new List<uint[]>();
+        var capturedTicks = new List<int>();
+        if (framesOutPath is null && sheetOutPath is null)
+        {
+            result = session.Run(runOptions);
+        }
+        else
+        {
+            // Observation pass: step the identical run in chunks purely to
+            // capture frames along the way. Simulation semantics stay
+            // untouched (same tick order, same final hash).
+            var merged = new List<ReplayCheckpoint>();
+            RunResult? last = null;
+            while (true)
+            {
+                if (capturedFrames.Count < framesMax)
+                {
+                    var captureFrame = game.ExtractFrame(session.World);
+                    var captureRenderer = new SoftwareRenderer(captureFrame.Width, captureFrame.Height);
+                    captureRenderer.Submit(captureFrame);
+                    capturedFrames.Add(captureRenderer.Pixels.ToArray());
+                    capturedTicks.Add(session.Tick);
+                }
+
+                if (session.Tick >= untilTick) break;
+
+                var target = Math.Min(session.Tick + framesEvery, untilTick);
+                last = session.Run(new RunOptions
+                {
+                    UntilTick = target,
+                    StopWhen = watch,
+                    StopOnEventType = stopOnEvent,
+                    StopOnEventSource = stopOnEventSource
+                });
+                merged.AddRange(last.Checkpoints);
+                if (session.Tick < target) break;
+            }
+
+            result = last ?? session.Run(runOptions);
+            result.Checkpoints.Clear();
+            result.Checkpoints.AddRange(merged);
+        }
 
         DrawList? frame = null;
         SoftwareRenderer? renderer = null;
@@ -444,6 +508,42 @@ public static class Program
             output["eventsHash"] = EventLogFile.ComputeHash(session.Events.Events);
         }
         if (shotPath is not null) output["shot"] = shotPath;
+        if (framesOutPath is not null || sheetOutPath is not null)
+        {
+            output["frameCount"] = capturedFrames.Count;
+            var evidence = game.ExtractFrame(session.World);
+            if (framesOutPath is not null)
+            {
+                try
+                {
+                    Directory.CreateDirectory(framesOutPath);
+                    for (var i = 0; i < capturedFrames.Count; i++)
+                    {
+                        File.WriteAllBytes(
+                            Path.Combine(framesOutPath, $"tick-{capturedTicks[i]:D6}.png"),
+                            SoftwareRenderer.EncodeFrame(evidence.Width, evidence.Height, capturedFrames[i]));
+                    }
+                    output["framesOut"] = Path.GetFullPath(framesOutPath);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    throw new CliFailure("io_error", $"cannot write frames '{framesOutPath}': {exception.Message}");
+                }
+            }
+            if (sheetOutPath is not null)
+            {
+                try
+                {
+                    SoftwareRenderer.WriteSpriteSheet(
+                        sheetOutPath, evidence.Width, evidence.Height, capturedFrames, sheetColumns);
+                    output["sheetOut"] = Path.GetFullPath(sheetOutPath);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    throw new CliFailure("io_error", $"cannot write sheet '{sheetOutPath}': {exception.Message}");
+                }
+            }
+        }
         if (renderer is not null)
         {
             output["frameHash"] = renderer.ComputeFrameHash();
@@ -1361,6 +1461,7 @@ public static class Program
         var tickFrom = 0;
         var tickTo = int.MaxValue;
         var limit = 0;
+        var timeline = false;
         var json = jsonRequested;
 
         for (var i = 1; i < args.Length; i++)
@@ -1385,6 +1486,9 @@ public static class Program
                     break;
                 case "--limit":
                     limit = ParseInt(Value(args, ref i, option), option, minimum: 0);
+                    break;
+                case "--timeline":
+                    timeline = true;
                     break;
                 case "--help" or "-h":
                     PrintEventsHelp();
@@ -1416,9 +1520,33 @@ public static class Program
         }
         var listed = limit > 0 && matched.Count > limit ? matched.GetRange(0, limit) : matched;
 
+        // --timeline: regroup the matched events into causal chains
+        // (causedBy -> children) instead of a flat tick list. The chain tree
+        // explains "why" without touching simulation state.
+        var timelineRoots = new List<SimEvent>();
+        var timelineChildren = new Dictionary<long, List<SimEvent>>();
+        if (timeline)
+        {
+            var byId = new Dictionary<long, SimEvent>();
+            foreach (var simEvent in matched) byId[simEvent.Id] = simEvent;
+            foreach (var simEvent in matched)
+            {
+                if (simEvent.CausedBy is { } parent && byId.ContainsKey(parent))
+                {
+                    if (!timelineChildren.TryGetValue(parent, out var kids))
+                        timelineChildren[parent] = kids = new List<SimEvent>();
+                    kids.Add(simEvent);
+                }
+                else
+                {
+                    timelineRoots.Add(simEvent);
+                }
+            }
+        }
+
         if (json)
         {
-            WriteJson(new Dictionary<string, object?>
+            var output = new Dictionary<string, object?>
             {
                 ["ok"] = true,
                 ["file"] = eventsPath,
@@ -1431,9 +1559,19 @@ public static class Program
                 ["byType"] = log.ByType,
                 ["bySource"] = log.BySource,
                 ["matchedCount"] = matched.Count,
-                ["listedCount"] = listed.Count,
-                ["events"] = listed.Select(DescribeEvent).ToList()
-            });
+                ["listedCount"] = listed.Count
+            };
+            if (timeline)
+            {
+                output["timeline"] = timelineRoots
+                    .Select(root => TimelineNode(root, timelineChildren))
+                    .ToList();
+            }
+            else
+            {
+                output["events"] = listed.Select(DescribeEvent).ToList();
+            }
+            WriteJson(output);
         }
         else
         {
@@ -1441,10 +1579,44 @@ public static class Program
             Console.WriteLine($"hash: {log.Hash} {(hashMatches ? "(matches content)" : "(DOES NOT match content)")}");
             foreach (var pair in log.ByType)
                 Console.WriteLine($"  {pair.Key}: {pair.Value}");
-            Console.WriteLine($"listed {listed.Count} of {matched.Count} matching events");
+            if (timeline)
+            {
+                Console.WriteLine($"timeline: {timelineRoots.Count} causal chains over {matched.Count} matching events");
+                foreach (var root in timelineRoots)
+                    PrintTimelineNode(root, timelineChildren, 1);
+            }
+            else
+            {
+                Console.WriteLine($"listed {listed.Count} of {matched.Count} matching events");
+            }
         }
 
         return 0;
+    }
+
+    private static Dictionary<string, object?> TimelineNode(
+        SimEvent simEvent,
+        Dictionary<long, List<SimEvent>> children)
+    {
+        var node = DescribeEvent(simEvent)!;
+        node["children"] = children.TryGetValue(simEvent.Id, out var kids)
+            ? kids.Select(kid => TimelineNode(kid, children)).ToList()
+            : new List<object?>();
+        return node;
+    }
+
+    private static void PrintTimelineNode(
+        SimEvent simEvent,
+        Dictionary<long, List<SimEvent>> children,
+        int depth)
+    {
+        Console.WriteLine(new string(' ', depth * 2) +
+            $"[{simEvent.Tick}] {simEvent.Type} {simEvent.Source}");
+        if (children.TryGetValue(simEvent.Id, out var kids))
+        {
+            foreach (var kid in kids)
+                PrintTimelineNode(kid, children, depth + 1);
+        }
     }
 
     private static void PrintHelp()
@@ -1510,7 +1682,7 @@ public static class Program
 
     private static void PrintEventsHelp()
     {
-        Console.WriteLine("usage: niantu events <file> [--type T] [--source S] [--tick-from N] [--tick-to N] [--limit N] [--json]");
+        Console.WriteLine("usage: niantu events <file> [--type T] [--source S] [--tick-from N] [--tick-to N] [--limit N] [--timeline] [--json]");
         Console.WriteLine();
         Console.WriteLine("  Reloads a persisted event log (written by `run --events-out`) and prints");
         Console.WriteLine("  its aggregates: counts per type/source, content hash validity and a");
@@ -1520,6 +1692,8 @@ public static class Program
         Console.WriteLine("  --type T / --source S   keep events with this exact type/source");
         Console.WriteLine("  --tick-from N / --tick-to N  keep events in this inclusive tick range");
         Console.WriteLine("  --limit N               list at most N events (0 = all)");
+        Console.WriteLine("  --timeline              regroup matching events into causal chains");
+        Console.WriteLine("                          (causedBy links) instead of a flat tick list");
         Console.WriteLine("  --json                  single-line JSON with aggregates and events");
         Console.WriteLine();
         Console.WriteLine("  exit codes: 0 ok, 1 invalid events file, 2 usage error");

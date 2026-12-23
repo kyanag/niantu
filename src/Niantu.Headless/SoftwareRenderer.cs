@@ -88,6 +88,46 @@ public sealed class SoftwareRenderer : IRenderer
 
     public byte[] EncodePng() => PngWriter.Encode(_width, _height, _pixels);
 
+    /// <summary>Encodes already-rendered pixels as PNG (observation output).</summary>
+    public static byte[] EncodeFrame(int width, int height, uint[] pixels) =>
+        PngWriter.Encode(width, height, pixels);
+
+    /// <summary>
+    /// Writes a sprite sheet: captured frames laid out left to right, top to
+    /// bottom. Observation only -- the frames come from already-rendered
+    /// buffers and never touch simulation state.
+    /// </summary>
+    public static void WriteSpriteSheet(
+        string path,
+        int frameWidth,
+        int frameHeight,
+        IReadOnlyList<uint[]> frames,
+        int columns = 8)
+    {
+        if (frames.Count == 0)
+            throw new ArgumentException("no frames to write", nameof(frames));
+
+        var cols = Math.Clamp(columns, 1, frames.Count);
+        var rows = (frames.Count + cols - 1) / cols;
+        var canvas = new uint[cols * frameWidth * rows * frameHeight];
+        for (var i = 0; i < frames.Count; i++)
+        {
+            var offsetX = (i % cols) * frameWidth;
+            var offsetY = (i / cols) * frameHeight;
+            for (var y = 0; y < frameHeight; y++)
+            {
+                Array.Copy(
+                    frames[i],
+                    y * frameWidth,
+                    canvas,
+                    (offsetY + y) * cols * frameWidth + offsetX,
+                    frameWidth);
+            }
+        }
+
+        File.WriteAllBytes(path, PngWriter.Encode(cols * frameWidth, rows * frameHeight, canvas));
+    }
+
     /// <summary>16-hex frame hash of the current pixels (for golden frame checks).</summary>
     public string ComputeFrameHash() => global::Niantu.Abstractions.FrameHash.Compute(_pixels);
 

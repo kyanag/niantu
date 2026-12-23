@@ -77,7 +77,10 @@ internal static class Program
             ("debug: start binds gameId on default and named sessions", StartGameBinding),
             ("eval: blind bank hides answers and work-dir grades edits", BlindBankAndWorkDir),
             ("eval: grading follows ground truth, not the static key", GradingFollowsGroundTruth),
-            ("scaffold: new-game writes files and registers the game", GameScaffolding)
+            ("scaffold: new-game writes files and registers the game", GameScaffolding),
+            ("observe: frame capture and sprite sheet never change the hash", FrameEvidence),
+            ("observe: event timeline regroups events into causal chains", EventTimeline),
+            ("architecture: simulation layers never reference host layers", LayerBoundaries)
         };
 
         var passed = 0;
@@ -2136,6 +2139,117 @@ internal static class Program
         finally
         {
             Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    private static void LayerBoundaries()
+    {
+        var root = FindRepoRoot();
+        if (root is null) throw new TestSkippedException("repository root not found");
+
+        // Architecture lock (design 3.1): simulation layers are platform-free
+        // and never reference host layers -- observation, hosting and tooling
+        // sit above the simulation, never inside it.
+        var simulation = new[] { "Niantu.Core", "Niantu.Std2D", "Niantu.Headless", "Niantu.Games", "Niantu.Demo", "Niantu.Assets" };
+        var hosts = new[] { "Niantu.Platform.SDL3", "Niantu.Play", "Niantu.Cli", "Niantu.Debug", "Niantu.Eval" };
+        foreach (var project in simulation)
+        {
+            var csproj = Path.Combine(root, "src", project, project + ".csproj");
+            Assert(File.Exists(csproj), $"project {project} exists");
+            var text = File.ReadAllText(csproj);
+            foreach (var host in hosts)
+            {
+                Assert(
+                    !text.Contains(host + ".csproj", StringComparison.OrdinalIgnoreCase),
+                    $"{project} must not reference host layer {host}");
+            }
+        }
+
+        // Core is the base: nothing below it, nothing beside it except the
+        // abstractions port.
+        var core = File.ReadAllText(Path.Combine(root, "src", "Niantu.Core", "Niantu.Core.csproj"));
+        foreach (var other in new[] { "Niantu.Std2D", "Niantu.Headless", "Niantu.Games", "Niantu.Demo", "Niantu.Assets" })
+        {
+            Assert(
+                !core.Contains(other + ".csproj", StringComparison.OrdinalIgnoreCase),
+                $"Niantu.Core must not reference {other}");
+        }
+    }
+
+    private static void EventTimeline()
+    {
+        var eventsPath = Path.Combine(Path.GetTempPath(), "niantu-timeline-" + Guid.NewGuid().ToString("n") + ".json");
+        try
+        {
+            var run = RunCli("run", "--game", "niantu.demo.slimes", "--seed", "42",
+                "--ticks", "1200", "--stop-when", "player.Health.Hp<=0",
+                "--events-out", eventsPath, "--json");
+            AssertEqual(0, run.ExitCode, "run writes the event log");
+
+            var timeline = RunCli("events", eventsPath, "--timeline", "--json");
+            AssertEqual(0, timeline.ExitCode, "timeline renders");
+            using var doc = JsonDocument.Parse(timeline.StdOut);
+            var roots = doc.RootElement.GetProperty("timeline");
+            Assert(roots.GetArrayLength() > 0, "timeline has chains");
+
+            var nested = false;
+            var deathChain = false;
+            void Walk(JsonElement node, int depth)
+            {
+                if (node.GetProperty("type").GetString() == "died" && depth > 0) deathChain = true;
+                foreach (var child in node.GetProperty("children").EnumerateArray())
+                {
+                    if (depth == 0) nested = true;
+                    Walk(child, depth + 1);
+                }
+            }
+
+            foreach (var root in roots.EnumerateArray())
+                Walk(root, 0);
+            Assert(nested, "causal links become nested chains");
+            Assert(deathChain, "the death chain hangs under its cause");
+        }
+        finally
+        {
+            if (File.Exists(eventsPath)) File.Delete(eventsPath);
+        }
+    }
+
+    private static void FrameEvidence()
+    {
+        var framesDir = Path.Combine(Path.GetTempPath(), "niantu-frames-" + Guid.NewGuid().ToString("n"));
+        var sheet = Path.Combine(Path.GetTempPath(), "niantu-sheet-" + Guid.NewGuid().ToString("n") + ".png");
+        try
+        {
+            var plain = RunCli("run", "--ticks", "30", "--seed", "42", "--json");
+            var captured = RunCli("run", "--ticks", "30", "--seed", "42",
+                "--frames-out", framesDir, "--frames-every", "10",
+                "--sheet-out", sheet, "--sheet-columns", "2", "--json");
+            AssertEqual(0, captured.ExitCode, "capture run succeeds");
+
+            using var plainJson = JsonDocument.Parse(plain.StdOut);
+            using var captureJson = JsonDocument.Parse(captured.StdOut);
+            AssertEqual(
+                plainJson.RootElement.GetProperty("finalHash").GetString(),
+                captureJson.RootElement.GetProperty("finalHash").GetString(),
+                "observation never changes the hash");
+            AssertEqual(
+                4,
+                captureJson.RootElement.GetProperty("frameCount").GetInt32(),
+                "tick 0/10/20/30 captured");
+
+            var files = Directory.GetFiles(framesDir, "*.png");
+            AssertEqual(4, files.Length, "one png per capture");
+            var magic = File.ReadAllBytes(files[0]);
+            Assert(
+                magic[0] == 0x89 && magic[1] == 0x50 && magic[2] == 0x4e && magic[3] == 0x47,
+                "frame is a png");
+            Assert(File.ReadAllBytes(sheet)[0] == 0x89, "sprite sheet is a png");
+        }
+        finally
+        {
+            if (Directory.Exists(framesDir)) Directory.Delete(framesDir, recursive: true);
+            if (File.Exists(sheet)) File.Delete(sheet);
         }
     }
 
