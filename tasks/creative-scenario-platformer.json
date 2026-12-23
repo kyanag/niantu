@@ -1,0 +1,13 @@
+{
+  "id": "creative-scenario-platformer",
+  "kind": "behavior",
+  "game": "niantu.games.platformer",
+  "prompt": "创作题（改关卡）：这份平台跳跃关卡在 scenarios/creative-platformer.json——snapshot 里每个实体的位置/属性都可改（改完存回原文件）。目标：把三颗宝石全拾到——tick 5 前 score >= 3。随你摆宝石、挪玩家、改尺寸，只要 tick 5 时 score >= 3 且玩家没死（PlatformerPlayer.Dead == 0）。提示：拾取判定是每 tick 的 AABB 重叠。",
+  "seed": 0,
+  "untilTick": 5,
+  "scenario": "scenarios/creative-platformer.json",
+  "checks": [
+    { "type": "state", "path": "score", "op": ">=", "value": 3, "expect": true },
+    { "type": "query", "path": "player.PlatformerPlayer.Dead", "expect": 0 }
+  ]
+}

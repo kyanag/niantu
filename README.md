@@ -183,7 +183,7 @@ watch 条件（`entity.Component.field <op> number`，可用 `&&` 合取）逐 t
 & $niantu eval tasks --answers tasks\answers.sample.json --json
 ```
 
-跑自带评测任务集（answer/behavior/session 三类，机器可判分）。实测要点：40 个任务 37 过 3 挂——
+跑自带评测任务集（answer/behavior/session 三类，机器可判分）。实测要点：41 个任务 38 过 3 挂——
 挂的 3 个 `behavior-fix-*` 是**故意留 bug 的修复题**，修复前 FAIL 即题面；修完重跑 `niantu eval`
 对应任务变绿就是完整闭环。退出码：全过 0，否则 1。
 
@@ -280,9 +280,11 @@ dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- run --ticks 
   --input examples\inputs.json --events-in out\events.json --json
 dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- events out\events.json --type gem.spawned --json
 
-# 内置游戏：Breakout（动作）/ Sokoban（解谜），--game 全链分发（run/replay/describe/eval/debug）
+# 内置游戏：Breakout（动作）/ Sokoban（解谜）/ Platformer（平台跳跃，可变跳+单向移动平台），
+# --game 全链分发（run/replay/describe/eval/debug/play/observe）
 dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- run --game niantu.games.breakout --ticks 300 --seed 0 --json
 dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- describe --game niantu.games.sokoban --json
+dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- run --game niantu.games.platformer --ticks 600 --seed 0 --json
 
 # 从快照恢复继续跑到 tick 200（最终哈希与不中断跑满 200 tick 相同）
 dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- run --from-snapshot out\snap.json `
