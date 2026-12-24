@@ -374,3 +374,9 @@ pack → 生成 → 还原构建 → 双跑同哈希 → 纯净断言（输出�
   （`new-game --external` 的 Program.cs 加 `play` 动词，引用面六件套 → 七件套含 `Niantu.Play`，
   CI `External game scaffold` 步骤加 `play --headless` 冒烟；生成项目实测三哈希全同
   `e79a2e46dc7b0b92`）。
+- **再补口（2026-12-24，用户实机试玩复现"不出画面"）**：宿主从**工作目录**挂 `textures/` /
+  `fonts/`，Vn 小样只带了字库没带贴图（vn-bg / vn-moon / ui-panel 在引擎仓库 `textures/`），
+  换个工作目录启动即黑窗。修法同「游戏资产随游戏走」：贴图复制进 Vn 项目（csproj 随构建
+  复制到 bin）；`play` 动词改从 **exe 旁**挂资产（`SetCurrentDirectory(AppContext.BaseDirectory)`，
+  双击/任意 shell 都能出画面）；selftest 补贴图覆盖守门（每个 `TextureRef` 可解析）。
+  实测：游戏目录截图与引擎根截图逐字节全同，画面完整（星空/灯塔/对话框/中文文本）。
