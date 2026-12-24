@@ -541,7 +541,7 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
 | 渲染 | `Sdl3Renderer` 消费同一 `DrawList`，**委托共享的 `SoftwareRenderer` 光栅化整帧**（320×180 CPU 光栅化 + 上传离屏纹理，SDL 只做 letterbox 放大呈现；本机 `direct3d11` 后端）——轴对齐与旋转/翻转四边形**逐像素一致由构造保证**（读回断言验证上传/呈现链路；不透明/文本/纹理帧逐像素相等，共享字形展开与最近邻采样规则；旋转用 SAT 覆盖 + 逆变换采样，θ=0 严格走原快路径）；**遮挡剔除**（后令不透明全覆盖则弃前者，像素逐位不变，`NotDrawn` 记 `Occluded` 原因码；旋转体双向跳过）；逻辑视口可整数缩放（`SDL_LOGICAL_PRESENTATION_INTEGER_SCALE`）；**golden 帧库**（`golden/`：6 帧冻结 PNG + `manifest.json` 帧哈希，`NIANTU_UPDATE_GOLDEN=1` 再生）；**渲染诊断**（`RenderStats`：submitMs/**gpuMs**（readback 排空代理，SDL 无 timer query）/commands/texturedQuads/textRuns/glyphRects/drawCalls，进 `--json`/`frame-stats`）+ 帧哈希 `frameHash` | `--shot-scale` 整数放大已支持（1..16） |
 | NativeAOT | **已完成（2026-12-22）**：`niantu-play`/`niantu`/`niantu-debug` 三入口 AOT 发布成功（VS Build Tools 2026 C++ 工作负载 + Windows SDK 10.0.26100，全链路 0 条 IL/裁剪警告、无任何压制）；验证矩阵全绿：AOT 二进制运行哈希 = JIT 冻结值（`56807fc7fc3d1707`/`3540e32c5b1fd5ae`）、AOT 快照与 describe 输出对 JIT 逐字节一致、AOT↔JIT 回放互认、AOT 调试服务停点哈希一致 | 发布命令 `dotnet publish <proj> -c Release -r win-x64 -p:PublishAot=true`；NU1903 残留已消除（2026-12-22）：SDK 10.0.201 → 10.0.405（`Microsoft.DotNet.ILCompiler` 10.0.5 → 10.0.16，修复 GHSA-p3jp-9v83-76w9），去掉 `-p:WarningsNotAsErrors=NU1903` 后三入口发布全绿零警告（显式钉版本方案仍不可行，已验证）；SDK 升级后复验：AOT 运行/回放哈希 = JIT 冻结值、AOT 快照与 describe 对 JIT 逐字节一致、AOT↔JIT 回放互认、测试 50/50 全绿（调试服务停点哈希一项沿用原验证数据，未随 SDK 重测） |
 | 回放起点 | **已销账（2026-12-22）**：中段录制/回放（`run --from-snapshot X --record` 携带 `StartSnapshot`，快照起点复现同哈希）、中途检查点（`--checkpoints N` 写入 ReplayFile，`niantu replay` 逐点校验哈希、首个漂移 tick 即报）、动作/指针/模拟三类输入流全量入文件 | 无 |
-| 数学 | `SimMath` 很薄（Clamp/Abs/Sign），坐标为 float | **实证（2026-12-22）：冻结哈希在 Windows x64 / Linux x64 / macOS arm64 逐位一致**（测试断言通过；macOS 数据取自首跑，CI 矩阵现为 Windows/Linux——macOS 因免费 arm64 容量持续取消暂移出，恢复即复验）——当前数学面跨平台天然确定；**保承诺已落地（2026-12-22）**：§3.1 第 7 条数学面合同（禁 transcendentals）+ 源码扫描执法测试 + 跨平台哈希语料锁定（demo 777t/breakout 1000t）|
+| 数学 | `SimMath` 很薄（Clamp/Abs/Sign），坐标为 float | **实证（2026-12-22）：冻结哈希在 Windows x64 / Linux x64 / macOS arm64 逐位一致**（测试断言通过；macOS 数据取自首跑，仅作历史记录——2026-12-24 判决：macOS 不支持、无支持计划，CI 矩阵固定 Windows/Linux 双平台）——当前数学面跨平台天然确定；**保承诺已落地（2026-12-22）**：§3.1 第 7 条数学面合同（禁 transcendentals）+ 源码扫描执法测试 + 跨平台哈希语料锁定（demo 777t/breakout 1000t）|
 | 交付形态 | 游戏编译期注册进 `GameCatalog`、与宿主同仓构建（`niantu new-game` 脚手架三文件 + 注册行）；`--game` 分发覆盖 run/replay/describe/eval/debug 与 `niantu-play` 开窗（M10） | **B 派目标形态（独立项目引库）未产品化**（决策见 §2 末条）：无 NuGet 包/项目模板，外部 `IGame` 无注册机制（编译期注册契约的连带结果），CLI/宿主只认编译期 `GameCatalog`；迁移三件事见 §8.2 |
 | wasm/浏览器 | 明确未做 | 未来独立浏览器后端或 SDL3 wasm 可行后再加，不进 v0 |
 
@@ -740,3 +740,7 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
     全序**，路径不依赖堆实现与平台；8 向禁拐角切割；可选展开预算防大图跑飞。无状态不进快照，
     "同地图 + 同起终点 → 同路径"是确定性合同的一部分。实施见
     [engine-gaps-plan.md](engine-gaps-plan.md)。
+19. **平台支持面 = Windows / Linux；macOS 不支持、无支持计划**（2026-12-24，明示判决）：
+    CI 矩阵、分发 RID、承诺面**均不含 macOS**，后续路线也不排 macOS——不等容量、不等条件，
+    就是不做。2026-12-22 首跑曾在 macOS arm64 实测冻结哈希逐位一致，该数据降级为历史记录，
+    不构成任何承诺（[compatibility.md](compatibility.md) §1 同步）。web/wasm 维持不做。

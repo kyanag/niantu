@@ -13,11 +13,11 @@ jobs:
       matrix:
         os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
-    # macOS is out of the matrix again (second attempt 2026-12-23, M12): the
-    # job queued for 15m+ without acquiring a runner, same free-tier arm64
-    # capacity shortage as 2026-12-22. Cross-platform hashes were verified on
-    # macOS arm64 before both attempts (design.md §7); re-add `macos-latest`
-    # to `os` (and the dist matrix below) when capacity returns.
+    # macOS is unsupported and will not be: no `macos-latest` in this matrix
+    # and no plan to add one (decision 2026-12-24, design.md §9). The runner
+    # capacity trouble in the 2026-12-22/23 attempts was only the trigger;
+    # the support surface is Windows / Linux, full stop. The historical
+    # macOS arm64 hash parity (design.md §7) is a record, not a commitment.
     steps:
       - uses: actions/checkout@v4
 
@@ -86,7 +86,7 @@ jobs:
 
   # NativeAOT single-file artifacts, built natively per platform (cross-RID
   # AOT from Windows lacks the target toolchain -- see tools/release.ps1).
-  # Add an osx-arm64 entry when the macOS runner capacity returns.
+  # No osx-arm64 entry: macOS is unsupported, no plan to add one (2026-12-24).
   dist:
     strategy:
       fail-fast: false

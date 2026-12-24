@@ -473,8 +473,8 @@ dotnet src\Niantu.Cli.App\bin\Debug\net10.0\niantu.dll new-game my.asteroids --e
 以下契约在 v1 内**冻结**（破坏性变更 = 主版本号），做长期项目可以依赖：
 
 - **存档兼容**：快照格式 v1（规范紧凑 JSON + FNV-1a 64 哈希）；新增字段一律条件写出，历史快照永远可读；
-- **确定性**：同 build + 同 seed/输入 → 同快照/哈希（跨平台同哈希已实证：Windows x64 / Linux x64 /
-  macOS arm64 冻结哈希逐位一致，模拟数学面有合同与测试执法）；
+- **确定性**：同 build + 同 seed/输入 → 同快照/哈希（**支持面 = Windows x64 / Linux x64**，双平台
+  CI 回归、冻结哈希逐位一致，模拟数学面有合同与测试执法）；
 - **CLI 面**：`run`/`replay`/`events`/`describe`/`eval` 命令集、退出码 0/1/2/3、稳定错误码、`--json` 输出形状只加不删；
 - **调试协议**：JSON-RPC 方法与 MCP 工具（21 个）语义稳定；
 - **输入流/回放文件**：加性扩展，旧回放永远可校验。
@@ -504,7 +504,8 @@ dotnet src\Niantu.Cli.App\bin\Debug\net10.0\niantu.dll new-game my.asteroids --e
   这是 [docs/scope.md](docs/scope.md) 的分层设计，不是缺失。
 - **程序生成写在你的系统里**：场景文件不带随机生成器（RNG 状态随快照给定）；地牢/掉落等生成逻辑
   在游戏系统中实现，一样确定性可复现。
-- **平台**：原生 Windows/Linux（macOS 验证数据在案，CI 容量恢复即回矩阵）；web/wasm 明确不做；
+- **平台**：只支持原生 **Windows / Linux**（双平台 CI 回归）。**macOS 不支持，也没有支持计划**
+  （不是容量问题、不等条件，就是不做）；web/wasm 同样明确不做；
   无可视化编辑器（将来也只是调试协议的一个客户端）。
 
 ## 现状与路线

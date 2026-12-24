@@ -29,12 +29,12 @@
 
 | 任务 | 工作量 | 优先级 | 说明 |
 | --- | --- | --- | --- |
-| 跨平台构建验证（macOS/Linux） | 1d | P0 | **已完成（2026-12-22）**：GitHub Actions 矩阵（build + 47 测试 + eval 题面断言）落地并推送 `kyanag/niantu`；首跑暴露并修复 audio 缺失资产记录依赖设备的 bug + CI eval 脚本缺陷；**跨平台冻结哈希逐位一致**（Windows x64 / Linux x64 / macOS arm64，见 M8 备注）；macOS 因免费 arm64 容量持续取消（15 分钟抢不到 runner）已**暂时移出矩阵**（恢复时加回即可，验证数据已在案） |
+| 跨平台构建验证（macOS/Linux） | 1d | P0 | **已完成（2026-12-22）**：GitHub Actions 矩阵（build + 47 测试 + eval 题面断言）落地并推送 `kyanag/niantu`；首跑暴露并修复 audio 缺失资产记录依赖设备的 bug + CI eval 脚本缺陷；**跨平台冻结哈希逐位一致**（Windows x64 / Linux x64 / macOS arm64，见 M8 备注）；macOS 因免费 arm64 容量持续取消（15 分钟抢不到 runner）已移出矩阵（**2026-12-24 终局判决：macOS 不支持、无支持计划，不再加回**；验证数据仅作历史记录） |
 | 真机补验：模拟轴/多点触控（挂账 A2） | 0.5d | P0 | 待设备在侧，`niantu-play --input-check` 一条命令 + 签字 |
 | 事件日志落盘/回灌 | 1d | P0 | **已完成（2026-12-22）**：`run --events-out/--events-in`（规范 JSON + FNV-1a 日志哈希 + byType/bySource 聚合，回灌校验报首个分歧、exit 3 `events_mismatch`）+ `niantu events` 离线聚合/过滤（`--type`/`--source`/`--tick-*`/`--limit`）；10 万条上限丢弃数（`droppedCount`）如实进文件 |
 | NU1903 审计标记消除 | 0 | P0 | **已完成（2026-12-22）**：升级 .NET SDK 10.0.201 → 10.0.405（ILCompiler 10.0.5 → 10.0.16，修复 GHSA-p3jp-9v83-76w9）后，发布命令已去掉 `-p:WarningsNotAsErrors=NU1903`，三入口 AOT 发布全绿零警告（钉版本方案已验证不可行） |
 
-**验收**：三平台 build + 测试全绿（macOS/Linux 得有机器才能签字，见 §5-1）；两个真机项签字；
+**验收**：三平台 build + 测试全绿（macOS/Linux 得有机器才能签字，见 §5-1；**2026-12-24 判决：macOS 不支持，验收面收缩为 Windows/Linux 双平台**）；两个真机项签字；
 事件日志"落盘→回灌→同哈希"roundtrip 测试；AOT 发布命令不再带例外开关。
 
 ### M6 · 内容与评测面（P0，约 4–5 人日）→ v0.3.0
@@ -69,7 +69,7 @@
 | MCP 工具扩展 | 1d | P2 | **已完成（2026-12-22）**：`frame_diff`（两快照经参考渲染器出帧、报变更像素数/包围盒/采样差异，默认可取当前状态）+ `replay_batch`（1..64 个回放批量验证、逐文件结果保序、单坏文件不掩盖）；进 JSON-RPC 与 MCP 工具面（工具数 19→21）；顺手补 `ReplayFile.TouchInputs` 缺口（切片 C 触点此前不进回放文件） |
 
 **验收**：CI 矩阵（Windows/Linux）内**跑出同一哈希**并通过全部测试与题库；
-macOS arm64 验证数据已在案（矩阵恢复后复验）；`--input-check` 展示逐触点。
+macOS arm64 验证数据仅作历史记录（2026-12-24 判决：macOS 不支持、无支持计划，不再复验）；`--input-check` 展示逐触点。
 
 ### 版本节奏
 
