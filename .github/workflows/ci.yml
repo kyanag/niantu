@@ -67,7 +67,7 @@ jobs:
 
       - name: Single-file AOT release build
         shell: pwsh
-        run: tools/release.ps1 -Version 2.1.0 -Rids ${{ matrix.rid }}
+        run: tools/release.ps1 -Version 2.2.0 -Rids ${{ matrix.rid }}
 
       - uses: actions/upload-artifact@v4
         with:

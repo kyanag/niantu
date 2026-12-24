@@ -33,7 +33,7 @@ public sealed class CliFailure : Exception
 
 public static class Program
 {
-    private const string Version = "2.1.0";
+    private const string Version = "2.2.0";
 
     private static TextureStore? _assetsTextures;
     private static FontStore? _assetsFonts;

@@ -15,7 +15,7 @@ Niantu 是一个面向游戏开发者的 2D 游戏引擎（.NET 10 / C#），目
 - **随时问"为什么"**：按路径查状态、看事件因果链、按像素问"这里画的是谁"——不靠 print 猜；
 - **agent 可代劳**：CLI、JSON-RPC/MCP 调试服务是给机器的一等接口，AI agent 能自主走完"写游戏 → 复现 bug → 修复 → 验证"闭环。
 
-当前状态：v2.1.0，已可写完整 2D 游戏（内置 Demo / Breakout / Sokoban / 平台跳跃 / 视觉小说五款可玩示例）。
+当前状态：v2.2.0，已可写完整 2D 游戏（内置 Demo / Breakout / Sokoban / 平台跳跃 / 视觉小说五款可玩示例）。
 引擎的技术设计与路线图见 [docs/design.md](docs/design.md)。
 
 ## 写游戏的编程模型
