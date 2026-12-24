@@ -4,7 +4,9 @@ using Niantu.Std2D;
 namespace Niantu.Games.Sokoban;
 
 /// <summary>
-/// One grid step per tick while a move action is held: the player walks into
+/// One grid step per press (edge-triggered), with a slow auto-repeat while a
+/// move action stays held (see <see cref="SokobanGame.StepRepeatTicks"/>):
+/// tap = exactly one cell, hold = a deliberate walk. The player walks into
 /// free cells and pushes exactly one box when the cell beyond it is free.
 /// Walls and boxes block. Every step and push emits a causal event.
 /// </summary>
@@ -21,6 +23,19 @@ public sealed class PlayerStepSystem : ISystem
         var dy = (ctx.Input.IsDown("move.down") ? 1 : 0) - (ctx.Input.IsDown("move.up") ? 1 : 0);
         if (dx == 0 && dy == 0) return;
         if (dx != 0 && dy != 0) return; // no diagonals
+
+        // A press walks immediately; holding only walks when the repeat
+        // cooldown has run out (a tap can never double-step).
+        var action = dx == 1 ? "move.right" : dx == -1 ? "move.left" : dy == 1 ? "move.down" : "move.up";
+        if (!ctx.Input.Pressed(action))
+        {
+            var cooldown = world.GetResource<int>("stepCooldown");
+            if (cooldown > 1)
+            {
+                world.SetResource("stepCooldown", cooldown - 1);
+                return;
+            }
+        }
 
         var target = new Cell { C = cell.C + dx, R = cell.R + dy };
         if (IsWall(world, target)) return;
@@ -43,6 +58,7 @@ public sealed class PlayerStepSystem : ISystem
         world.Set(player, target);
         Place(world, player, target);
         world.SetResource("moves", world.GetResource<int>("moves") + 1);
+        world.SetResource("stepCooldown", SokobanGame.StepRepeatTicks);
         ctx.Emit("step", "player", new Dictionary<string, string>
         {
             ["c"] = target.C.ToString(System.Globalization.CultureInfo.InvariantCulture),

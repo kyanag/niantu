@@ -18,6 +18,10 @@ public sealed class SokobanGame : IGame
     public const float OriginX = 72f;
     public const float OriginY = 24f;
 
+    /// <summary>Hold-to-walk cadence: one grid step per press, then one step
+    /// per this many ticks while the action stays held (15 = 0.25s at 60tps).</summary>
+    public const int StepRepeatTicks = 15;
+
     /// <summary>Built-in level: # wall, . target, $ box, @ player, space floor.</summary>
     public static readonly string[] Level =
     {
@@ -65,6 +69,7 @@ public sealed class SokobanGame : IGame
         var world = new World(CreateCatalog());
         world.DeclareResource<int>("moves", 0);
         world.DeclareResource<int>("solved", 0);
+        world.DeclareResource<int>("stepCooldown", 0);
         return world;
     }
 

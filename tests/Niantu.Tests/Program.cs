@@ -86,6 +86,7 @@ internal static class Program
             ("replay: mid-run start, checkpoint verification and full input streams", ReplayMidRunAndCheckpoints),
             ("events: export, import verification and offline aggregate", EventsLogRoundtrip),
             ("games: registry, deterministic runs and the sokoban solve", GameCatalogAndGames),
+            ("games: sokoban steps one grid per press with slow auto-repeat", SokobanStepping),
             ("registry: explicit games register and resolve", GameRegistryRegistration),
             ("registry: explicit games outrank built-ins", GameRegistryPriority),
             ("registry: duplicate ids fail fast within a section", GameRegistryDuplicateIds),
@@ -3166,6 +3167,51 @@ internal static class Program
         }
     }
 
+    private static void SokobanStepping()
+    {
+        // InputState.Pressed: exactly one press edge per down transition.
+        var state = new InputState();
+        Assert(!state.Pressed("jump") && !state.IsDown("jump"), "no press before any input");
+        state.Set("jump", true);
+        Assert(state.Pressed("jump") && state.IsDown("jump"), "press edge on the down tick");
+        state.BeginTick();
+        Assert(!state.Pressed("jump") && state.IsDown("jump"), "edge clears while the hold persists");
+        state.Set("jump", true);
+        Assert(!state.Pressed("jump"), "repeat-down is not a press");
+        state.Set("jump", false);
+        state.Set("jump", true);
+        Assert(state.Pressed("jump"), "same-tick re-press is a press");
+        state.BeginTick();
+        state.Set("jump", false);
+        Assert(!state.Pressed("jump") && !state.IsDown("jump"), "release leaves neither");
+
+        // Sokoban: tap = exactly one grid step; hold walks slowly (the start
+        // row has a four-cell runway to the right).
+        AssertEqual(1, SokobanMoves(3, (1, "move.right", true), (2, "move.right", false)),
+            "one tap is one step");
+        AssertEqual(2, SokobanMoves(3,
+                (1, "move.right", true), (2, "move.right", false), (2, "move.right", true), (3, "move.right", false)),
+            "double tap is two steps");
+        AssertEqual(3, SokobanMoves(45, (1, "move.right", true), (46, "move.right", false)),
+            "hold auto-repeats one step per 15 ticks");
+        AssertEqual(1, SokobanMoves(4,
+                (1, "move.down", true), (2, "move.down", false), (3, "move.down", true), (4, "move.down", false)),
+            "a blocked step never counts");
+    }
+
+    private static int SokobanMoves(int untilTick, params (int Tick, string Action, bool Down)[] events)
+    {
+        var game = GameCatalog.Find("niantu.games.sokoban");
+        var world = game.CreateWorld();
+        game.Populate(world);
+        var script = new InputScript();
+        foreach (var (tick, action, down) in events)
+            script.Events.Add(new InputEvent { Tick = tick, Action = action, Down = down });
+        var session = new HeadlessSession(world, game.CreateSchedule(), script, startTick: 0, seed: 0);
+        session.Run(new RunOptions { UntilTick = untilTick });
+        return (int)game.Summary(world)["moves"]!;
+    }
+
     private static void GameCatalogAndGames()
     {
         // Registry: three built-in games, the demo stays the default. The two
@@ -3197,7 +3243,7 @@ internal static class Program
         var idleSession = new HeadlessSession(
             idleWorld, sokoban.CreateSchedule(), new InputScript(), startTick: 0, seed: 0);
         var idleResult = idleSession.Run(new RunOptions { UntilTick = 50 });
-        AssertEqual("e07efd6e2abc0f75", idleResult.FinalHash, "sokoban idle determinism");
+        AssertEqual("eb3bc975dc54fec8", idleResult.FinalHash, "sokoban idle determinism");
 
         // Sokoban: the scripted twelve-tap solve pushes both boxes on target.
         var taps = new[]
@@ -3216,7 +3262,7 @@ internal static class Program
         var solveSession = new HeadlessSession(
             solveWorld, sokoban.CreateSchedule(), solve, startTick: 0, seed: 0);
         var solveResult = solveSession.Run(new RunOptions { UntilTick = 20 });
-        AssertEqual("105393cbb96c4be3", solveResult.FinalHash, "sokoban solve determinism");
+        AssertEqual("eb7db06929694c96", solveResult.FinalHash, "sokoban solve determinism");
         var solveSummary = sokoban.Summary(solveWorld);
         AssertEqual(12, (int)solveSummary["moves"]!, "solve moves");
         AssertEqual(1, (int)solveSummary["solved"]!, "solve solved");

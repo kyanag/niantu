@@ -111,9 +111,11 @@ public sealed class InputScript
         return copy;
     }
 
-    /// <summary>Applies events of one tick in file order (actions, pointer, analogs, touches).</summary>
+    /// <summary>Applies events of one tick in file order (actions, pointer, analogs, touches).
+    /// Opens the tick's press edges (see <see cref="InputState.Pressed"/>).</summary>
     public void Apply(InputState state, int tick)
     {
+        state.BeginTick();
         foreach (var item in Events)
         {
             if (item.Tick == tick) state.Set(item.Action, item.Down);

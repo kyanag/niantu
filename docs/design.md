@@ -740,6 +740,14 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
     全序**，路径不依赖堆实现与平台；8 向禁拐角切割；可选展开预算防大图跑飞。无状态不进快照，
     "同地图 + 同起终点 → 同路径"是确定性合同的一部分。实施见
     [engine-gaps-plan.md](engine-gaps-plan.md)。
+20. **输入按压边沿 + 网格一格一步**（2026-12-25，真机试玩教训落地）：`InputState.Pressed(action)`
+    补上"按下这一 tick"的边沿事件（同 tick 松开再按算新按压、跨 tick 重复 down 不算；边沿随
+    `InputScript.Apply` 每 tick 清算，不进快照）；Sokoban `player.step` 从"按住每 tick 一格"
+    （60 格/秒连发，真机反馈"按键过于敏感，不是一步一步的"）改为**按下走一格 + 长按每 15 tick
+    续走一格**。行为基线**显式重冻结**：`sokoban-idle-50` `e07efd6e2abc0f75` → `eb3bc975dc54fec8`、
+    `sokoban-solve` `105393cbb96c4be3` → `eb7db06929694c96`——12 步标准解的 moves=12 / solved=1
+    逐项不变（走法时序不变），仅快照新增 `stepCooldown` 资源；题库答案键零改动。包版本
+    0.2.0 → **0.3.0**（`InputState.Pressed` 增量面）。
 19. **平台支持面 = Windows / Linux；macOS 不支持、无支持计划**（2026-12-24，明示判决）：
     CI 矩阵、分发 RID、承诺面**均不含 macOS**，后续路线也不排 macOS——不等容量、不等条件，
     就是不做。2026-12-22 首跑曾在 macOS arm64 实测冻结哈希逐位一致，该数据降级为历史记录，

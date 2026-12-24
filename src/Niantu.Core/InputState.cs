@@ -16,17 +16,34 @@ public readonly record struct TouchSample(int Id, int X, int Y, byte Pressure);
 public sealed class InputState
 {
     private readonly Dictionary<string, bool> _held = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _pressed = new(StringComparer.Ordinal);
 
     public bool IsDown(string action) => _held.ContainsKey(action);
+
+    /// <summary>
+    /// True on the tick an action's press edge happens: the down transition
+    /// lands here while the action was not already held. One-shot semantics
+    /// for "press = one thing" games (grid steps, jumps, UI confirms): a
+    /// same-tick re-press counts again, a spurious repeat-down does not. The
+    /// edge clears at the start of the next tick's input application.
+    /// </summary>
+    public bool Pressed(string action) => _pressed.Contains(action);
 
     public void Set(string action, bool down)
     {
         if (string.IsNullOrWhiteSpace(action))
             throw new ArgumentException("action name is required", nameof(action));
 
-        if (down) _held[action] = true;
+        if (down)
+        {
+            if (!_held.ContainsKey(action)) _pressed.Add(action);
+            _held[action] = true;
+        }
         else _held.Remove(action);
     }
+
+    /// <summary>Clears the per-tick press edges; the input stream calls this once per tick, before applying that tick's transitions.</summary>
+    public void BeginTick() => _pressed.Clear();
 
     public IReadOnlyList<string> HeldActions =>
         _held.Keys.OrderBy(k => k, StringComparer.Ordinal).ToArray();
@@ -84,6 +101,7 @@ public sealed class InputState
     public void Restore(IEnumerable<string> actions)
     {
         _held.Clear();
+        _pressed.Clear();
         foreach (var action in actions)
         {
             if (!string.IsNullOrWhiteSpace(action)) _held[action] = true;
@@ -93,6 +111,7 @@ public sealed class InputState
     public void Clear()
     {
         _held.Clear();
+        _pressed.Clear();
         _analogs.Clear();
         _touches.Clear();
         PointerX = 0;

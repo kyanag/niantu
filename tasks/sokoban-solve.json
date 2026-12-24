@@ -32,7 +32,7 @@
     { "tick": 13, "action": "move.up", "down": false }
   ],
   "checks": [
-    { "type": "final-hash", "expect": "105393cbb96c4be3" },
+    { "type": "final-hash", "expect": "eb7db06929694c96" },
     { "type": "query", "path": "solved", "expect": 1 },
     { "type": "query", "path": "moves", "expect": 12 }
   ]
