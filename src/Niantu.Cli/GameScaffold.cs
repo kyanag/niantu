@@ -4,14 +4,86 @@ namespace Niantu.Cli;
 
 /// <summary>
 /// Game scaffolding ("niantu new-game"): writes the three files every game
-/// needs (Components / Systems / Game) and registers the new game in
-/// GameCatalog. The generated code compiles and runs out of the box; the
-/// comments mark exactly where gameplay goes. Struct names are prefixed with
-/// the game name because generated codecs share one namespace.
+/// needs (Components / Systems / Game) and registers the new game. In-repo
+/// mode (Generate) inserts the registration row in GameCatalog and the code
+/// compiles into the hosts; external mode (GenerateExternal, migration-plan
+/// §5) writes a standalone project that owns main() and registers explicitly
+/// through the host entry -- no GameCatalog edit. The generated code compiles
+/// and runs out of the box; the comments mark exactly where gameplay goes.
+/// Struct names are prefixed with the game name because generated codecs
+/// share one namespace.
 /// </summary>
 public static class GameScaffold
 {
     public static Dictionary<string, object?> Generate(string id, string outDir, bool force = false)
+    {
+        var pascal = Validate(id);
+        var ns = $"Niantu.Games.{pascal}";
+        var gameDir = Path.Combine(outDir, pascal);
+        var files = new Dictionary<string, string>
+        {
+            [$"{pascal}/Components.cs"] = ComponentsSource(pascal, ns),
+            [$"{pascal}/Systems.cs"] = SystemsSource(pascal, ns),
+            [$"{pascal}/{pascal}Game.cs"] = GameSource(id, pascal, ns)
+        };
+
+        var written = WriteFiles(outDir, files, force);
+        var (registration, registrationLine) = RegisterInCatalog(Path.Combine(outDir, "GameCatalog.cs"), pascal, force);
+        return new Dictionary<string, object?>
+        {
+            ["ok"] = true,
+            ["id"] = id,
+            ["class"] = $"{pascal}Game",
+            ["mode"] = "in-repo",
+            ["files"] = written,
+            ["registration"] = registration,
+            ["registrationLine"] = registrationLine
+        };
+    }
+
+    /// <summary>
+    /// External game skeleton ("niantu new-game --external"): a standalone
+    /// project outside the engine repo. The generated Program.cs is the
+    /// slice-3 entry pattern -- the game owns main() and registers explicitly
+    /// via CliHost.Run(args, game). Project references point at the engine
+    /// root (relative to the generated project; swap for PackageReference
+    /// when the NuGet packages land).
+    /// </summary>
+    public static Dictionary<string, object?> GenerateExternal(
+        string id, string outDir, string? engineRoot = null, bool force = false)
+    {
+        var pascal = Validate(id);
+        var ns = pascal;
+        var engine = ResolveEngineRoot(engineRoot);
+        var gameDir = Path.Combine(outDir, pascal);
+        var engineRef = Path.GetRelativePath(gameDir, engine).Replace('\\', '/');
+
+        var files = new Dictionary<string, string>
+        {
+            [$"{pascal}/Components.cs"] = ComponentsSource(pascal, ns),
+            [$"{pascal}/Systems.cs"] = SystemsSource(pascal, ns),
+            [$"{pascal}/{pascal}Game.cs"] = GameSource(id, pascal, ns),
+            [$"{pascal}/{pascal}.csproj"] = ProjectSource(engineRef),
+            [$"{pascal}/Program.cs"] = ProgramSource(pascal),
+            [$"{pascal}/.gitignore"] = "bin/\nobj/\nout/\n"
+        };
+
+        var written = WriteFiles(outDir, files, force);
+        return new Dictionary<string, object?>
+        {
+            ["ok"] = true,
+            ["id"] = id,
+            ["class"] = $"{pascal}Game",
+            ["mode"] = "external",
+            ["engine"] = engine,
+            ["projectDir"] = Path.GetFullPath(gameDir),
+            ["files"] = written,
+            ["registration"] = "explicit",
+            ["registrationLine"] = $"return CliHost.Run(args, new {pascal}Game());"
+        };
+    }
+
+    private static string Validate(string id)
     {
         if (string.IsNullOrWhiteSpace(id))
             throw new CliUsageException("new-game needs a game id (e.g. niantu.games.asteroids)");
@@ -25,16 +97,11 @@ public static class GameScaffold
         var last = segments[^1];
         if (last.Length == 0)
             throw new CliUsageException($"game id '{id}' has an empty last segment");
-        var pascal = char.ToUpperInvariant(last[0]) + last[1..];
+        return char.ToUpperInvariant(last[0]) + last[1..];
+    }
 
-        var gameDir = Path.Combine(outDir, pascal);
-        var files = new Dictionary<string, string>
-        {
-            [$"{pascal}/Components.cs"] = ComponentsSource(pascal),
-            [$"{pascal}/Systems.cs"] = SystemsSource(pascal),
-            [$"{pascal}/{pascal}Game.cs"] = GameSource(id, pascal)
-        };
-
+    private static List<object?> WriteFiles(string outDir, Dictionary<string, string> files, bool force)
+    {
         var written = new List<object?>();
         foreach (var pair in files)
         {
@@ -45,18 +112,33 @@ public static class GameScaffold
             File.WriteAllText(path, pair.Value, new UTF8Encoding(false));
             written.Add(Path.GetFullPath(path));
         }
-
-        var (registration, registrationLine) = RegisterInCatalog(Path.Combine(outDir, "GameCatalog.cs"), pascal, force);
-        return new Dictionary<string, object?>
-        {
-            ["ok"] = true,
-            ["id"] = id,
-            ["class"] = $"{pascal}Game",
-            ["files"] = written,
-            ["registration"] = registration,
-            ["registrationLine"] = registrationLine
-        };
+        return written;
     }
+
+    private static string ResolveEngineRoot(string? engineRoot)
+    {
+        if (!string.IsNullOrWhiteSpace(engineRoot))
+        {
+            var full = Path.GetFullPath(engineRoot);
+            if (!IsEngineRoot(full))
+                throw new CliUsageException(
+                    $"'{full}' is not an engine root (expected Niantu.slnx and src/Niantu.GameApi under it)");
+            return full;
+        }
+
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        {
+            if (IsEngineRoot(dir.FullName))
+                return dir.FullName;
+        }
+
+        throw new CliUsageException(
+            "cannot locate the engine root; pass --engine <dir> (the directory with Niantu.slnx)");
+    }
+
+    private static bool IsEngineRoot(string dir) =>
+        File.Exists(Path.Combine(dir, "Niantu.slnx")) &&
+        Directory.Exists(Path.Combine(dir, "src", "Niantu.GameApi"));
 
     private static (string Status, string Line) RegisterInCatalog(string catalogPath, string pascal, bool force)
     {
@@ -96,9 +178,9 @@ public static class GameScaffold
         return ("inserted", line);
     }
 
-    private static string ComponentsSource(string pascal) => $@"using Niantu.Core;
+    private static string ComponentsSource(string pascal, string ns) => $@"using Niantu.Core;
 
-namespace Niantu.Games.{pascal};
+namespace {ns};
 
 // Game-specific components on top of the general 2D components
 // (Position/Size/Sprite/Velocity/Name live in Niantu.Std2D).
@@ -117,10 +199,10 @@ public struct {pascal}Energy
 }}
 ";
 
-    private static string SystemsSource(string pascal) => $@"using Niantu.Core;
+    private static string SystemsSource(string pascal, string ns) => $@"using Niantu.Core;
 using Niantu.Std2D;
 
-namespace Niantu.Games.{pascal};
+namespace {ns};
 
 /// <summary>Drives the named ""player"" from the held actions.</summary>
 public sealed class {pascal}InputSystem : ISystem
@@ -171,12 +253,13 @@ public sealed class {pascal}DriftSystem : ISystem
 }}
 ";
 
-    private static string GameSource(string id, string pascal) => $@"using Niantu.Abstractions;
+    private static string GameSource(string id, string pascal, string ns) => $@"using Niantu.Abstractions;
 using Niantu.Core;
 using Niantu.Generated;
+using Niantu.Games;
 using Niantu.Std2D;
 
-namespace Niantu.Games.{pascal};
+namespace {ns};
 
 /// <summary>
 /// Scaffolded game: a player pad and drifting pawns. Replace Populate,
@@ -271,5 +354,43 @@ public sealed class {pascal}Game : IGame
         [""pawns""] = world.Query<{pascal}Pawn>().Count()
     }};
 }}
+";
+
+    private static string ProjectSource(string engineRef) => $@"<Project Sdk=""Microsoft.NET.Sdk"">
+  <!-- Generated by `niantu new-game` external mode: a standalone game
+       project outside the engine repo (docs/migration-plan.md section 5).
+       The ProjectReference paths point at the engine root; swap them for
+       PackageReference when the NuGet packages land. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include=""{engineRef}/src/Niantu.GameApi/Niantu.GameApi.csproj"" />
+    <ProjectReference Include=""{engineRef}/src/Niantu.Core/Niantu.Core.csproj"" />
+    <ProjectReference Include=""{engineRef}/src/Niantu.Std2D/Niantu.Std2D.csproj"" />
+    <ProjectReference Include=""{engineRef}/src/Niantu.Cli/Niantu.Cli.csproj"" />
+    <ProjectReference Include=""{engineRef}/src/Niantu.Debug/Niantu.Debug.csproj"" />
+    <ProjectReference Include=""{engineRef}/src/Niantu.CodeGen/Niantu.CodeGen.csproj""
+                      OutputItemType=""Analyzer""
+                      ReferenceOutputAssembly=""false"" />
+  </ItemGroup>
+</Project>
+";
+
+    private static string ProgramSource(string pascal) => $@"using Niantu.Cli;
+using Niantu.Debug;
+using {pascal};
+
+// The game owns main(): the full `niantu` command surface first, and the
+// debug server (JSON-RPC on stdio, same 21-tool MCP surface) under
+// `debug-server`, so debug/start binds this game by id.
+if (args.Length > 0 && args[0] == ""debug-server"")
+    return DebugHost.Run(args[1..], new {pascal}Game());
+
+return CliHost.Run(args, new {pascal}Game());
 ";
 }

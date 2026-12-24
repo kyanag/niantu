@@ -1,6 +1,7 @@
 # 交付形态迁移实施计划（B 派路线）
 
-> 状态：**已完成**（2026-12-24；[design.md](design.md) §8.2 迁移三件事的实施拆解）。进度：切片 5 / 5 已完成——第 2 件事（外部游戏注册）交付收口，后续两件的接口位见 §4。
+> 状态：第 2 件事**已完成**（2026-12-24，切片 1-5）；第 3 件事**已完成**（2026-12-24，§5）；剩第 1 件（NuGet 打包）留接口位（§4）。
+> 顺序：**2 → 3 → 1**——外部游戏注册 → 仓库外脚手架 → NuGet 打包。本文详拆第 2 / 3 两件事，第 1 件只留接口位。
 > 顺序：**2 → 3 → 1**——外部游戏注册 → 仓库外脚手架 → NuGet 打包。本文详拆第 2 件事，第 3/1 件只留接口位。
 > 选型（2026-12-24）：注册机制定**宿主入口显式注册 API**；不用运行时反射扫描，source generator 留作后补（理由见 §2）。
 
@@ -110,5 +111,53 @@
 
 ## 4. 后续两件的接口位（本文不展开）
 
-- **第 3 件事（仓库外脚手架）**：`niantu new-game` 增加"仓库外模板"模式，生成的 `Program.cs` 就抄切片 3 的入口范式；届时内置注册行改为显式注册（切片 1 已备好 `RegisterBuiltins`）。
+- **第 3 件事（仓库外脚手架）**：`niantu new-game` 增加"仓库外模板"模式（切片拆解见 §5），生成的
+  `Program.cs` 抄切片 3 的入口范式——骨架写**显式注册行**（`CliHost.Run(args, new XxxGame())`）；
+  `GameCatalog.Games` 数组与 in-repo 脚手架的插行契约不动（`RegisterBuiltins` 只管内置区播种，
+  切片 1 已备好）。
 - **第 1 件事（NuGet 打包）**：等 Platformer / 星夜灯塔两个小样搬出仓库、外部 API 面验证过后，再冻结版本策略与"快照格式 v1"稳定面；`Niantu.GameApi` 自然是第一个包。完成后把模板的 `ProjectReference` 换成 `PackageReference`。
+
+## 5. 切片拆解（第 3 件事：仓库外脚手架）
+
+> 开工 2026-12-24，紧接第 2 件事收口。每切片独立交付：构建全绿、测试全绿、`behavior-hash-lock.json` 不动。
+> 语义对齐（2026-12-24 确认）：**骨架显式注册，数组不动**——外部模板的 `Program.cs` 写
+> `CliHost.Run(args, new XxxGame())`；`GameCatalog.Games` 数组与 in-repo 脚手架的插行契约保持原样。
+
+### 切片 A：`new-game --external` 外部模板模式
+
+**已完成（2026-12-24）**。实施备注：`GameScaffold.GenerateExternal` 生成 6 件——三件套 +
+`{Pascal}.csproj` + `Program.cs`（切片 3 入口范式）+ `.gitignore`；三件套生成器参数化 namespace
+（in-repo 仍 `Niantu.Games.{Pascal}`，external 收敛为 `{Pascal}`），生成物行为与 in-repo 模板
+逐字节同形（`run --ticks 200 --seed 42` = `cb52dcf2b8b0df2a`，与 README 教程哈希一致）。踩坑两处：
+XML 注释不能含 `--`（模板注释措辞改 "external mode"）；生成的 Game 源补 `using Niantu.Games;`
+（`IGame` 住合约命名空间，in-repo 靠命名空间嵌套才一直没暴露）。`--out` 默认值按模式分流
+（in-repo: `src/Niantu.Games`；external: 当前目录）。新增 2 例测试（80/80）。
+
+- **改什么**：`GameScaffold` 增加 external 模式（`niantu new-game <game-id> --external [--engine DIR]`）：
+  生成独立项目骨架 `<out>/<Pascal>/`——`{Pascal}.csproj`（ProjectReference 指向引擎根下 `src/`
+  各项目，路径相对生成项目计算；引擎根 = `--engine DIR`，默认从 `AppContext.BaseDirectory`
+  向上探测 `Niantu.slnx`，探测失败且未给 `--engine` 则用法报错；CodeGen 挂 Analyzer）、
+  `Program.cs`（切片 3 入口范式：`CliHost.Run(args, new XxxGame())` 全命令面 + `debug-server`
+  子命令转 `DebugHost.Run`）、三件套（照抄 in-repo 模板，namespace 收敛为 `{Pascal}`）+ `.gitignore`。
+  **不做** `GameCatalog.cs` 手术；in-repo 模式（默认）行为零变化。
+- **验收**：新增测试锁住 external 模式的文件清单、csproj 引用形态（含 CodeGen Analyzer 挂法）、
+  引擎根解析与缺失报错、`Program.cs` 入口范式文本；in-repo 脚手架测试原样通过。
+- **完成定义**：`niantu new-game my.game --external --out <dir>` 一次生成可编译的独立项目骨架。
+
+### 切片 B：生成项目整线验收 + CI + 文档销账
+
+**已完成（2026-12-24）**。实施备注：CI 加步骤 `External game scaffold`（win/ubuntu）：`new-game
+ci.scaffold --external` 生成到临时目录 → `dotnet build` → 连跑两次 `run --ticks 200 --seed 42`
+同哈希（jq 比对）→ `describe --json` 断言 `.games[0] == "ci.scaffold"`（顺带锁住"显式注册 =
+表首优先级"语义）+ 组件面非空。本地复走 replay（`hashMatches: true`）与 debug 主线（
+`debug/start → continue → query`，tick 200 哈希 `cb52dcf2b8b0df2a` 与 CLI / replay 三方一致；
+MCP `tools/list` = 21）。回归全家桶全绿（build 0 警告 0 错误、tests 80/80、eval 43/46、
+`behavior-hash-lock.json` 逐字节不动）。
+
+- **改什么**：CI 加一步（`External game scaffold`）：`niantu new-game`（external）生成到临时目录 →
+  `dotnet build` → 连跑两次 `run --ticks 200 --seed 42` 同哈希 → `describe --json`；回归全家桶
+  （`dotnet build Niantu.slnx` + tests + `behavior-hash-lock` + `eval tasks`）；[design.md](design.md)
+  §8.2 第 3 条销账、README 更新、本文销账。
+- **验收**：§8.2 验收线在**生成的项目**上走通（CI：build + run 确定性 + describe；本地复走一次
+  replay / debug 主线）；全仓回归全绿，`behavior-hash-lock.json` 逐字节不动。
+- **完成定义**：`niantu new-game` 出的骨架即开即用；第 3 件事销账，剩第 1 件事（NuGet 打包）。

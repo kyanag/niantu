@@ -1283,8 +1283,10 @@ public static class CliHost
     private static int NewGameCommand(string[] args, bool jsonRequested)
     {
         string? id = null;
-        var outDir = Path.Combine("src", "Niantu.Games");
+        string? outDir = null;
         var force = false;
+        var external = false;
+        string? engine = null;
 
         for (var i = 1; i < args.Length; i++)
         {
@@ -1297,14 +1299,23 @@ public static class CliHost
                 case "--force":
                     force = true;
                     break;
+                case "--external":
+                    external = true;
+                    break;
+                case "--engine":
+                    engine = Value(args, ref i, option);
+                    break;
                 case "--json":
                     break;
                 case "-h":
                 case "--help":
-                    Console.WriteLine("usage: niantu new-game <game-id> [--out DIR] [--force] [--json]");
-                    Console.WriteLine("  scaffolds Components/Systems/Game and registers the game in GameCatalog");
-                    Console.WriteLine("  --out DIR   target directory (default: src/Niantu.Games)");
-                    Console.WriteLine("  --force     overwrite an existing scaffold");
+                    Console.WriteLine("usage: niantu new-game <game-id> [--out DIR] [--force] [--external] [--engine DIR] [--json]");
+                    Console.WriteLine("  scaffolds Components/Systems/Game; in-repo mode (default) also registers the game");
+                    Console.WriteLine("  in GameCatalog, --external writes a standalone project that owns main()");
+                    Console.WriteLine("  --out DIR      target directory (default: src/Niantu.Games; --external: current directory)");
+                    Console.WriteLine("  --external     standalone project skeleton: explicit registration, no catalog edit");
+                    Console.WriteLine("  --engine DIR   engine root for --external references (default: probe for Niantu.slnx)");
+                    Console.WriteLine("  --force        overwrite an existing scaffold");
                     return 0;
                 default:
                     if (option.StartsWith("--", StringComparison.Ordinal))
@@ -1319,7 +1330,10 @@ public static class CliHost
         if (id is null)
             throw new CliUsageException("new-game needs a game id (e.g. niantu new-game niantu.games.asteroids)");
 
-        var result = GameScaffold.Generate(id, outDir, force);
+        outDir ??= external ? "." : Path.Combine("src", "Niantu.Games");
+        var result = external
+            ? GameScaffold.GenerateExternal(id, outDir, engine, force)
+            : GameScaffold.Generate(id, outDir, force);
         if (jsonRequested)
         {
             Console.WriteLine(JsonOutput.WriteValue(result));
@@ -1334,9 +1348,13 @@ public static class CliHost
             Console.WriteLine($"registered in GameCatalog: {result["registrationLine"]}");
         else if (registration == "manual")
             Console.WriteLine($"add this line to GameCatalog.Games: {result["registrationLine"]}");
+        else if (registration == "explicit")
+            Console.WriteLine($"registered in Program.cs: {result["registrationLine"]}");
         else
             Console.WriteLine("already registered in GameCatalog");
-        Console.WriteLine($"try: niantu run --game {id} --ticks 100 --json");
+        Console.WriteLine(external
+            ? $"try: dotnet run --project {result["projectDir"]} -- run --ticks 100 --json"
+            : $"try: niantu run --game {id} --ticks 100 --json");
         return 0;
     }
 
@@ -1892,7 +1910,7 @@ public static class CliHost
         Console.WriteLine("  events    reload a persisted event log and print aggregates / filtered events");
         Console.WriteLine("  describe  list components, fields, resources, systems and actions");
         Console.WriteLine("  eval      grade agent evaluation tasks against the current build");
-        Console.WriteLine("  new-game  scaffold a new game (Components/Systems/Game + registry entry)");
+        Console.WriteLine("  new-game  scaffold a new game (in-repo registry entry, or --external standalone project)");
         Console.WriteLine("  observe   read-only observation panel (frame/state/events via the debug protocol)");
         Console.WriteLine("  help      show this text");
         Console.WriteLine();

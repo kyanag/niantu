@@ -627,12 +627,17 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
 3. **仓库外脚手架**：`niantu new-game` 增加"仓库外模板"模式（生成独立项目骨架 + 显式注册，而非写入
    `Niantu.Games`）。宿主侧 `--game` 分发已全链对齐（run/replay/describe/eval/debug 与 `niantu-play`，
    M10），此项只剩模板形态。
+   **（✅ 已完成 2026-12-24：`niantu new-game <id> --external [--engine DIR]`——生成 csproj +
+   `Program.cs`（显式注册入口范式）+ 三件套 + `.gitignore`，即开即用；CI `External game scaffold`
+   步骤锁住生成项目的 build / run 确定性 / describe 优先级，见
+   [migration-plan.md](migration-plan.md) §5）**
 
 **验收**：在引擎仓库外新建项目 → 引用 Niantu 库 → 写组件/系统/`IGame` → 用同一套
 `run`/`replay`/`events`/`describe`/`eval` 与 `niantu-debug` 走完"做 / 修 / 查"全流程，
 确定性合同（同 build + 同 seed/输入 → 同快照/哈希）与回放契约不变。
 
-> 第 2 件事已按此验收线在 `examples/external/` 整线走通（2026-12-24）；脚手架与打包两件的验收沿用此线。
+> 第 2 件事已按此验收线在 `examples/external/` 整线走通（2026-12-24）；第 3 件事的生成项目同样走通
+> （2026-12-24，CI 锁住）；打包一件的验收沿用此线。
 
 ## 9. 设计决策记录（简版）
 

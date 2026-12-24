@@ -408,6 +408,13 @@ dotnet src\Niantu.Cli\bin\Debug\net10.0\niantu.dll run --ticks 200 --json
 dotnet src\Niantu.Cli\bin\Debug\net10.0\niantu.dll new-game niantu.games.asteroids
 ```
 
+仓库外独立项目用 `--external`（生成 csproj + `Program.cs` 显式注册 + 三件套，**不改** GameCatalog；
+`--engine DIR` 指引擎根，默认自动探测 `Niantu.slnx` 所在目录）：
+
+```
+dotnet src\Niantu.Cli\bin\Debug\net10.0\niantu.dll new-game my.asteroids --external --out <dir>
+```
+
 真机游玩内置游戏用 `niantu-play --game <id>`；设备到侧的验证清单（手柄模轴/多点触控/
 手写笔压感/听感）见 [docs/device-checklist.md](docs/device-checklist.md)。
 
@@ -465,14 +472,14 @@ dotnet src\Niantu.Cli\bin\Debug\net10.0\niantu.dll new-game niantu.games.asteroi
 ## 现状与路线
 
 - **现状**：游戏两条路——(1) 引擎仓库内经 `niantu new-game` 生成、编译期注册进 `GameCatalog`，
-  编进 `niantu` / `niantu-play` / `niantu-debug` 三个宿主；(2) **仓库外独立项目**：引合约层
-  `Niantu.GameApi` 写 `IGame`，游戏自己的 `main()` 显式注册给宿主入口（示例
-  `examples/external/`，CI 独立构建 + 判分）。发布支持 NativeAOT 单文件与 `dotnet tool`
-  两条路线（`tools/release.ps1`）。
+  编进 `niantu` / `niantu-play` / `niantu-debug` 三个宿主；(2) **仓库外独立项目**：`niantu
+  new-game --external` 生成骨架（或手写，见 `examples/external/`），引合约层 `Niantu.GameApi`
+  写 `IGame`，游戏自己的 `main()` 显式注册给宿主入口（CI 独立构建 + 判分）。发布支持 NativeAOT
+  单文件与 `dotnet tool` 两条路线（`tools/release.ps1`）。
 - **既定路线（B 派）**：游戏是独立项目，引擎是引用的库（code-first、无编辑器、游戏方拥有 `main()`）。
   迁移三件事（NuGet 打包 / 外部 `IGame` 注册 / 仓库外脚手架）见 [docs/design.md](docs/design.md) §8.2，
-  实施切片与顺序见 [docs/migration-plan.md](docs/migration-plan.md)；**外部 `IGame` 注册已完成**
-  （2026-12-24），剩 `new-game` 仓库外模板与 NuGet 打包。
+  实施切片与顺序见 [docs/migration-plan.md](docs/migration-plan.md)；**外部 `IGame` 注册与
+  `new-game` 仓库外模板均已完成**（2026-12-24），剩 NuGet 打包。
 
 ## 更多文档
 

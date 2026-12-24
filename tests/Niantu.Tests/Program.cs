@@ -99,6 +99,8 @@ internal static class Program
             ("eval: blind bank hides answers and work-dir grades edits", BlindBankAndWorkDir),
             ("eval: grading follows ground truth, not the static key", GradingFollowsGroundTruth),
             ("scaffold: new-game writes files and registers the game", GameScaffolding),
+            ("scaffold: external mode writes a standalone project skeleton", ExternalGameScaffolding),
+            ("scaffold: external mode validates the engine root", ExternalScaffoldEngineRoot),
             ("observe: frame capture and sprite sheet never change the hash", FrameEvidence),
             ("observe: event timeline regroups events into causal chains", EventTimeline),
             ("observe: the debug-protocol panel never changes the hash", ObservePanel),
@@ -3211,6 +3213,83 @@ internal static class Program
         finally
         {
             Directory.Delete(outDir, recursive: true);
+        }
+    }
+
+    private static void ExternalGameScaffolding()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "niantu-scaffold-ext-" + Guid.NewGuid().ToString("n"));
+        var engineDir = Path.Combine(root, "engine");
+        var outDir = Path.Combine(root, "games");
+        Directory.CreateDirectory(Path.Combine(engineDir, "src", "Niantu.GameApi"));
+        File.WriteAllText(Path.Combine(engineDir, "Niantu.slnx"), "<Solution></Solution>");
+        try
+        {
+            var result = GameScaffold.GenerateExternal("my.asteroids", outDir, engineDir);
+            AssertEqual("external", result["mode"], "mode is external");
+            AssertEqual("explicit", result["registration"], "explicit registration, no catalog surgery");
+
+            var gameDir = Path.Combine(outDir, "Asteroids");
+            Assert(File.Exists(Path.Combine(gameDir, "Asteroids.csproj")), "project file written");
+            Assert(File.Exists(Path.Combine(gameDir, "Program.cs")), "entry point written");
+            Assert(File.Exists(Path.Combine(gameDir, "Components.cs")), "components written");
+            Assert(File.Exists(Path.Combine(gameDir, "Systems.cs")), "systems written");
+            Assert(File.Exists(Path.Combine(gameDir, "AsteroidsGame.cs")), "game written");
+            Assert(File.Exists(Path.Combine(gameDir, ".gitignore")), "gitignore written");
+            Assert(!File.Exists(Path.Combine(outDir, "GameCatalog.cs")), "no GameCatalog.cs surgery");
+
+            // The csproj points at the engine root with relative project
+            // references; the codec generator hangs off the analyzer slot and
+            // the built-in games assembly is not referenced at all.
+            var csproj = File.ReadAllText(Path.Combine(gameDir, "Asteroids.csproj"));
+            Assert(csproj.Contains("../../engine/src/Niantu.GameApi/Niantu.GameApi.csproj"), "contract layer referenced relatively");
+            Assert(csproj.Contains("src/Niantu.Cli/Niantu.Cli.csproj"), "CLI host referenced");
+            Assert(csproj.Contains("src/Niantu.Debug/Niantu.Debug.csproj"), "debug host referenced");
+            Assert(csproj.Contains("OutputItemType=\"Analyzer\""), "CodeGen hangs as analyzer");
+            Assert(!csproj.Contains("Niantu.Games.csproj"), "built-in games not referenced");
+
+            // The entry point is the slice-3 pattern: the game owns main().
+            var program = File.ReadAllText(Path.Combine(gameDir, "Program.cs"));
+            Assert(program.Contains("CliHost.Run(args, new AsteroidsGame())"), "explicit registration line");
+            Assert(program.Contains("DebugHost.Run(args[1..], new AsteroidsGame())"), "debug-server subcommand");
+
+            // Game code is namespaced to the game itself, not Niantu.Games
+            // (the contract namespace is imported, not squatted).
+            var game = File.ReadAllText(Path.Combine(gameDir, "AsteroidsGame.cs"));
+            Assert(game.Contains("namespace Asteroids;"), "game-owned namespace");
+            Assert(game.Contains("using Niantu.Games;"), "contract namespace imported");
+            Assert(!game.Contains("namespace Niantu.Games"), "not squatting Niantu.Games");
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    private static void ExternalScaffoldEngineRoot()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "niantu-scaffold-eng-" + Guid.NewGuid().ToString("n"));
+        var outDir = Path.Combine(root, "games");
+        var empty = Path.Combine(root, "empty");
+        Directory.CreateDirectory(outDir);
+        Directory.CreateDirectory(empty);
+        try
+        {
+            // A directory without Niantu.slnx / src/Niantu.GameApi is rejected
+            // with the rule spelled out.
+            var usage = AssertThrows<CliUsageException>(
+                () => GameScaffold.GenerateExternal("my.game", outDir, empty));
+            Assert(usage.Message.Contains("engine root"), "engine root validation explains the rule");
+
+            // Without --engine the probe walks up from the test binary to the
+            // repo root (Niantu.slnx + src/Niantu.GameApi).
+            var result = GameScaffold.GenerateExternal("my.game", outDir, null);
+            var engine = (string)result["engine"]!;
+            Assert(File.Exists(Path.Combine(engine, "Niantu.slnx")), "probe found the engine root");
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
         }
     }
 
