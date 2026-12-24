@@ -33,6 +33,29 @@ Niantu 是一个面向游戏开发者的 2D 游戏引擎（.NET 10 / C#），目
 - **存档 = 快照**：任意 tick 的完整状态可导出、恢复、带中段起点继续回放；
 - **音频**是命令（`ctx.PlayCue("hit")` / `PlayMusic(...)`），瞬态、不进快照。
 
+例：**多层瓦片地图**（一层一素材）的最小接线——Tiled 导入 → 模拟态资源 → 分层渲染：
+
+```csharp
+// 载入：每层的字节网格 + 它绑定的 tileset（一层混刷多素材会报错提示拆层）
+var map = TiledMap.Load("maps/farm.tmx");
+var exports = map.ToTileLayers();                       // 例：ground / deco / canopy 三层
+
+// 模拟态：多层网格进快照（破坏/门等变化可回放）；只让地面层碰撞
+var tiles = new TilemapLayers(
+    exports.Select(e => new TilemapData(map.Width, map.Height, map.TileSize, e.Values)).ToList(),
+    collides: new[] { true, false, false });
+world.DeclareResource("tiles", tiles, TilemapLayers.Codec);
+
+// 碰撞：对碰撞开启层的并集求最小推出（与单层 TilemapData 同语义）
+Collision.AabbTilemap(bounds, tiles, out var pushX, out var pushY);
+
+// 表现：每层自己的图集；列表序 = 叠放序（后层盖前层），YSort 实体按脚底穿插其间
+var draw = exports
+    .Select((e, i) => new TilemapRenderLayer(tiles.Layer(i), map.BuildAtlas($"tiles.{e.Tileset.Name}", e.Name)))
+    .ToArray();
+FrameExtractor.Extract(world, ViewportWidth, ViewportHeight, default, draw, textures, fonts);
+```
+
 系统排序、快照格式、事件因果、查询语言等细节见 [docs/design.md](docs/design.md)。
 
 ## 快速开始：做 / 修 / 查一个游戏
@@ -426,7 +449,7 @@ dotnet src\Niantu.Cli.App\bin\Debug\net10.0\niantu.dll new-game my.asteroids --e
 | 库 | 你用它做什么 |
 | --- | --- |
 | `Niantu.Core` | `World` / `ISystem` / `TickContext` / `SimRng` / 事件——模拟骨架，你的系统只通过它读写 |
-| `Niantu.Std2D` | 2D 组件（`Position`/`Size`/`Sprite`/`Velocity`/`Camera`/`Animator`/`Text`/`TextureRef`/`Rotation`/`Flip`/`Tween*`）、碰撞（AABB/圆/瓦片 + 最小推出）、`SpatialHash`、`TilemapData`、`ParticleSystem`、`MovementSystem`/`AnimationSystem`/`TweenSystem` |
+| `Niantu.Std2D` | 2D 组件（`Position`/`Size`/`Sprite`/`Velocity`/`Camera`/`Animator`/`Text`/`TextureRef`/`Rotation`/`Flip`/`Tween*`）、碰撞（AABB/圆/瓦片 + 最小推出）、`SpatialHash`、`TilemapData`、`TilemapLayers`（多层瓦片 + 逐层碰撞开关）、`ParticleSystem`、`MovementSystem`/`AnimationSystem`/`TweenSystem` |
 | `Niantu.Assets` | 图像/纹理解码（PNG/JPEG/BMP/TGA/GIF/DDS/KTX……）、Tiled `.tmx` 地图导入 |
 | `Niantu.Input` | `ActionMap` 动作映射：键 / 手柄按钮 / 手柄轴 / 触摸区域 / 滑动手势 / 量化模拟轴 |
 | `Niantu.Games` | `IGame` / `GameCatalog` 注册——你的游戏在这里登记 |
@@ -460,8 +483,9 @@ dotnet src\Niantu.Cli.App\bin\Debug\net10.0\niantu.dll new-game my.asteroids --e
 - **旋转/翻转是渲染层能力**：碰撞仍是轴对齐；遮挡剔除对旋转体保守跳过。
 - **y-sort 已支持**：`YSort` 组件在同 `Layer` 内按脚底（`Position.Y + Size.H`）或自定义 `Key`
   动态排绘制序（平局按 `EntityId`，帧确定性不变）；未带组件的精灵保持历史序。
-- **Tiled 导入是薄层**：正交地图、方形 tile、单 tileset；无多层瓦片合成、无逐瓦片碰撞开关
-  （非 0 即实心）；多 tileset / hex / 无限地图 / 多边形对象明确报错。
+- **Tiled 导入是薄层**：正交地图、方形 tile、**一层一 tileset**（多 tileset 地图按层绑定，
+  一层混刷多素材报错提示拆层）；多层瓦片合成与逐层碰撞开关已支持（`TilemapLayers`）；
+  hex / 无限地图 / 多边形对象 / 图块集混刷明确报错。
 - **碰撞够用即止**：AABB/圆/瓦片 + 最小推出；无斜坡、单向平台、移动平台载人。
 - **玩法上层建筑是游戏侧代码**：任务/对话/物品栏/连段/种植等规则由你的系统实现（引擎只给底座）——
   这是 [docs/scope.md](docs/scope.md) 的分层设计，不是缺失。

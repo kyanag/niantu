@@ -33,6 +33,11 @@
 **演进规则**：键名、键序、字段序属于合同。新增/改名必须递增 `Version` 并保留 v1 读取路径
 （或提供迁移器）；读取方遇到 `Version > 1` 应当 fail fast（v2 引入时随附版本门）。
 
+**资源值是增量面**：`Resources[].Value` 的规范 JSON 由各资源自己的 codec 定义（如
+`TilemapData` / `TilemapLayers`）。新增资源 codec 是**增量**（新资源名 + 新值形状，不改 v1
+信封、不动既有资源的字节）；既有资源的值形状变更才属于版本变更。锚点：`TilemapRules`
+（`TilemapData` canonical JSON 逐字节）/ `TilemapLayersRules`（`TilemapLayers` canonical JSON）。
+
 ## 3. 回放格式 v1（`ReplayFile` JSON）
 
 键序**固定**（守门测试 `ReplayFormatFrozen`）：

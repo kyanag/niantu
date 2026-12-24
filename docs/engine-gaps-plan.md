@@ -121,3 +121,8 @@ scope.md 整线销账。每切片收口即提交，记录回本页（实施备�
   随新语义改为"firstgid 重复拒绝"。测试 `TiledMultiTilesetLayers`：双 tileset 层归属/逐层字节/
   空层绑定/每层图集几何/混刷报错信息含两素材名与修法/干净层不受牵连。85/85 全绿，
   `behavior-hash-lock.json` 不动。
+- **切片 4（2026-12-24）**：docs 收口 ④——README（多层瓦片最小接线示例：Tiled 导入 →
+  `TilemapLayers` 资源 → `AabbTilemap` 复合碰撞 → `TilemapRenderLayer` 分层渲染；库表与
+  「已知限制」同步）；scope.md 生活模拟「多层瓦片」行 ✅ + 缺口表第 4 条销账；design.md §8.3
+  记录；compatibility.md §2 补「资源值是增量面」（新 codec 不动 v1 信封与既有字节，
+  锚点 `TilemapRules`/`TilemapLayersRules`）。

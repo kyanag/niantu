@@ -659,6 +659,22 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
 > 两个补口同日收口：`play` 实机入口（两小样 + 脚手架模板），贴图随游戏走 + `play` 从 exe 旁挂
 > 资产（用户实机"不出画面"复现的修复，见 [migration-plan.md](migration-plan.md) §8）。
 
+### 8.3 引擎缺口补齐（④ 多层瓦片 + ⑤ 确定性 A*，2026-12-24 开工）
+
+> 范围 = [scope.md](scope.md) 附录「共性缺口汇总」第 4、5 条（影响 3/6 类目标游戏的共同前置）。
+> 实施切片与逐片记录见 [engine-gaps-plan.md](engine-gaps-plan.md)。
+
+1. **④ 多层瓦片合成 + 逐瓦片碰撞语义**（✅ 已完成 2026-12-24）：`TilemapLayers` 多层资源
+   （快照态：多层 byte 网格 + 逐层碰撞开关 + 规范 codec）+ `Collision.AabbTilemap` 栈重载
+   （碰撞开启层并集求最小推出，单层行为逐项对拍）；`TilemapRenderLayer` + `FrameExtractor`
+   多层重载（`tile.<L>.<X>.<Y>` 命名、SortKey = 列表层序、每层独立图集/orientations/颜色/渲染层）；
+   Tiled 多层导入（`Tilesets` 列表 + firstgid 归属 + 一层一素材绑定 + 混刷报错提示拆层 +
+   `ToTileLayers`）。`TilemapData` 与快照格式 v1 逐字节不动（新增 codec 是增量，
+   见 [compatibility.md](compatibility.md) §2）。
+2. **⑤ 确定性 A\* 寻路**（进行中）：`GridPathfinder` 纯函数——整数网格 A*、4/8 连通（8 向禁
+   拐角切割）、整数代价 10/14、平局裁决全确定（f → h → y → x → 入队序），与 `TilemapLayers`
+   碰撞合成对接；无状态不进快照，"同地图同起终点 → 同路径"入确定性合同。
+
 ## 9. 设计决策记录（简版）
 
 1. **不 fork 现有引擎**，只组合成熟库，自研薄运行时层，掌握调试和确定性语义。

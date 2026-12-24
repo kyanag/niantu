@@ -93,7 +93,7 @@ Niantu 是个人项目，做不到、也不打算做 Cocos/Unity 那种历史悠
 
 | 需求 | 状态 | 说明 |
 | --- | --- | --- |
-| 多层瓦片 | 🟡 | `TilemapData` 单层字节网格（"暂无多图层合成"）；可用多个 `TilemapData` + `Layer` 手工叠，但碰撞只有一份网格 |
+| 多层瓦片 | ✅ | `TilemapLayers` 多层合成 + 逐层碰撞开关（复合碰撞 = 碰撞开启层的并集，`Collision.AabbTilemap` 栈重载）；每层自己的图集（`TilemapRenderLayer` 分层渲染，一层一 tileset）；Tiled 多层导入（`ToTileLayers`） |
 | 深度排序（y-sort） | ✅ | `YSort` 组件：同 `Layer` 内按脚底（`Position.Y + Size.H`）或自定义 `Key` 动态排序，平局按 `EntityId`（总序、确定）；未带组件的精灵保持历史 `(Layer, EntityId)` 序 |
 | 时间推进 | ✅ | tick 天然即时间，日历/季节是游戏侧系统 |
 | 数据驱动内容（作物/物品/配方） | 🟡 | JSON/codec/`IFileSystem` 基建在，缺"内容表"约定与样例 |
@@ -169,7 +169,7 @@ Niantu 是个人项目，做不到、也不打算做 Cocos/Unity 那种历史悠
 | 1 | **中文文本与排版** | 4/6 | ✅ 已销账（`FontAtlas`/`TextLayout`/`TextFont` + 宿主 `fonts/` 装载 + `tools/font-atlas.ps1` 生成器 + `fonts/cjk-sample` 样例图集） |
 | 2 | **UI 框架** | 4/6 | ✅ 已销账（原语面：`NineSlice` 九宫拉伸、`UiLayout` 堆叠/网格/锚定、`UiInteraction` hit-test/焦点导航、`UiElement`/`UiFocus`；对话框/菜单/物品栏/tooltip 由游戏侧组合，例见 `examples/ui.scenario.json`） |
 | 3 | **深度排序（y-sort）** | 4/6 | ✅ 已销账（`YSort` 组件，按 Y 或自定义 key 动态排序；见 Std2D） |
-| 4 | **多层瓦片合成 + 逐瓦片碰撞语义** | 3/6 | 单网格、非 0 即实心 → 多层合成、逐层碰撞开关、多 tileset |
+| 4 | **多层瓦片合成 + 逐瓦片碰撞语义** | 3/6 | ✅ 已销账（`TilemapLayers` 多层 + 逐层碰撞开关 + 复合 `AabbTilemap`；`TilemapRenderLayer` 一层一图集分层渲染；Tiled `ToTileLayers` 多层导入；"一层一 tileset" 判决见 design §9） |
 | 5 | **寻路（确定性 A*）** | 3/6 | 无 → Std2D 网格寻路标准件 |
 | 6 | **平台运动学原语** | 1/6 | 游戏侧已实证可行（小样 `niantu-games/Platformer`：one-way 碰撞 + 载人移动平台）；引擎原语降级为可选惯例件 |
 | 7 | **内容数据约定** | 3/6 | 基建在 → 游戏内容表模式（样例 + schema 约定） |
