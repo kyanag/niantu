@@ -1,9 +1,9 @@
 ﻿# 一键发布：AOT 单文件产物 + SHA-256 校验和 + 冒烟验证。
-# 用法：powershell -File tools/release.ps1 [-Version 2.0.0] [-Rids "win-x64,linux-x64,osx-arm64"]
+# 用法：powershell -File tools/release.ps1 [-Version 2.1.0] [-Rids "win-x64,linux-x64,osx-arm64"]
 # 产物布局：dist\<rid>\niantu(.exe) / niantu-play(.exe) / niantu-debug(.exe) + dist\SHA256SUMS.txt。
 # 跨 RID NativeAOT 发布是尽力而为：目标平台的工具链不可用时该 RID 记为 failed，不影响其余。
 param(
-    [string]$Version = '2.0.0',
+    [string]$Version = '2.1.0',
     [string]$Rids = 'win-x64,linux-x64,osx-arm64'
 )
 
