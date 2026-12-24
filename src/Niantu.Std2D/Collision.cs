@@ -133,7 +133,51 @@ public static class Collision
             return false;
         }
 
-        // Choose the smallest escape; ties break on X (deterministic).
+        ResolveEscapes(escapeLeft, escapeRight, escapeUp, escapeDown, out pushX, out pushY);
+        return true;
+    }
+
+    /// <summary>
+    /// Minimal single-axis push that moves the rect out of the overlapping
+    /// solid tiles of a multi-layer stack. Only layers with collision on count
+    /// as solid; the push is computed over their union, so one layer with
+    /// collision on behaves exactly like the single-layer overload.
+    /// </summary>
+    public static bool AabbTilemap(in RectF rect, TilemapLayers tiles, out float pushX, out float pushY)
+    {
+        var escapeLeft = 0f;
+        var escapeRight = 0f;
+        var escapeUp = 0f;
+        var escapeDown = 0f;
+        var hit = false;
+
+        foreach (var (tileX, tileY) in tiles.OverlappingTiles(rect))
+        {
+            if (!tiles.SolidAt(tileX, tileY)) continue;
+            hit = true;
+            var tile = tiles.TileRect(tileX, tileY);
+            escapeLeft = MathF.Max(escapeLeft, tile.Right - rect.X);
+            escapeRight = MathF.Max(escapeRight, rect.Right - tile.X);
+            escapeUp = MathF.Max(escapeUp, tile.Bottom - rect.Y);
+            escapeDown = MathF.Max(escapeDown, rect.Bottom - tile.Y);
+        }
+
+        if (!hit)
+        {
+            pushX = 0f;
+            pushY = 0f;
+            return false;
+        }
+
+        ResolveEscapes(escapeLeft, escapeRight, escapeUp, escapeDown, out pushX, out pushY);
+        return true;
+    }
+
+    /// <summary>Choose the smallest escape; ties break on X (deterministic).</summary>
+    private static void ResolveEscapes(
+        float escapeLeft, float escapeRight, float escapeUp, float escapeDown,
+        out float pushX, out float pushY)
+    {
         var best = escapeLeft;
         pushX = -escapeLeft;
         pushY = 0f;
@@ -154,7 +198,6 @@ public static class Collision
             pushX = 0f;
             pushY = escapeDown;
         }
-        return true;
     }
 
     private static void EscapeInside(in RectF rect, in CircleF circle, out float pushX, out float pushY)

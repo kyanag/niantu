@@ -54,6 +54,7 @@ internal static class Program
             ("collision: overlap tests and minimal push vectors", CollisionRules),
             ("spatial hash: canonical queries independent of insertion order", SpatialHashRules),
             ("tilemap: tile queries and resource codec roundtrip", TilemapRules),
+            ("tilemap: multi-layer composition, per-layer collision and codec roundtrip", TilemapLayersRules),
             ("tiled: csv and base64 layers, atlas rects and objects parse", TiledMapParsing),
             ("tiles: extraction emits camera-culled tilemap quads with atlas rects", TilemapExtraction),
             ("trig: deterministic degree sin/cos track libm and fold exactly", TrigDeterminism),
@@ -1060,6 +1061,86 @@ internal static class Program
         resumed.DeclareResource("tilemap", new TilemapData(3, 2, 16f), TilemapData.Codec);
         resumed.ImportState(snapshot);
         AssertEqual(7, (int)resumed.GetResource<TilemapData>("tilemap").TileAt(2, 1), "tilemap survives snapshots");
+    }
+
+    private static void TilemapLayersRules()
+    {
+        // Construction: empty stack, collision on per layer by default.
+        var stack = new TilemapLayers(3, 2, 16f, 2);
+        AssertEqual(2, stack.LayerCount, "layer count");
+        AssertEqual(3, stack.Width, "shared width");
+        AssertNear(16f, stack.TileSize, "shared tile size");
+        Assert(stack.UsesCollision(0) && stack.UsesCollision(1), "collision defaults to on");
+        AssertThrows<ArgumentOutOfRangeException>(() => new TilemapLayers(3, 2, 16f, 0), "zero layers rejected");
+        AssertThrows<ArgumentOutOfRangeException>(() => stack.Layer(2), "out-of-range layer rejected");
+
+        // Per-layer values, composite solid = OR of colliding layers.
+        stack.SetTile(0, 2, 1, 7);
+        stack.SetTile(1, 0, 0, 5);
+        AssertEqual(7, (int)stack.TileAt(0, 2, 1), "layer 0 value");
+        AssertEqual(5, (int)stack.TileAt(1, 0, 0), "layer 1 value");
+        Assert(stack.SolidAt(2, 1) && stack.SolidAt(0, 0), "composite over both layers");
+        Assert(!stack.SolidAt(1, 1), "empty cell is not solid");
+        Assert(stack.SolidAtWorld(33f, 17f), "world coordinate composite lookup");
+
+        // The collision toggle changes the composite answer per layer.
+        stack.SetCollision(1, false);
+        Assert(!stack.SolidAt(0, 0), "turned-off layer stops colliding");
+        Assert(stack.SolidAt(2, 1), "other layers still collide");
+        AssertEqual(5, (int)stack.TileAt(1, 0, 0), "toggle changes collision, not tiles");
+        stack.SetCollision(1, true);
+
+        // Canonical codec JSON and roundtrip.
+        var json = WriteResource(TilemapLayers.Codec, stack);
+        AssertEqual(
+            "{\"Width\":3,\"Height\":2,\"TileSize\":16,\"Layers\":" +
+            "[{\"Tiles\":[0,0,0,0,0,7],\"Collision\":true},{\"Tiles\":[5,0,0,0,0,0],\"Collision\":true}]}",
+            json, "canonical tilemap stack JSON");
+        var restored = TilemapLayers.Codec.Read(ParseElement(json));
+        AssertEqual(7, (int)restored.TileAt(0, 2, 1), "codec roundtrip layer 0");
+        AssertEqual(5, (int)restored.TileAt(1, 0, 0), "codec roundtrip layer 1");
+        Assert(restored.UsesCollision(1), "codec roundtrip collision flag");
+
+        // The stack constructor copies grids and validates shapes.
+        var first = new TilemapData(2, 1, 8f, new byte[] { 1, 0 });
+        var second = new TilemapData(2, 1, 8f, new byte[] { 0, 2 });
+        var copy = new TilemapLayers(new[] { first, second }, new[] { true, false });
+        first.SetTile(0, 0, 9);
+        AssertEqual(1, (int)copy.TileAt(0, 0, 0), "grids are copied, not aliased");
+        Assert(!copy.UsesCollision(1), "explicit collision flags");
+        AssertThrows<ArgumentException>(
+            () => new TilemapLayers(new[] { first, new TilemapData(3, 1, 8f) }), "shape mismatch rejected");
+        AssertThrows<ArgumentException>(
+            () => new TilemapLayers(new[] { first, second }, new[] { true }), "flag count mismatch rejected");
+
+        // The stack is world resource state and survives snapshots.
+        var world = DemoGame.CreateWorld();
+        world.DeclareResource("map", stack, TilemapLayers.Codec);
+        var snapshot = world.ExportState(tick: 0, rngState: 0);
+        var resumed = DemoGame.CreateWorld();
+        resumed.DeclareResource("map", new TilemapLayers(3, 2, 16f, 2), TilemapLayers.Codec);
+        resumed.ImportState(snapshot);
+        var loaded = resumed.GetResource<TilemapLayers>("map");
+        AssertEqual(7, (int)loaded.TileAt(0, 2, 1), "stack survives snapshots");
+
+        // One layer with collision on is exactly the single-layer behaviour.
+        var single = new TilemapData(3, 2, 16f, new byte[] { 0, 0, 0, 0, 0, 7 });
+        var one = new TilemapLayers(new[] { single });
+        foreach (var (x, y) in new[] { (0, 0), (2, 1), (2, 0), (-1, 0) })
+            AssertEqual(single.SolidAt(x, y), one.SolidAt(x, y), $"solid parity at {x},{y}");
+        Collision.AabbTilemap(new RectF(34f, 18f, 8f, 8f), single, out var singleX, out var singleY);
+        Collision.AabbTilemap(new RectF(34f, 18f, 8f, 8f), one, out var oneX, out var oneY);
+        AssertNear(singleX, oneX, "push parity x");
+        AssertNear(singleY, oneY, "push parity y");
+
+        // Composite minimal push over the union of colliding layers.
+        var union = new TilemapLayers(3, 2, 16f, 2);
+        union.SetTile(1, 2, 1, 7);
+        Assert(Collision.AabbTilemap(new RectF(34f, 18f, 8f, 8f), union, out var pushX, out var pushY), "stack push hits");
+        AssertNear(10f, pushX, "minimal push x (tie breaks on X)");
+        AssertNear(0f, pushY, "minimal push y");
+        union.SetCollision(1, false);
+        Assert(!Collision.AabbTilemap(new RectF(34f, 18f, 8f, 8f), union, out _, out _), "turned-off layer stops pushing");
     }
 
     private static void CameraExtraction()
