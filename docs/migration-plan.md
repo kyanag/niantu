@@ -356,7 +356,8 @@ pack → 生成 → 还原构建 → 双跑同哈希 → 纯净断言（输出�
   （2 → 3 → 1 → 真搬迁）全部完成。
 
 **执行结果（2026-12-24，单提交收口）**：
-- 切片 A：`niantu-games` verify.ps1 改冻结基线语义后 **38/38 全绿**——四个 C# 基线
+- 切片 A：`niantu-games` verify.ps1 改冻结基线语义后全绿（初版 38/38，补 play 冒烟后 **40/40**）
+  ——四个 C# 基线
   （platformer idle `49f628000f397cde` / solve `3b68128dd65bc276`；vn idle `d68d2746eacf0c90` /
   solve `a35d8d8f94f7bf72`）**逐字节重现**（零漂移证明）；新题 `behavior-vn-stargaze-route`
   补观星路线覆盖；`selftest` 双绿（动作映射 + VN 字库 0 缺字，Vn 自带 `fonts/cjk-sample`）。
@@ -366,3 +367,8 @@ pack → 生成 → 还原构建 → 双跑同哈希 → 纯净断言（输出�
   不动（StubGame 自含，语义对剩余内置孪生仍成立）。
 - 切片 C：回归全家桶全绿（build 0 警告 0 错误、tests 82/82、eval 33/36——3 FAIL = 故意留 bug 的
   `behavior-fix-*`、`behavior-hash-lock.json` 逐字节不动）。
+- **补口（2026-12-24，用户"如何运行两个游戏"一问暴露）**：搬迁后实机窗口入口悬空——
+  `CliHost` 无 `play` 动词，内置孪生时代的 `niantu-play --game <id>` 已不可用。两个小样
+  `Program.cs` 补 `play` 动词转 `PlayHost.Run`（游戏拥有 main() 的应有之义），verify.ps1 加
+  `play --headless` 冒烟（与冻结基线同哈希——同哈希合同延伸到真机窗口）。脚手架模板仍无
+  `play` 动词（六件套不含 `Niantu.Play`），需要时模板一并补。

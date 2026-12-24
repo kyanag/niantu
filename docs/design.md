@@ -642,7 +642,8 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
    （`verify.ps1` 冻结基线 + 题库 + `selftest`），引擎侧只留引擎语义测试。
    **（✅ 已完成 2026-12-24：内置数组 5→3、题库 46→36（10 题随游戏走）、四个 C# 行为基线
    哈希逐字节迁入 verify 冻结表（零漂移证明）+ 新题 `behavior-vn-stargaze-route` +
-   `selftest` 自检 verb，实施记录见 [migration-plan.md](migration-plan.md) §8）**
+   `play` 实机入口（转 `PlayHost.Run`）+ `selftest` 自检 verb，实施记录见
+   [migration-plan.md](migration-plan.md) §8）**
 
 **验收**：在引擎仓库外新建项目 → 引用 Niantu 库 → 写组件/系统/`IGame` → 用同一套
 `run`/`replay`/`events`/`describe`/`eval` 与 `niantu-debug` 走完"做 / 修 / 查"全流程，
