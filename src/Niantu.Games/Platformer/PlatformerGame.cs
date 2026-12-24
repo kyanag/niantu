@@ -74,6 +74,7 @@ public sealed class PlatformerGame : IGame
         catalog.Register(new PlatformerMoverCodec());
         catalog.Register(new TextCodec());
         catalog.Register(new TextFontCodec());
+        catalog.Register(new NineSliceCodec());
         return catalog;
     }
 

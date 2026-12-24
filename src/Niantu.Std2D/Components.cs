@@ -286,3 +286,29 @@ public struct YSort
     /// <summary>Custom sort key for <c>Mode = 1</c>: larger draws later (on top).</summary>
     public float Key;
 }
+
+/// <summary>
+/// Nine-patch presentation for a sprite quad: the source rect splits into a
+/// 3x3 grid by the four border insets (source pixels). Corners keep their
+/// size, edges and the middle stretch to the entity's Size, so panels and
+/// buttons scale without distorting borders. Extraction expands the entity
+/// into up to nine axis-aligned draw commands; plain textured quads and the
+/// renderer stay untouched. Insets clamp proportionally when they exceed half
+/// the source; dest insets mirror the source 1:1 and shrink proportionally
+/// when the entity is smaller than its borders. Rotation and Flip are not
+/// supported (per-slice pivots cannot reproduce them): such entities are
+/// skipped with the stable reason code "NineSliceOrientation". Without a
+/// Texture the slices draw flat colour, visually the same as one quad.
+/// </summary>
+[Component("NineSlice")]
+public struct NineSlice
+{
+    /// <summary>Left border width in source pixels.</summary>
+    public float Left;
+    /// <summary>Top border height in source pixels.</summary>
+    public float Top;
+    /// <summary>Right border width in source pixels.</summary>
+    public float Right;
+    /// <summary>Bottom border height in source pixels.</summary>
+    public float Bottom;
+}

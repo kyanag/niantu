@@ -209,6 +209,7 @@ public sealed class {pascal}Game : IGame
         catalog.Register(new {pascal}EnergyCodec());
         catalog.Register(new TextCodec());
         catalog.Register(new TextFontCodec());
+        catalog.Register(new NineSliceCodec());
         return catalog;
     }}
 

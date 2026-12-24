@@ -162,6 +162,27 @@ public static class FrameExtractor
             if (world.Catalog.FindByName("YSort") is not null && world.TryGet<YSort>(entity, out var ySort))
                 sortKey = ySort.Mode == 1 ? ySort.Key : position.Y + size.H;
 
+            // Nine-patch presentation: expand into the 3x3 slice grid at
+            // extraction time, so plain textured quads and the renderer stay
+            // untouched. Slices are axis-aligned: Rotation/Flip cannot move
+            // per-slice pivots, so oriented nine-slice entities are skipped.
+            if (world.Catalog.FindByName("NineSlice") is not null &&
+                world.TryGet<NineSlice>(entity, out var nineSlice))
+            {
+                if (rotation != 0f || flipX || flipY)
+                {
+                    skipped.Add(new NotDrawn(
+                        entity.Id,
+                        name,
+                        "NineSliceOrientation",
+                        "NineSlice does not support Rotation or Flip (slices are axis-aligned)"));
+                    continue;
+                }
+
+                AddNineSlice(commands, entity.Id, name, sprite, bounds, textureName, source, nineSlice, sortKey, textures);
+                continue;
+            }
+
             commands.Add(new DrawCommand(
                 entity.Id, name, sprite.Layer, bounds, sprite.Color, sprite.Alpha, textureName, source,
                 rotation, pivotX, pivotY, flipX, flipY, sortKey));
@@ -208,6 +229,85 @@ public static class FrameExtractor
         texts.Sort(static (left, right) => left.EntityId.CompareTo(right.EntityId));
 
         return new DrawList(viewportWidth, viewportHeight, commands, skipped, texts);
+    }
+
+    /// <summary>
+    /// Emits the nine-patch slice grid for one entity. Source insets clamp
+    /// proportionally inside the source rect, dest insets mirror them 1:1 and
+    /// shrink proportionally inside the dest rect; zero/negative slices are
+    /// dropped. An unresolved source (flat colour, or no store to size the
+    /// whole texture) keeps the zero Source on every slice -- the renderer's
+    /// plain fallback then applies per slice.
+    /// </summary>
+    private static void AddNineSlice(
+        List<DrawCommand> commands, int entityId, string name, in Sprite sprite, in RectF dest,
+        string? textureName, in RectF source, in NineSlice slice, float sortKey, TextureStore? textures)
+    {
+        var src = source;
+        if (src.Width <= 0f || src.Height <= 0f)
+            src = textureName is not null && textures?.TryGet(textureName) is { } texture
+                ? new RectF(0f, 0f, texture.Width, texture.Height)
+                : default;
+
+        var left = MathF.Max(0f, slice.Left);
+        var top = MathF.Max(0f, slice.Top);
+        var right = MathF.Max(0f, slice.Right);
+        var bottom = MathF.Max(0f, slice.Bottom);
+        if (src.Width > 0f && left + right > src.Width)
+        {
+            var k = src.Width / (left + right);
+            left *= k;
+            right *= k;
+        }
+
+        if (src.Height > 0f && top + bottom > src.Height)
+        {
+            var k = src.Height / (top + bottom);
+            top *= k;
+            bottom *= k;
+        }
+
+        var dLeft = left;
+        var dTop = top;
+        var dRight = right;
+        var dBottom = bottom;
+        if (dLeft + dRight > dest.Width)
+        {
+            var k = dest.Width / (dLeft + dRight);
+            dLeft *= k;
+            dRight *= k;
+        }
+
+        if (dTop + dBottom > dest.Height)
+        {
+            var k = dest.Height / (dTop + dBottom);
+            dTop *= k;
+            dBottom *= k;
+        }
+
+        var destXs = new[] { dest.X, dest.X + dLeft, dest.Right - dRight, dest.Right };
+        var destYs = new[] { dest.Y, dest.Y + dTop, dest.Bottom - dBottom, dest.Bottom };
+        var srcXs = new[] { src.X, src.X + left, src.Right - right, src.Right };
+        var srcYs = new[] { src.Y, src.Y + top, src.Bottom - bottom, src.Bottom };
+        var resolved = src.Width > 0f && src.Height > 0f;
+
+        for (var row = 0; row < 3; row++)
+        {
+            for (var col = 0; col < 3; col++)
+            {
+                var destRect = new RectF(
+                    destXs[col], destYs[row], destXs[col + 1] - destXs[col], destYs[row + 1] - destYs[row]);
+                if (destRect.Width <= 0f || destRect.Height <= 0f) continue;
+
+                var srcRect = resolved
+                    ? new RectF(
+                        srcXs[col], srcYs[row], srcXs[col + 1] - srcXs[col], srcYs[row + 1] - srcYs[row])
+                    : default;
+                commands.Add(new DrawCommand(
+                    entityId, name, sprite.Layer, destRect, sprite.Color, sprite.Alpha,
+                    textureName, srcRect, 0f, 0f, 0f, false, false, sortKey));
+            }
+        }
     }
 
     /// <summary>True when the outer rect fully contains the inner one.</summary>

@@ -80,6 +80,7 @@ internal static class Program
             ("eval: bank diagnose finds flaky tasks, dead checks and duplicates", EvalBankDiagnose),
             ("textures: dds and ktx compressed containers decode", CompressedTextureDecode),
             ("rendering: occlusion culling preserves pixels and reports Occluded", OcclusionCulling),
+            ("rendering: nine-slice expands borders, clamps insets and skips oriented quads", NineSliceGrid),
             ("rendering: y-sort orders the draw list deterministically", YSortOrdering),
             ("text: atlas layout wraps cjk and renders tinted glyphs", AtlasText),
             ("text: cjk sample atlas loads and the demo renders", ChineseTextSample),
@@ -3449,6 +3450,94 @@ internal static class Program
         var renderer = new SoftwareRenderer(frame.Width, frame.Height, textures);
         renderer.Submit(frame);
         AssertEqual("2295950f224f599b", renderer.ComputeFrameHash(), "cjk demo frame hash");
+    }
+
+    private static void NineSliceGrid()
+    {
+        var catalog = new ComponentCatalog();
+        catalog.Register(new PositionCodec());
+        catalog.Register(new SizeCodec());
+        catalog.Register(new SpriteCodec());
+        catalog.Register(new TextureRefCodec());
+        catalog.Register(new NineSliceCodec());
+        catalog.Register(new RotationCodec());
+        var world = new World(catalog);
+
+        var textures = new TextureStore();
+        textures.Register(new TextureData("skin", 32, 32, new uint[32 * 32]));
+
+        Entity Spawn(string name, float x, float y, float w, float h, NineSlice? nine = null, bool textured = false, float turn = 0f)
+        {
+            var entity = world.Create();
+            world.Set(entity, new Name { Value = name });
+            world.Set(entity, new Position { X = x, Y = y });
+            world.Set(entity, new Size { W = w, H = h });
+            world.Set(entity, new Sprite { Color = 0xFFFFFFFF, Layer = 1, Visible = true, Alpha = 1f });
+            if (textured)
+                world.Set(entity, new TextureRef { Name = "skin", SourceX = 0f, SourceY = 0f, SourceW = 32f, SourceH = 32f });
+            if (nine is not null) world.Set(entity, nine.Value);
+            if (turn != 0f) world.Set(entity, new Rotation { Degrees = turn });
+            return entity;
+        }
+
+        // Slices from one entity share the full sort key, so the sort may
+        // permute them: locate by position, never by emission index.
+        DrawCommand Slice(List<DrawCommand> all, float x, float y) =>
+            all.First(c => Math.Abs(c.Bounds.X - x) < 0.01f && Math.Abs(c.Bounds.Y - y) < 0.01f);
+
+        // 32x32 source with 8px borders over a 100x50 dest: corners keep 8x8,
+        // edges and the middle stretch.
+        Spawn("panel", 10f, 20f, 100f, 50f, new NineSlice { Left = 8f, Top = 8f, Right = 8f, Bottom = 8f }, textured: true);
+        var frame = FrameExtractor.Extract(world, 200, 120, default, textures: textures);
+        var slices = frame.Commands.Where(c => c.EntityName == "panel").ToList();
+        AssertEqual(9, slices.Count, "nine-patch expands to nine slices");
+
+        var tl = Slice(slices, 10f, 20f);
+        AssertNear(8f, tl.Bounds.Width, "tl width stays the border");
+        AssertNear(8f, tl.Bounds.Height, "tl height stays the border");
+        AssertNear(0f, tl.Source.X, "tl source x");
+        AssertNear(0f, tl.Source.Y, "tl source y");
+        AssertNear(8f, tl.Source.Width, "tl source w");
+
+        var middle = Slice(slices, 18f, 28f);
+        AssertNear(84f, middle.Bounds.Width, "middle stretches to dest minus borders");
+        AssertNear(34f, middle.Bounds.Height, "middle height stretches");
+        AssertNear(8f, middle.Source.X, "middle source x");
+        AssertNear(16f, middle.Source.Width, "middle source is the source minus borders");
+
+        var br = Slice(slices, 102f, 62f);
+        AssertNear(8f, br.Bounds.Width, "br width");
+        AssertNear(24f, br.Source.X, "br source x");
+        AssertNear(24f, br.Source.Y, "br source y");
+        AssertEqual("skin", br.Texture, "slices carry the texture");
+
+        // Insets clamp proportionally in source space (20+20 > 32 -> 16/16),
+        // then dest insets shrink to fit a tiny entity (12 < 32 -> 6/6): the
+        // middle collapses and four corners remain.
+        Spawn("tiny", 0f, 0f, 12f, 12f, new NineSlice { Left = 20f, Top = 20f, Right = 20f, Bottom = 20f }, textured: true);
+        var tinyFrame = FrameExtractor.Extract(world, 200, 120, default, textures: textures);
+        var tiny = tinyFrame.Commands.Where(c => c.EntityName == "tiny").ToList();
+        AssertEqual(4, tiny.Count, "degenerate middle collapses the grid to four corners");
+        AssertNear(6f, Slice(tiny, 0f, 0f).Bounds.Width, "dest insets shrink to fit");
+        AssertNear(16f, Slice(tiny, 0f, 0f).Source.Width, "source insets clamp to half the source");
+
+        // Rotation/Flip cannot be reproduced per slice: the entity is skipped
+        // with a stable reason instead of drawing something wrong.
+        Spawn("turned", 0f, 0f, 40f, 40f, new NineSlice { Left = 4f, Top = 4f, Right = 4f, Bottom = 4f }, textured: true, turn: 45f);
+        var turnedFrame = FrameExtractor.Extract(world, 200, 120, default, textures: textures);
+        AssertEqual(0, turnedFrame.Commands.Count(c => c.EntityName == "turned"), "oriented nine-slice draws nothing");
+        AssertEqual(
+            "NineSliceOrientation",
+            turnedFrame.NotDrawn.First(n => n.EntityName == "turned").Code,
+            "oriented nine-slice reports a stable reason");
+
+        // Flat fallback: no Texture means every slice keeps the empty source
+        // and the renderer draws plain colour quads.
+        Spawn("flat", 40f, 20f, 60f, 30f, new NineSlice { Left = 8f, Top = 8f, Right = 8f, Bottom = 8f });
+        var flatFrame = FrameExtractor.Extract(world, 200, 120, default, textures: textures);
+        var flat = flatFrame.Commands.Where(c => c.EntityName == "flat").ToList();
+        AssertEqual(9, flat.Count, "flat nine-patch still expands to nine slices");
+        Assert(flat.All(c => !c.Textured), "flat slices stay untextured");
     }
 
     private static void YSortOrdering()

@@ -38,6 +38,7 @@ public static class DemoGame
         catalog.Register(new GemTagCodec());
         catalog.Register(new TextCodec());
         catalog.Register(new TextFontCodec());
+        catalog.Register(new NineSliceCodec());
         return catalog;
     }
 
