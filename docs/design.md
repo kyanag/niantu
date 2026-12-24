@@ -654,8 +654,10 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
 > （2026-12-24，CI 锁住）；两个小样的仓库外副本再整线走一遍（2026-12-24，`F:\projects\niantu-games`
 > verify.ps1 16/16，哈希与内置原版逐字节对拍全同）；打包一件同样走通（2026-12-24：包引用生成项目
 > run/replay/debug 冒烟 + 双引用形态同哈希 `b47f721b2f73d334`）；真搬迁后两个小样以**唯一真身**
-> 复走整线（2026-12-24，`niantu-games` verify.ps1 38/38：selftest + 冻结基线（四个 C# 基线
-> 逐字节迁移）+ 题库 5/5 + 6/6 + replay + debug）。
+> 复走整线（2026-12-24，`niantu-games` verify.ps1 40/40：selftest（动作映射 + 贴图/字库资产覆盖）
+> + 冻结基线（四个 C# 基线逐字节迁移）+ 题库 5/5 + 6/6 + replay + debug + `play --headless` 冒烟。
+> 两个补口同日收口：`play` 实机入口（两小样 + 脚手架模板），贴图随游戏走 + `play` 从 exe 旁挂
+> 资产（用户实机"不出画面"复现的修复，见 [migration-plan.md](migration-plan.md) §8）。
 
 ## 9. 设计决策记录（简版）
 
@@ -705,3 +707,9 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
     分流：行为语义进题库（behavior 题带固定输入即回归测试）、参考解性质进冻结哈希（逐字节
     覆盖一切 outcome）、字库/可玩性进 selftest。创意题 checks 是题面下限，不为回归加码。
     实施切片见 [migration-plan.md](migration-plan.md) §8。
+16. **游戏资产随游戏走，`play` 从 exe 旁挂资产**（2026-12-24）：字库/贴图/音频是**游戏资产**，
+    随游戏项目走（csproj `Content` 随构建复制到 exe 旁），不借引擎仓库的资产目录。宿主默认从
+    **工作目录**挂资产（工具动词 `run --shot` 等沿用此惯例）；游戏自持 `main()` 的 `play` 动词
+    把工作目录设到 exe 旁（`SetCurrentDirectory(AppContext.BaseDirectory)`）——双击、快捷方式、
+    任意 shell 启动都出画面。资产可解析性进游戏 selftest（每个 `TextureRef`、每个可显示字符
+    有出处）。动因：真搬迁后 Vn 小样换工作目录启动黑窗（贴图留在引擎仓库 `textures/`）。
