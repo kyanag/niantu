@@ -15,6 +15,38 @@ public sealed class VisibilityReport
 }
 
 /// <summary>
+/// Render-side metadata for one tile layer of a multi-layer stack (host code
+/// builds it when loading a map, like <see cref="TilesetAtlas"/>; it is pure
+/// presentation and never snapshot state). One layer = one grid + one atlas,
+/// docs/engine-gaps-plan.md slice 2. List order is stacking order inside one
+/// draw <see cref="Layer"/>: each layer's tile quads carry SortKey = list
+/// index, so later layers paint over earlier ones and Y-sorted entities
+/// interleave by their own SortKey (feet Y).
+/// </summary>
+public sealed class TilemapRenderLayer
+{
+    public TilemapRenderLayer(
+        TilemapData grid,
+        TilesetAtlas? tileset = null,
+        TileOrientations? orientations = null,
+        uint color = 0xFFFFFFFF,
+        int layer = 0)
+    {
+        Grid = grid ?? throw new ArgumentNullException(nameof(grid));
+        Tileset = tileset;
+        Orientations = orientations;
+        Color = color;
+        Layer = layer;
+    }
+
+    public TilemapData Grid { get; }
+    public TilesetAtlas? Tileset { get; }
+    public TileOrientations? Orientations { get; }
+    public uint Color { get; }
+    public int Layer { get; }
+}
+
+/// <summary>
 /// Builds one immutable draw list from the world: every named entity either
 /// yields a draw command or a reason it was skipped. The camera shifts world
 /// bounds into screen space; offscreen checks happen after that shift.
@@ -24,17 +56,55 @@ public sealed class VisibilityReport
 /// </summary>
 public static class FrameExtractor
 {
+    /// <summary>
+    /// One draw list from the world with an optional single tile layer (see
+    /// the multi-layer overload for stacks). Tile quads keep the historical
+    /// "tile.X.Y" names and SortKey 0.
+    /// </summary>
     public static DrawList Extract(
         World world, int viewportWidth, int viewportHeight, in Camera camera, TextureStore? textures = null,
         TilemapData? tiles = null, TilesetAtlas? tileset = null, TileOrientations? orientations = null,
         uint tileColor = 0xFFFFFFFF, int tileLayer = 0, FontStore? fonts = null)
     {
+        IReadOnlyList<TilemapRenderLayer>? layers = tiles is null
+            ? null
+            : new[] { new TilemapRenderLayer(tiles, tileset, orientations, tileColor, tileLayer) };
+        return ExtractAll(world, viewportWidth, viewportHeight, camera, textures, fonts, layers, stacked: false);
+    }
+
+    /// <summary>
+    /// One draw list from the world with a multi-layer tile stack: each layer
+    /// submits its own grid/atlas/colour/draw layer, quads carry
+    /// "tile.L.X.Y" names (L = list index) and SortKey = list index so later
+    /// layers paint over earlier ones inside one draw layer. An empty list
+    /// draws no tiles.
+    /// </summary>
+    public static DrawList Extract(
+        World world, int viewportWidth, int viewportHeight, in Camera camera,
+        IReadOnlyList<TilemapRenderLayer> tileLayers,
+        TextureStore? textures = null, FontStore? fonts = null)
+        => ExtractAll(world, viewportWidth, viewportHeight, camera, textures, fonts, tileLayers, stacked: true);
+
+    private static DrawList ExtractAll(
+        World world, int viewportWidth, int viewportHeight, in Camera camera,
+        TextureStore? textures, FontStore? fonts,
+        IReadOnlyList<TilemapRenderLayer>? tileLayers, bool stacked)
+    {
         var commands = new List<DrawCommand>();
         var texts = new List<TextCommand>();
         var skipped = new List<NotDrawn>();
 
-        if (tiles is not null)
-            ExtractTiles(tiles, tileset, orientations, tileColor, tileLayer, camera, viewportWidth, viewportHeight, commands);
+        if (tileLayers is not null)
+        {
+            for (var i = 0; i < tileLayers.Count; i++)
+            {
+                var layer = tileLayers[i];
+                ExtractTiles(
+                    layer.Grid, layer.Tileset, layer.Orientations, layer.Color, layer.Layer,
+                    stacked ? i.ToString() : null, stacked ? i : 0f,
+                    camera, viewportWidth, viewportHeight, commands);
+            }
+        }
 
         foreach (var entity in world.Query<Name>())
         {
@@ -357,14 +427,14 @@ public static class FrameExtractor
     /// <summary>
     /// One draw command per non-empty tile in the viewport, camera-culled by
     /// the visible tile range so big maps cost only what the screen shows.
-    /// Tile pixels carry no entity: EntityId 0 with "tile.X.Y" names keeps
-    /// what-at answers and occlusion messages precise. Tile values map to
-    /// atlas local ids as value - 1 (ToTileBytes convention: 0 = empty,
-    /// otherwise local id + 1).
+    /// Tile pixels carry no entity: EntityId 0 with "tile.X.Y" names (or
+    /// "tile.L.X.Y" for stack layer L) keeps what-at answers and occlusion
+    /// messages precise. Tile values map to atlas local ids as value - 1
+    /// (ToTileBytes convention: 0 = empty, otherwise local id + 1).
     /// </summary>
     private static void ExtractTiles(
         TilemapData tiles, TilesetAtlas? tileset, TileOrientations? orientations,
-        uint tileColor, int tileLayer,
+        uint tileColor, int tileLayer, string? namePrefix, float sortKey,
         in Camera camera, int viewportWidth, int viewportHeight,
         List<DrawCommand> commands)
     {
@@ -384,12 +454,12 @@ public static class FrameExtractor
                 var textured = tileset is not null;
                 var orientation = orientations?.At(tileX, tileY) ?? default;
                 commands.Add(new DrawCommand(
-                    0, $"tile.{tileX}.{tileY}", tileLayer,
+                    0, namePrefix is null ? $"tile.{tileX}.{tileY}" : $"tile.{namePrefix}.{tileX}.{tileY}", tileLayer,
                     new RectF(tileX * tileSize - camera.X, tileY * tileSize - camera.Y, tileSize, tileSize),
                     tileColor, 1f,
                     textured ? tileset!.Texture : null,
                     textured ? tileset!.SourceRect(value - 1) : default,
-                    orientation.Degrees, 0f, 0f, orientation.FlipX, orientation.FlipY));
+                    orientation.Degrees, 0f, 0f, orientation.FlipX, orientation.FlipY, sortKey));
             }
         }
     }

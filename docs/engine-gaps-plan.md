@@ -105,3 +105,10 @@ scope.md 整线销账。每切片收口即提交，记录回本页（实施备�
   测试 `TilemapLayersRules`：构造校验、逐层读写、复合 `SolidAt`、碰撞开关、codec 规范 JSON + roundtrip、
   快照资源往返、拷贝构造（不别名 + 形状/旗标校验）、单层栈与 `TilemapData` 碰撞逐项一致、
   `AabbTilemap` 复合推出（平局走 X）。83/83 全绿，`behavior-hash-lock.json` 不动。
+- **切片 2（2026-12-24）**：`TilemapRenderLayer`（网格 + 图集 + orientations + 颜色 + 渲染层，纯呈现
+  不进快照）+ `FrameExtractor.Extract` 多层重载（必填 `tileLayers` 参数位避免与单层重载歧义）；
+  内部统一 `ExtractAll(stacked)`：多层命名 `tile.<L>.<X>.<Y>`、`SortKey = 列表下标`（同 Layer 内
+  后层盖前层，YSort 实体按脚底 SortKey 自然穿插），单层历史命名 `tile.X.Y` 与 SortKey 0 不动。
+  遮挡剔除与多层的交互如实锁进测试：不透明顶格瓦片剔除同格下层瓦片（像素等价，报 `Occluded`）。
+  测试 `TilemapLayerExtraction`：层序/命名/相机逐层剔除/每层图集源矩形/每层 orientations 与颜色/
+  缺图集纯色回退/单层回归/空栈。84/84 全绿，`behavior-hash-lock.json` 不动。

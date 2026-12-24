@@ -55,6 +55,7 @@ internal static class Program
             ("spatial hash: canonical queries independent of insertion order", SpatialHashRules),
             ("tilemap: tile queries and resource codec roundtrip", TilemapRules),
             ("tilemap: multi-layer composition, per-layer collision and codec roundtrip", TilemapLayersRules),
+            ("tiles: multi-layer extraction stacks quads with per-layer atlases", TilemapLayerExtraction),
             ("tiled: csv and base64 layers, atlas rects and objects parse", TiledMapParsing),
             ("tiles: extraction emits camera-culled tilemap quads with atlas rects", TilemapExtraction),
             ("trig: deterministic degree sin/cos track libm and fold exactly", TrigDeterminism),
@@ -1141,6 +1142,87 @@ internal static class Program
         AssertNear(0f, pushY, "minimal push y");
         union.SetCollision(1, false);
         Assert(!Collision.AabbTilemap(new RectF(34f, 18f, 8f, 8f), union, out _, out _), "turned-off layer stops pushing");
+    }
+
+    private static void TilemapLayerExtraction()
+    {
+        // Three 2x2 layers sharing one draw Layer: list order stacks via SortKey,
+        // so the layers go bottom (flat) to top (props).
+        var flat = new TilemapData(2, 2, 16f, new byte[] { 0, 5, 0, 0 });
+        var ground = new TilemapData(2, 2, 16f, new byte[] { 1, 2, 0, 0 });
+        var props = new TilemapData(2, 2, 16f, new byte[] { 3, 0, 7, 0 });
+        var groundAtlas = new TilesetAtlas("ground.png", columns: 4, tileWidth: 16, tileHeight: 16);
+        var propsAtlas = new TilesetAtlas("props.png", columns: 2, tileWidth: 16, tileHeight: 16);
+        var orientations = new TileOrientations(2, 2);
+        orientations.Set(0, 0, 2, true, false);
+
+        var layers = new[]
+        {
+            new TilemapRenderLayer(flat, null, null, 0x00FF00FF, 3),
+            new TilemapRenderLayer(ground, groundAtlas, null, 0xFFFFFFFF, 3),
+            new TilemapRenderLayer(props, propsAtlas, orientations, 0x112233FF, 3)
+        };
+
+        var world = DemoGame.CreateWorld();
+
+        // Viewport 32x16 keeps row 1 out: camera culling works per layer.
+        var frame = FrameExtractor.Extract(world, 32, 16, default, layers);
+        AssertEqual(4, frame.Commands.Count, "camera culling drops the row 1 tiles");
+        var names = frame.Commands.Select(c => c.EntityName).ToHashSet();
+        Assert(names.SetEquals(new[] { "tile.0.1.0", "tile.1.0.0", "tile.1.1.0", "tile.2.0.0" }), "stack names are tile.L.X.Y");
+
+        // SortKey = list index: the last layer paints over the earlier ones.
+        AssertEqual("tile.2.0.0", frame.Commands[^1].EntityName, "top layer sorts last");
+        AssertEqual(2f, frame.Commands[^1].SortKey, "top layer sort key");
+        AssertEqual("tile.0.1.0", frame.Commands[0].EntityName, "bottom layer sorts first");
+        AssertEqual(0f, frame.Commands[0].SortKey, "bottom layer sort key");
+
+        // Each layer resolves tiles through its own atlas.
+        var groundFirst = frame.Commands.Single(c => c.EntityName == "tile.1.0.0");
+        AssertEqual("ground.png", groundFirst.Texture, "layer 1 atlas texture");
+        AssertNear(0f, groundFirst.Source.X, "layer 1 local id 0 source x");
+        AssertNear(0f, groundFirst.Source.Y, "layer 1 local id 0 source y");
+        var propsFirst = frame.Commands.Single(c => c.EntityName == "tile.2.0.0");
+        AssertEqual("props.png", propsFirst.Texture, "layer 2 atlas texture");
+        AssertNear(0f, propsFirst.Source.X, "layer 2 local id 2 source x (2 columns)");
+        AssertNear(16f, propsFirst.Source.Y, "layer 2 local id 2 source y (2 columns)");
+        AssertNear(180f, propsFirst.Rotation, "per-layer orientations apply");
+        Assert(propsFirst.FlipX, "per-layer flip applies");
+        AssertEqual(0x112233FFu, propsFirst.Color, "per-layer colour");
+
+        // No atlas falls back to the flat colour with no texture.
+        var flatTile = frame.Commands.Single(c => c.EntityName == "tile.0.1.0");
+        AssertEqual(null, flatTile.Texture, "flat layer keeps no texture");
+        AssertEqual(0x00FF00FFu, flatTile.Color, "flat layer colour");
+
+        // A shifted camera culls columns instead.
+        var shifted = FrameExtractor.Extract(world, 32, 16, new Camera { X = 16f }, layers);
+        Assert(shifted.Commands.Select(c => c.EntityName).ToHashSet().SetEquals(new[] { "tile.0.1.0", "tile.1.1.0" }),
+            "shifted camera shows only column 1");
+
+        // The single-layer overload keeps the historical names and keys.
+        var single = FrameExtractor.Extract(world, 32, 16, default, tiles: ground, tileset: groundAtlas);
+        Assert(single.Commands.Select(c => c.EntityName).ToHashSet().SetEquals(new[] { "tile.0.0", "tile.1.0" }),
+            "single-layer names stay tile.X.Y");
+        Assert(single.Commands.All(c => c.SortKey == 0f), "single-layer sort keys stay 0");
+
+        // An empty stack draws no tiles.
+        var bare = FrameExtractor.Extract(world, 32, 16, default, Array.Empty<TilemapRenderLayer>());
+        AssertEqual(0, bare.Commands.Count, "empty stack draws nothing");
+
+        // With the opaque flat layer on top of the same cell, occlusion
+        // culling drops the covered lower tile (pixel-equivalent, no pixels
+        // change) and says why.
+        var reversed = new[]
+        {
+            new TilemapRenderLayer(props, propsAtlas, orientations, 0x112233FF, 3),
+            new TilemapRenderLayer(ground, groundAtlas, null, 0xFFFFFFFF, 3),
+            new TilemapRenderLayer(flat, null, null, 0x00FF00FF, 3)
+        };
+        var culled = FrameExtractor.Extract(world, 32, 16, default, reversed);
+        AssertEqual(3, culled.Commands.Count, "opaque top layer occludes the covered tile");
+        Assert(!culled.Commands.Any(c => c.EntityName == "tile.1.1.0"), "the covered ground tile is culled");
+        AssertEqual("Occluded", culled.NotDrawn.Single(n => n.EntityName == "tile.1.1.0").Code, "occlusion reason code");
     }
 
     private static void CameraExtraction()
