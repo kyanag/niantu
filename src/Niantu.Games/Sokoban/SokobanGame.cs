@@ -54,6 +54,9 @@ public sealed class SokobanGame : IGame
         catalog.Register(new TextCodec());
         catalog.Register(new TextFontCodec());
         catalog.Register(new NineSliceCodec());
+        catalog.Register(new UiElementCodec());
+        catalog.Register(new UiFocusCodec());
+        catalog.Register(new TextureRefCodec());
         return catalog;
     }
 

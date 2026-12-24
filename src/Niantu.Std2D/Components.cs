@@ -312,3 +312,33 @@ public struct NineSlice
     /// <summary>Bottom border height in source pixels.</summary>
     public float Bottom;
 }
+
+/// <summary>
+/// Marks an entity as a UI element for hit-testing and focus navigation
+/// (buttons, list rows, dialog advance zones). Interactive elements can be
+/// picked under a pointer and take focus; Disabled skips both (greyed-out
+/// buttons). FocusOrder is the explicit tab order (smaller first, 0 = only
+/// spatial navigation). Pickability follows this component alone -- an
+/// invisible entity can be a deliberate click zone, and a hidden button is
+/// disabled through <see cref="Disabled"/>.
+/// </summary>
+[Component("UiElement")]
+public struct UiElement
+{
+    /// <summary>1 = hit-testable and focusable.</summary>
+    public byte Interactive;
+    /// <summary>1 = skipped by hit-testing and focus.</summary>
+    public byte Disabled;
+    /// <summary>Explicit tab order for <c>UiInteraction.MoveOrder</c>; 0 = spatial only.</summary>
+    public int FocusOrder;
+}
+
+/// <summary>
+/// Marker: this UI element currently holds input focus. SetFocus keeps at
+/// most one per world, and the marker is snapshot state, so replays see the
+/// same focus history as the live run.
+/// </summary>
+[Component("UiFocus")]
+public struct UiFocus
+{
+}

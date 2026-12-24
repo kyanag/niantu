@@ -1,0 +1,119 @@
+{
+  "game": "niantu.demo.slimes",
+  "systems": ["input.move", "gem.spawn", "slime.chase", "gem.pickup", "damage"],
+  "snapshot": {
+    "Version": 1,
+    "Tick": 0,
+    "RngState": 42,
+    "HeldActions": [],
+    "Generations": [0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    "Entities": [
+      {
+        "Id": 1,
+        "Generation": 1,
+        "Components": {
+          "Name": { "Value": "status-bar" },
+          "Position": { "X": 0, "Y": 0 },
+          "Size": { "W": 320, "H": 14 },
+          "Sprite": { "Color": 404238591, "Layer": 20, "Visible": true, "Alpha": 1 }
+        }
+      },
+      {
+        "Id": 2,
+        "Generation": 1,
+        "Components": {
+          "Name": { "Value": "status-text" },
+          "Position": { "X": 6, "Y": 2 },
+          "Text": { "Value": "任务：收集宝石", "Color": 3503357951, "Alpha": 1, "Scale": 1 },
+          "TextFont": { "Font": "cjk-sample", "WrapWidth": 0, "Align": 0, "LineSpacing": 0 }
+        }
+      },
+      {
+        "Id": 3,
+        "Generation": 1,
+        "Components": {
+          "Name": { "Value": "dialog-panel" },
+          "Position": { "X": 20, "Y": 96 },
+          "Size": { "W": 280, "H": 72 },
+          "Sprite": { "Color": 4294967295, "Layer": 10, "Visible": true, "Alpha": 1 },
+          "Texture": { "Name": "ui-panel", "SourceX": 0, "SourceY": 0, "SourceW": 32, "SourceH": 32 },
+          "NineSlice": { "Left": 4, "Top": 4, "Right": 4, "Bottom": 4 }
+        }
+      },
+      {
+        "Id": 4,
+        "Generation": 1,
+        "Components": {
+          "Name": { "Value": "dialog-text" },
+          "Position": { "X": 32, "Y": 108 },
+          "Text": { "Value": "商店：确认交换道具？", "Color": 4294967295, "Alpha": 1, "Scale": 1 },
+          "TextFont": { "Font": "cjk-sample", "WrapWidth": 250, "Align": 0, "LineSpacing": 2 }
+        }
+      },
+      {
+        "Id": 5,
+        "Generation": 1,
+        "Components": {
+          "Name": { "Value": "button-ok" },
+          "Position": { "X": 144, "Y": 132 },
+          "Size": { "W": 44, "H": 20 },
+          "Sprite": { "Color": 4289745151, "Layer": 12, "Visible": true, "Alpha": 1 },
+          "UiElement": { "Interactive": 1, "Disabled": 0, "FocusOrder": 1 },
+          "UiFocus": {}
+        }
+      },
+      {
+        "Id": 6,
+        "Generation": 1,
+        "Components": {
+          "Name": { "Value": "label-ok" },
+          "Position": { "X": 152, "Y": 134 },
+          "Text": { "Value": "确认", "Color": 538976511, "Alpha": 1, "Scale": 1 },
+          "TextFont": { "Font": "cjk-sample", "WrapWidth": 0, "Align": 0, "LineSpacing": 0 }
+        }
+      },
+      {
+        "Id": 7,
+        "Generation": 1,
+        "Components": {
+          "Name": { "Value": "button-cancel" },
+          "Position": { "X": 196, "Y": 132 },
+          "Size": { "W": 44, "H": 20 },
+          "Sprite": { "Color": 1616937215, "Layer": 12, "Visible": true, "Alpha": 1 },
+          "UiElement": { "Interactive": 1, "Disabled": 0, "FocusOrder": 2 }
+        }
+      },
+      {
+        "Id": 8,
+        "Generation": 1,
+        "Components": {
+          "Name": { "Value": "label-cancel" },
+          "Position": { "X": 204, "Y": 134 },
+          "Text": { "Value": "取消", "Color": 4294967295, "Alpha": 1, "Scale": 1 },
+          "TextFont": { "Font": "cjk-sample", "WrapWidth": 0, "Align": 0, "LineSpacing": 0 }
+        }
+      },
+      {
+        "Id": 9,
+        "Generation": 1,
+        "Components": {
+          "Name": { "Value": "button-save" },
+          "Position": { "X": 248, "Y": 132 },
+          "Size": { "W": 44, "H": 20 },
+          "Sprite": { "Color": 1077956863, "Layer": 12, "Visible": true, "Alpha": 1 },
+          "UiElement": { "Interactive": 1, "Disabled": 1, "FocusOrder": 3 }
+        }
+      },
+      {
+        "Id": 10,
+        "Generation": 1,
+        "Components": {
+          "Name": { "Value": "label-save" },
+          "Position": { "X": 256, "Y": 134 },
+          "Text": { "Value": "存档", "Color": 2155909375, "Alpha": 1, "Scale": 1 },
+          "TextFont": { "Font": "cjk-sample", "WrapWidth": 0, "Align": 0, "LineSpacing": 0 }
+        }
+      }
+    ]
+  }
+}

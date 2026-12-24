@@ -290,6 +290,10 @@ dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- run --game n
 dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- run --scenario examples\cjk.scenario.json `
   --ticks 0 --shot out\cjk.png --shot-scale 3 --json
 
+# UI 组合：九宫面板 + 聚焦/禁用按钮 + 中文标签（textures/ + fonts/ 一并挂载）
+dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- run --scenario examples\ui.scenario.json `
+  --ticks 0 --shot out\ui.png --shot-scale 3 --json
+
 # 从快照恢复继续跑到 tick 200（最终哈希与不中断跑满 200 tick 相同）
 dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- run --from-snapshot out\snap.json `
   --ticks 200 --input examples\inputs.json --json
@@ -436,8 +440,10 @@ dotnet src\Niantu.Cli\bin\Debug\net10.0\niantu.dll new-game niantu.games.asteroi
 
 - **文本**：两条路——内置 8×8 ASCII 点阵（调试/HUD）+ **atlas 中文文本**（`fonts/` 图集字体：
   CJK 断行含避头尾、多行、左/中/右对齐；生成器 `tools/font-atlas.ps1` 离线出图集，
-  运行时零字体光栅化）。UI 框架是当前最大缺口——直接影响视觉小说 / RPG 类游戏，
-  完整差距对照见 [docs/scope.md](docs/scope.md) 附录。
+  运行时零字体光栅化）。
+- **UI 原语**：`NineSlice` 九宫面板、`UiLayout` 堆叠/网格/锚定布局、`UiInteraction`
+  hit-test 与焦点导航（键盘/手柄）、`UiElement`/`UiFocus`——对话框、菜单、物品栏、tooltip
+  由游戏侧组合（demo: `examples/ui.scenario.json`）；完整差距对照见 [docs/scope.md](docs/scope.md) 附录。
 - **宿主资产挂载**（工作目录，CLI / `niantu-play` / `niantu-debug` 同式）：
   `textures/` 图像、`fonts/` 图集字体（`<名>.json` + 同名图）、`audio/<cue>.wav` 音效。
 - **音频**：播放 WAV（`audio/<cue>.wav`），暂无 OGG/MP3 等压缩格式。

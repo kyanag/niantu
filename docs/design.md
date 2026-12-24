@@ -234,6 +234,13 @@ contact(slime.alpha, {with: player})            # 碰撞
   宿主按工作目录挂载资产（CLI/`niantu-play`/`niantu-debug` 同式）：`textures/` 图像
   （`TextureLoader`）、`fonts/` 图集字体（`<名>.json` + 同名图，`FontLoader`）；图集由
   `tools/font-atlas.ps1` 离线生成，运行时零字体光栅化。
+- UI 原语：`NineSlice` 在抽取期把面板实体展开成 3x3 切片网格（角不拉伸、边/中段拉伸；
+  边距钳制与退化塌角规则见组件注释，Rotation/Flip 不支持——稳定原因码
+  `NineSliceOrientation`），渲染器零改动；`UiLayout`（Row/Column/Grid/Anchor/Apply）
+  纯浮点确定性排布；`UiInteraction` 按绘制序 (Layer, SortKey, EntityId) 取顶层做
+  hit-test，焦点是 `UiFocus` 标记（快照状态，回放看到同一焦点史），方向导航空间最近
+  （轴距 → 垂距 → EntityId），`MoveOrder` 按 `FocusOrder` 循环；禁用态经
+  `UiElement.Disabled` 同时退出选取与焦点。
 
 ### 4.7 补间（Tween 通道契约）
 

@@ -81,6 +81,9 @@ internal static class Program
             ("textures: dds and ktx compressed containers decode", CompressedTextureDecode),
             ("rendering: occlusion culling preserves pixels and reports Occluded", OcclusionCulling),
             ("rendering: nine-slice expands borders, clamps insets and skips oriented quads", NineSliceGrid),
+            ("ui: layout stacks rows, columns and grids", UiLayoutStacks),
+            ("ui: hit-testing and focus navigation", UiInteractionPicks),
+            ("ui: demo scenario composes panel, buttons and focus", UiDemoScenario),
             ("rendering: y-sort orders the draw list deterministically", YSortOrdering),
             ("text: atlas layout wraps cjk and renders tinted glyphs", AtlasText),
             ("text: cjk sample atlas loads and the demo renders", ChineseTextSample),
@@ -3538,6 +3541,221 @@ internal static class Program
         var flat = flatFrame.Commands.Where(c => c.EntityName == "flat").ToList();
         AssertEqual(9, flat.Count, "flat nine-patch still expands to nine slices");
         Assert(flat.All(c => !c.Textured), "flat slices stay untextured");
+    }
+
+    private static void UiLayoutStacks()
+    {
+        // Row: items run left to right from padding, spacing between; align
+        // positions them on the cross (vertical) axis inside the padded area.
+        var area = new RectF(10f, 20f, 200f, 100f);
+        var sizes = new List<Size>
+        {
+            new() { W = 30f, H = 20f },
+            new() { W = 50f, H = 40f },
+            new() { W = 20f, H = 10f },
+        };
+
+        var top = UiLayout.Row(area, 5f, 10f, sizes);
+        AssertEqual(3, top.Count, "row returns one rect per item");
+        AssertNear(20f, top[0].X, "row item 0 x");
+        AssertNear(30f, top[0].Y, "row item 0 y at padding");
+        AssertNear(55f, top[1].X, "row item 1 x after spacing");
+        AssertNear(110f, top[2].X, "row item 2 x");
+
+        var centred = UiLayout.Row(area, 5f, 10f, sizes, align: 1);
+        AssertNear(60f, centred[0].Y, "row centres on the cross axis");
+        AssertNear(90f, UiLayout.Row(area, 5f, 10f, sizes, align: 2)[0].Y, "row aligns to the end");
+
+        // Column: same rules on the other axis; align works horizontally.
+        var tall = new RectF(0f, 0f, 100f, 200f);
+        var two = new List<Size> { new() { W = 10f, H = 20f }, new() { W = 30f, H = 10f } };
+        var column = UiLayout.Column(tall, 4f, 2f, two, align: 2);
+        AssertNear(88f, column[0].X, "column aligns to the end");
+        AssertNear(2f, column[0].Y, "column item 0 y at padding");
+        AssertNear(26f, column[1].Y, "column item 1 y after spacing");
+
+        // Grid: uniform cells of the largest item, row-major placement.
+        var grid = UiLayout.Grid(new RectF(5f, 5f, 100f, 100f), 3, 2f, 4f,
+            new List<Size> { new() { W = 10f, H = 8f }, new() { W = 12f, H = 8f }, new() { W = 10f, H = 10f }, new() { W = 10f, H = 8f } });
+        AssertNear(19f, grid[1].X, "grid cell column step");
+        AssertNear(5f, grid[2].Y, "grid row 0");
+        AssertNear(19f, grid[3].Y, "grid wraps to row 1");
+
+        // Anchor places a rect inside an area by per-axis alignment.
+        var anchored = UiLayout.Anchor(new RectF(0f, 0f, 100f, 50f), new RectF(0f, 0f, 20f, 10f), 1, 2);
+        AssertNear(40f, anchored.X, "anchor centres horizontally");
+        AssertNear(40f, anchored.Y, "anchor aligns to the bottom");
+
+        // Apply writes the result into entity Position/Size.
+        var catalog = new ComponentCatalog();
+        catalog.Register(new PositionCodec());
+        catalog.Register(new SizeCodec());
+        var world = new World(catalog);
+        var first = world.Create();
+        var second = world.Create();
+        UiLayout.Apply(world, new List<Entity> { first, second }, top.GetRange(0, 2));
+        AssertNear(20f, world.Get<Position>(first).X, "apply writes Position.X");
+        AssertNear(50f, world.Get<Size>(second).W, "apply writes Size.W");
+    }
+
+    private static void UiInteractionPicks()
+    {
+        var catalog = new ComponentCatalog();
+        catalog.Register(new PositionCodec());
+        catalog.Register(new SizeCodec());
+        catalog.Register(new SpriteCodec());
+        catalog.Register(new UiElementCodec());
+        catalog.Register(new UiFocusCodec());
+        var world = new World(catalog);
+
+        Entity Spawn(string name, float x, float y, byte interactive = 1, byte disabled = 0, bool sprite = true, int order = 0)
+        {
+            var entity = world.Create();
+            world.Set(entity, new Name { Value = name });
+            world.Set(entity, new Position { X = x, Y = y });
+            world.Set(entity, new Size { W = 40f, H = 40f });
+            if (sprite)
+                world.Set(entity, new Sprite { Color = 0xFFFFFFFF, Layer = 0, Visible = true, Alpha = 1f });
+            world.Set(entity, new UiElement { Interactive = interactive, Disabled = disabled, FocusOrder = order });
+            return entity;
+        }
+
+        // Two overlapping elements: the later one (higher id) is on top. The
+        // disabled one and the plain entity take no part in picking.
+        var under = Spawn("under", 10f, 10f);
+        var over = Spawn("over", 20f, 20f);
+        Spawn("disabled", 20f, 20f, disabled: 1);
+        var zone = Spawn("zone", 60f, 0f, sprite: false);
+        var plain = world.Create();
+        world.Set(plain, new Name { Value = "plain" });
+        world.Set(plain, new Position { X = 10f, Y = 10f });
+        world.Set(plain, new Size { W = 40f, H = 40f });
+
+        AssertEqual(over, UiInteraction.Pick(world, 30f, 30f, default), "picking returns the topmost element");
+        var hits = UiInteraction.PickAll(world, 30f, 30f, default);
+        AssertEqual(2, hits.Count, "overlaps collect every hit");
+        AssertEqual(over, hits[0], "topmost first");
+        AssertEqual(under, hits[1], "underneath second");
+        AssertEqual(under, UiInteraction.Pick(world, 12f, 12f, default), "picks the only hit");
+        AssertEqual(zone, UiInteraction.Pick(world, 65f, 5f, default), "invisible click zones still pick");
+        Assert(UiInteraction.Pick(world, 200f, 200f, default).IsNone, "a miss returns Entity.None");
+
+        // Picking works in screen space against the camera like extraction.
+        AssertEqual(zone, UiInteraction.Pick(world, 15f, 5f, new Camera { X = 50f, Y = 0f }), "camera shifts pick rects");
+
+        // Focus: exactly one marker, disabled targets refuse.
+        Assert(UiInteraction.SetFocus(world, over), "focus moves to an eligible element");
+        AssertEqual(over, UiInteraction.Focused(world), "focused reports the marker");
+        Assert(!UiInteraction.SetFocus(world, world.FindByName("disabled")), "disabled elements cannot take focus");
+        AssertEqual(over, UiInteraction.Focused(world), "refused focus leaves the old marker");
+        AssertEqual(1, world.Query<UiFocus>().Count(), "focus marker is unique");
+
+        // Spatial navigation on a cross layout: nearest centre in the
+        // direction wins, a diagonal loses to the straight neighbour.
+        var navWorld = new World(catalog);
+        Entity Nav(string name, float x, float y, int order = 0, byte disabled = 0)
+        {
+            var entity = navWorld.Create();
+            navWorld.Set(entity, new Name { Value = name });
+            navWorld.Set(entity, new Position { X = x, Y = y });
+            navWorld.Set(entity, new Size { W = 20f, H = 20f });
+            navWorld.Set(entity, new UiElement { Interactive = 1, Disabled = disabled, FocusOrder = order });
+            return entity;
+        }
+
+        var centre = Nav("centre", 100f, 100f);
+        var right = Nav("right", 140f, 100f);
+        Nav("right-disabled", 125f, 100f, disabled: 1);
+        Nav("up-right", 140f, 60f);
+        Nav("left", 60f, 100f);
+        var up = Nav("up", 100f, 60f);
+        Nav("down", 100f, 140f);
+        var readingFirst = Nav("reading-first", 0f, 0f);
+
+        Assert(UiInteraction.Focused(navWorld).IsNone, "no marker means no focus");
+        AssertEqual(readingFirst, UiInteraction.Move(navWorld, UiInteraction.Up),
+            "without focus the reading-order first element takes it");
+        navWorld.Destroy(readingFirst); // keeps it out of the directional queries below
+
+        Assert(UiInteraction.SetFocus(navWorld, centre), "focus the cross centre");
+        AssertEqual(right, UiInteraction.Move(navWorld, UiInteraction.Right), "right moves to the straight neighbour");
+        AssertEqual(centre, UiInteraction.Move(navWorld, UiInteraction.Left), "left moves back");
+        AssertEqual(up, UiInteraction.Move(navWorld, UiInteraction.Up), "up moves up");
+        AssertEqual(centre, UiInteraction.Move(navWorld, UiInteraction.Down), "down moves back");
+        AssertEqual(up, UiInteraction.Move(navWorld, UiInteraction.Up), "up moves up again");
+        AssertEqual(up, UiInteraction.Move(navWorld, UiInteraction.Up), "no candidate keeps the focus");
+
+        // Tab cycling over FocusOrder (smaller first, wrapping); a disabled
+        // order takes no part.
+        var orderWorld = new World(catalog);
+        Entity Ordered(string name, int order, byte disabled = 0)
+        {
+            var entity = orderWorld.Create();
+            orderWorld.Set(entity, new Name { Value = name });
+            orderWorld.Set(entity, new Position { X = 0f, Y = 0f });
+            orderWorld.Set(entity, new Size { W = 8f, H = 8f });
+            orderWorld.Set(entity, new UiElement { Interactive = 1, Disabled = disabled, FocusOrder = order });
+            return entity;
+        }
+
+        var second = Ordered("second", 2);
+        var first = Ordered("first", 1);
+        var third = Ordered("third", 3);
+        Ordered("skipped", 4, disabled: 1);
+
+        AssertEqual(first, UiInteraction.MoveOrder(orderWorld, 1), "tab starts at the smallest order");
+        AssertEqual(second, UiInteraction.MoveOrder(orderWorld, 1), "tab steps forward");
+        AssertEqual(third, UiInteraction.MoveOrder(orderWorld, 1), "tab keeps going");
+        AssertEqual(first, UiInteraction.MoveOrder(orderWorld, 1), "tab wraps forward");
+        AssertEqual(third, UiInteraction.MoveOrder(orderWorld, -1), "tab wraps backward");
+    }
+
+    private static void UiDemoScenario()
+    {
+        // The shipped UI demo restores through the codecs and mounts its
+        // assets exactly like the hosts: `textures/` + `fonts/`.
+        var textures = new TextureStore();
+        var fonts = new FontStore();
+        TextureLoader.LoadDir("textures", textures);
+        FontLoader.LoadDir("fonts", fonts, textures);
+        Assert(textures.Contains("ui-panel"), "ui skin mounts from textures/");
+
+        // Every demo character needs a glyph (charset drift guard).
+        using var scenarioJson = JsonDocument.Parse(File.ReadAllText("examples/ui.scenario.json"));
+        var atlas = fonts.TryGet("cjk-sample")!;
+        foreach (var entity in scenarioJson.RootElement.GetProperty("snapshot").GetProperty("Entities").EnumerateArray())
+        {
+            if (!entity.GetProperty("Components").TryGetProperty("Text", out var text)) continue;
+            foreach (var ch in text.GetProperty("Value").GetString()!)
+            {
+                if (ch == '\n') continue;
+                Assert(atlas.Find(ch) is not null, $"sample atlas covers U+{(int)ch:X4} ('{ch}')");
+            }
+        }
+
+        var scenario = Scenario.Load("examples/ui.scenario.json");
+        var world = DemoGame.CreateWorld();
+        world.ImportState(scenario.Snapshot);
+
+        // The dialog panel expands through nine-patch, labels extract as text
+        // runs, and focus sits on the bright confirm button.
+        var frame = DemoGame.ExtractFrame(world, textures, fonts);
+        AssertEqual(9, frame.Commands.Count(c => c.EntityName == "dialog-panel"), "panel draws as nine slices");
+        AssertEqual(3, frame.Texts.Count(text => text.EntityName.StartsWith("label-", StringComparison.Ordinal)),
+            "three button labels");
+        AssertEqual("button-ok", world.TryGetNameById(UiInteraction.Focused(world).Id),
+            "focus sits on the confirm button");
+
+        // Picking follows the draw order and skips disabled elements: the
+        // disabled save button covers its area but never picks.
+        AssertEqual("button-ok", world.TryGetNameById(UiInteraction.Pick(world, 160f, 140f, default).Id),
+            "picking hits the confirm button");
+        Assert(UiInteraction.Pick(world, 265f, 140f, default).IsNone, "disabled buttons never pick");
+        Assert(!UiInteraction.SetFocus(world, world.FindByName("button-save")), "disabled buttons refuse focus");
+
+        var renderer = new SoftwareRenderer(frame.Width, frame.Height, textures);
+        renderer.Submit(frame);
+        AssertEqual("132b2e1c6b3b1024", renderer.ComputeFrameHash(), "ui demo frame hash");
     }
 
     private static void YSortOrdering()
