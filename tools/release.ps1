@@ -27,7 +27,7 @@ foreach ($rid in ($Rids -split ',' | ForEach-Object { $_.Trim() } | Where-Object
     foreach ($entry in $entries)
     {
         $publish = & dotnet publish (Join-Path $repoRoot $entry.project) `
-            -c Release -r $rid -p:PublishAot=true -p:WarningsNotAsErrors=NU1903 `
+            -c Release -r $rid -p:PublishAot=true `
             --self-contained -p:Version=$Version -o $outDir 2>&1
         if ($LASTEXITCODE -ne 0)
         {
