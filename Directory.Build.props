@@ -8,7 +8,8 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <Deterministic>true</Deterministic>
     <!-- Every package ships one unified version (docs/migration-plan.md §7):
-         0.1.0 boots the pack/restore loop; 1.0.0 locks the surface later. -->
-    <Version>0.1.0</Version>
+         0.1.0 boots the pack/restore loop; 1.0.0 locks the surface later.
+         0.2.0 = engine gaps ④⑤ additive surface (docs/engine-gaps-plan.md). -->
+    <Version>0.2.0</Version>
   </PropertyGroup>
 </Project>

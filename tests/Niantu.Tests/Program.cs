@@ -3497,12 +3497,15 @@ internal static class Program
 
             // The csproj restores the engine packages from the feed pinned in
             // nuget.config; the codec generator hangs off the analyzer slot
-            // and no built-in games ship with the project.
+            // and no built-in games ship with the project. The pinned version
+            // follows the engine assembly (same rule as GameScaffold).
+            var engineVersion = typeof(GameScaffold).Assembly.GetName().Version!;
+            var packageVersion = $"{engineVersion.Major}.{engineVersion.Minor}.{engineVersion.Build}";
             var csproj = File.ReadAllText(Path.Combine(gameDir, "Asteroids.csproj"));
-            Assert(csproj.Contains("<PackageReference Include=\"Niantu.GameApi\" Version=\"0.1.0\""), "contract layer packaged");
-            Assert(csproj.Contains("<PackageReference Include=\"Niantu.Cli\" Version=\"0.1.0\""), "CLI host packaged");
-            Assert(csproj.Contains("<PackageReference Include=\"Niantu.Debug\" Version=\"0.1.0\""), "debug host packaged");
-            Assert(csproj.Contains("<PackageReference Include=\"Niantu.Play\" Version=\"0.1.0\""), "play host packaged");
+            Assert(csproj.Contains($"<PackageReference Include=\"Niantu.GameApi\" Version=\"{packageVersion}\""), "contract layer packaged");
+            Assert(csproj.Contains($"<PackageReference Include=\"Niantu.Cli\" Version=\"{packageVersion}\""), "CLI host packaged");
+            Assert(csproj.Contains($"<PackageReference Include=\"Niantu.Debug\" Version=\"{packageVersion}\""), "debug host packaged");
+            Assert(csproj.Contains($"<PackageReference Include=\"Niantu.Play\" Version=\"{packageVersion}\""), "play host packaged");
             Assert(csproj.Contains("OutputItemType=\"Analyzer\""), "CodeGen hangs as analyzer");
             Assert(!csproj.Contains("ProjectReference"), "packages, not project references");
             Assert(!csproj.Contains("Niantu.Games"), "built-in games not referenced");

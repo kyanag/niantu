@@ -83,9 +83,10 @@ Niantu 是个人项目，做不到、也不打算做 Cocos/Unity 那种历史悠
 
 > 这是一张会过期的快照：随实现进展更新或销账。符号：✅ 够用 / 🟡 部分（有替代或在游戏侧）/ ❌ 缺。
 > 总体判断：**骨干已全面够用**（确定性模拟、快照/存档、回放、调试协议、评测、输入全通道、
-> 纹理/精灵表/旋转/翻转/补间/粒子、Tiled 导入、音频管线）。缺口集中在**内容层（多层瓦片、
-> 寻路、数据约定）**。按本文分层，任务/对话/装备/连段/种植等玩法上层建筑归游戏侧、不算引擎
-> 缺口；表现层底座（中文文本、y-sort、UI 原语）已补齐。
+> 纹理/精灵表/旋转/翻转/补间/粒子、多层瓦片、确定性寻路、Tiled 导入、音频管线）。缺口收敛到
+> **内容数据约定（⑦）**，另两项按需（⑥ 平台运动学惯例件、⑧ 音频格式面）。按本文分层，
+> 任务/对话/装备/连段/种植等玩法上层建筑归游戏侧、不算引擎缺口；表现层底座（中文文本、
+> y-sort、UI 原语）与内容层底座（多层瓦片、寻路）已补齐。
 
 ### 逐类对照
 
@@ -97,7 +98,7 @@ Niantu 是个人项目，做不到、也不打算做 Cocos/Unity 那种历史悠
 | 深度排序（y-sort） | ✅ | `YSort` 组件：同 `Layer` 内按脚底（`Position.Y + Size.H`）或自定义 `Key` 动态排序，平局按 `EntityId`（总序、确定）；未带组件的精灵保持历史 `(Layer, EntityId)` 序 |
 | 时间推进 | ✅ | tick 天然即时间，日历/季节是游戏侧系统 |
 | 数据驱动内容（作物/物品/配方） | 🟡 | JSON/codec/`IFileSystem` 基建在，缺"内容表"约定与样例 |
-| NPC 对话与日程 | 🟡 | 对话逻辑游戏侧；底座缺寻路（中文文本已补） |
+| NPC 对话与日程 | 🟡 | 对话逻辑游戏侧；底座已齐（中文文本 + `GridPathfinder` 寻路） |
 | 存档 | ✅ | 快照即完整模拟状态，恢复续跑同哈希；存档槽管理属宿主/游戏侧 |
 
 #### 2. 横版清版动作（双截龙2 / 恐龙时代 / 三国志）
@@ -144,7 +145,7 @@ Niantu 是个人项目，做不到、也不打算做 Cocos/Unity 那种历史悠
 | 种子化程序生成 | ✅ | `SimRng` + 快照；地牢生成写在首 tick 游戏系统里即进快照（场景层不带生成器，设计如此） |
 | 随机词缀物品 | ✅ | 游戏侧数据 + `SimRng` |
 | 怪物群 | ✅ | `SpatialHash` 宽相 + 性能预算 check |
-| 寻路 | ❌ | 无 A*/导航；整数网格确定性 A* 易写，但 Std2D 无此标准件 |
+| 寻路 | ✅ | `GridPathfinder` 确定性网格 A*（4/8 连通、8 向禁拐角、平局全序、可选预算；`TilemapLayers` 复合可走掩码） |
 | 掉落 | ✅ | 游戏侧 |
 | 物品提示 UI | 🟡 | 原语已补（9-slice/布局/hit-test/focus）；tooltip 是游戏侧组合用例 |
 
@@ -170,7 +171,7 @@ Niantu 是个人项目，做不到、也不打算做 Cocos/Unity 那种历史悠
 | 2 | **UI 框架** | 4/6 | ✅ 已销账（原语面：`NineSlice` 九宫拉伸、`UiLayout` 堆叠/网格/锚定、`UiInteraction` hit-test/焦点导航、`UiElement`/`UiFocus`；对话框/菜单/物品栏/tooltip 由游戏侧组合，例见 `examples/ui.scenario.json`） |
 | 3 | **深度排序（y-sort）** | 4/6 | ✅ 已销账（`YSort` 组件，按 Y 或自定义 key 动态排序；见 Std2D） |
 | 4 | **多层瓦片合成 + 逐瓦片碰撞语义** | 3/6 | ✅ 已销账（`TilemapLayers` 多层 + 逐层碰撞开关 + 复合 `AabbTilemap`；`TilemapRenderLayer` 一层一图集分层渲染；Tiled `ToTileLayers` 多层导入；"一层一 tileset" 判决见 design §9） |
-| 5 | **寻路（确定性 A*）** | 3/6 | 无 → Std2D 网格寻路标准件 |
+| 5 | **寻路（确定性 A*）** | 3/6 | ✅ 已销账（`GridPathfinder` 整数 A*：4/8 连通、8 向禁拐角、平局全序（f → h → y → x → 入队序）、可选展开预算；与 `TilemapLayers` 复合对接；"同地图同起终点 → 同路径"入确定性合同） |
 | 6 | **平台运动学原语** | 1/6 | 游戏侧已实证可行（小样 `niantu-games/Platformer`：one-way 碰撞 + 载人移动平台）；引擎原语降级为可选惯例件 |
 | 7 | **内容数据约定** | 3/6 | 基建在 → 游戏内容表模式（样例 + schema 约定） |
 | 8 | **音频格式面** | 2/6（次要） | 仅 WAV → OGG/MP3（VN 语音/BGM、RPG 音乐） |
@@ -186,7 +187,8 @@ Niantu 是个人项目，做不到、也不打算做 Cocos/Unity 那种历史悠
 
 ### 排期含义
 
-按"离目标游戏类型最近"排序：**①中文文本 ②UI 原语 ③y-sort 已补（`FontAtlas`/`TextLayout`、
-`NineSlice`/`UiLayout`/`UiInteraction`、`YSort`），再补 ④多层瓦片 ⑤寻路（解锁俯视模拟/ARPG
-完整体验）；⑥⑦⑧按需跟进。**
+按"离目标游戏类型最近"排序：**①中文文本 ②UI 原语 ③y-sort ④多层瓦片 ⑤寻路全部已补**
+（`FontAtlas`/`TextLayout`、`NineSlice`/`UiLayout`/`UiInteraction`、`YSort`、`TilemapLayers`/
+`TilemapRenderLayer`、`GridPathfinder`，见 [engine-gaps-plan.md](engine-gaps-plan.md)）；
+⑥平台运动学惯例件 ⑦内容数据约定 ⑧音频格式面按需跟进。**
 除此之外，六类游戏的骨架今天就能开写。

@@ -56,6 +56,19 @@ var draw = exports
 FrameExtractor.Extract(world, ViewportWidth, ViewportHeight, default, draw, textures, fonts);
 ```
 
+寻路用**确定性网格 A\***（同地图同起终点永远同路径，进确定性合同；整数代价，4/8 连通可选，
+8 向禁拐角切割）：
+
+```csharp
+var route = new List<(int X, int Y)>();
+if (GridPathfinder.FindPath(tiles, fromX, fromY, toX, toY, route, new GridPathOptions(AllowDiagonal: true)))
+{
+    // route 含起终点（格坐标）；每 tick 朝 route[1] 移动即是最小路径跟随。
+    // 重算恒定：寻路是纯函数，无预算超限（MaxExpansions）就不会跑飞。
+    // 自定义可走掩码走 bool[] 重载（index = y * width + x）。
+}
+```
+
 系统排序、快照格式、事件因果、查询语言等细节见 [docs/design.md](docs/design.md)。
 
 ## 快速开始：做 / 修 / 查一个游戏
@@ -449,7 +462,7 @@ dotnet src\Niantu.Cli.App\bin\Debug\net10.0\niantu.dll new-game my.asteroids --e
 | 库 | 你用它做什么 |
 | --- | --- |
 | `Niantu.Core` | `World` / `ISystem` / `TickContext` / `SimRng` / 事件——模拟骨架，你的系统只通过它读写 |
-| `Niantu.Std2D` | 2D 组件（`Position`/`Size`/`Sprite`/`Velocity`/`Camera`/`Animator`/`Text`/`TextureRef`/`Rotation`/`Flip`/`Tween*`）、碰撞（AABB/圆/瓦片 + 最小推出）、`SpatialHash`、`TilemapData`、`TilemapLayers`（多层瓦片 + 逐层碰撞开关）、`ParticleSystem`、`MovementSystem`/`AnimationSystem`/`TweenSystem` |
+| `Niantu.Std2D` | 2D 组件（`Position`/`Size`/`Sprite`/`Velocity`/`Camera`/`Animator`/`Text`/`TextureRef`/`Rotation`/`Flip`/`Tween*`）、碰撞（AABB/圆/瓦片 + 最小推出）、`SpatialHash`、`TilemapData`、`TilemapLayers`（多层瓦片 + 逐层碰撞开关）、`GridPathfinder`（确定性网格 A*）、`ParticleSystem`、`MovementSystem`/`AnimationSystem`/`TweenSystem` |
 | `Niantu.Assets` | 图像/纹理解码（PNG/JPEG/BMP/TGA/GIF/DDS/KTX……）、Tiled `.tmx` 地图导入 |
 | `Niantu.Input` | `ActionMap` 动作映射：键 / 手柄按钮 / 手柄轴 / 触摸区域 / 滑动手势 / 量化模拟轴 |
 | `Niantu.Games` | `IGame` / `GameCatalog` 注册——你的游戏在这里登记 |

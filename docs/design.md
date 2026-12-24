@@ -671,9 +671,10 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
    Tiled 多层导入（`Tilesets` 列表 + firstgid 归属 + 一层一素材绑定 + 混刷报错提示拆层 +
    `ToTileLayers`）。`TilemapData` 与快照格式 v1 逐字节不动（新增 codec 是增量，
    见 [compatibility.md](compatibility.md) §2）。
-2. **⑤ 确定性 A\* 寻路**（进行中）：`GridPathfinder` 纯函数——整数网格 A*、4/8 连通（8 向禁
-   拐角切割）、整数代价 10/14、平局裁决全确定（f → h → y → x → 入队序），与 `TilemapLayers`
-   碰撞合成对接；无状态不进快照，"同地图同起终点 → 同路径"入确定性合同。
+2. **⑤ 确定性 A\* 寻路**（✅ 已完成 2026-12-24）：`GridPathfinder` 纯函数——整数网格 A*、4/8 连通
+   （8 向禁拐角切割）、整数代价 10/14（Manhattan / Octile 启发式）、平局裁决全确定
+   （f → h → y → x → 入队序，严格全序）、`GridPathOptions` 8 向开关 + 展开预算，与
+   `TilemapLayers` 碰撞合成对接；无状态不进快照，"同地图同起终点 → 同路径"入确定性合同。
 
 ## 9. 设计决策记录（简版）
 
@@ -729,3 +730,13 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
     把工作目录设到 exe 旁（`SetCurrentDirectory(AppContext.BaseDirectory)`）——双击、快捷方式、
     任意 shell 启动都出画面。资产可解析性进游戏 selftest（每个 `TextureRef`、每个可显示字符
     有出处）。动因：真搬迁后 Vn 小样换工作目录启动黑窗（贴图留在引擎仓库 `textures/`）。
+17. **一层一 tileset**（2026-12-24，缺口④拍板）：多层瓦片的每层绑定**一张**图集；Tiled 单图多
+    tileset 按层归属（gid → firstgid 最大的 tileset），一层混刷多素材导出时报错提示拆层。
+    不做格子级 tileset 引用：Tiled 常规画法即"一层一素材"，byte「local id + 1」格子语义零改动、
+    图集查找 O(1)；真有"一层混多素材"刚需再升级，不冲突。实施见
+    [engine-gaps-plan.md](engine-gaps-plan.md)。
+18. **寻路是纯函数、平局全序**（2026-12-24，缺口⑤拍板）：`GridPathfinder` 整数 A*（直行 10 /
+    斜行 14，Manhattan / Octile 启发式，零浮点）；开放集优先级 f → h → y → x → 入队序**严格
+    全序**，路径不依赖堆实现与平台；8 向禁拐角切割；可选展开预算防大图跑飞。无状态不进快照，
+    "同地图 + 同起终点 → 同路径"是确定性合同的一部分。实施见
+    [engine-gaps-plan.md](engine-gaps-plan.md)。
