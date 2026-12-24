@@ -1730,24 +1730,24 @@ internal static class Program
         var tasksDir = Path.Combine(root, "tasks");
 
         var tasks = TaskSpec.Load(tasksDir);
-        AssertEqual(41, tasks.Count, "task count");
-        AssertEqual(13, tasks.Count(task => task.Kind == "answer"), "answer task count");
+        AssertEqual(46, tasks.Count, "task count");
+        AssertEqual(14, tasks.Count(task => task.Kind == "answer"), "answer task count");
         AssertEqual(3, tasks.Count(task => task.Kind == "session"), "session task count");
-        AssertEqual(23, tasks.Count(task => task.Game == "niantu.games.breakout" || task.Game == "niantu.games.sokoban"
-            || task.Game == "niantu.games.platformer"),
+        AssertEqual(28, tasks.Count(task => task.Game == "niantu.games.breakout" || task.Game == "niantu.games.sokoban"
+            || task.Game == "niantu.games.platformer" || task.Game == "niantu.games.vn"),
             "game-bound task count");
 
         var answers = TaskGrader.LoadAnswers(Path.Combine(tasksDir, "answers.sample.json"));
         var report = TaskGrader.Grade(tasks, answers);
-        AssertEqual(38, (int)report["passed"]!, "passed with sample answers");
+        AssertEqual(43, (int)report["passed"]!, "passed with sample answers");
         AssertEqual(3, (int)report["failed"]!, "the seeded bug tasks fail until fixed (by design)");
         AssertEqual(0, (int)report["unanswered"]!, "unanswered");
         Assert(!(bool)report["ok"]!, "suite is not ok while the bug tasks fail");
         AssertEqual("passed", TaskStatusById(report, "session-debug-ghost"), "session task grades the sample transcript");
 
         var blank = TaskGrader.Grade(tasks);
-        AssertEqual(16, (int)blank["unanswered"]!, "answer and session tasks are unanswered without answers");
-        AssertEqual(22, (int)blank["passed"]!, "behaviour tasks are graded without answers");
+        AssertEqual(17, (int)blank["unanswered"]!, "answer and session tasks are unanswered without answers");
+        AssertEqual(26, (int)blank["passed"]!, "behaviour tasks are graded without answers");
         AssertEqual(3, (int)blank["failed"]!, "the bug tasks still fail");
 
         var wrong = new Dictionary<string, JsonElement?>
@@ -1756,7 +1756,7 @@ internal static class Program
         };
         var wrongReport = TaskGrader.Grade(tasks, wrong);
         AssertEqual(4, (int)wrongReport["failed"]!, "wrong answer fails on top of the bug tasks");
-        AssertEqual(15, (int)wrongReport["unanswered"]!, "the rest stay unanswered");
+        AssertEqual(16, (int)wrongReport["unanswered"]!, "the rest stay unanswered");
 
         var badTranscript = new Dictionary<string, JsonElement?>
         {
@@ -2921,7 +2921,7 @@ internal static class Program
         var answers = TaskGrader.LoadAnswers(Path.Combine(tasksDir, "answers.sample.json"));
         var report = TaskGrader.Diagnose(tasks, answers, runs: 2);
         AssertEqual(true, (bool)report["ok"]!, "shipped bank is healthy");
-        AssertEqual(41, (int)report["tasks"]!, "bank size");
+        AssertEqual(46, (int)report["tasks"]!, "bank size");
         AssertEqual(0, ((List<object?>)report["flaky"]!).Count, "no flaky tasks");
         AssertEqual(0, ((List<object?>)report["liveness"]!).Count, "no dead checks");
         AssertEqual(0, ((List<object?>)report["duplicates"]!).Count, "no duplicate tasks");

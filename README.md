@@ -15,7 +15,7 @@ Niantu 是一个面向游戏开发者的 2D 游戏引擎（.NET 10 / C#），目
 - **随时问"为什么"**：按路径查状态、看事件因果链、按像素问"这里画的是谁"——不靠 print 猜；
 - **agent 可代劳**：CLI、JSON-RPC/MCP 调试服务是给机器的一等接口，AI agent 能自主走完"写游戏 → 复现 bug → 修复 → 验证"闭环。
 
-当前状态：v2.1.0，已可写完整 2D 游戏（内置 Demo / Breakout / Sokoban / 平台跳跃四款可玩示例）。
+当前状态：v2.1.0，已可写完整 2D 游戏（内置 Demo / Breakout / Sokoban / 平台跳跃 / 视觉小说五款可玩示例）。
 引擎的技术设计与路线图见 [docs/design.md](docs/design.md)。
 
 ## 写游戏的编程模型
@@ -280,11 +280,12 @@ dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- run --ticks 
   --input examples\inputs.json --events-in out\events.json --json
 dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- events out\events.json --type gem.spawned --json
 
-# 内置游戏：Breakout（动作）/ Sokoban（解谜）/ Platformer（平台跳跃，可变跳+单向移动平台），
-# --game 全链分发（run/replay/describe/eval/debug/play/observe）
+# 内置游戏：Breakout（动作）/ Sokoban（解谜）/ Platformer（平台跳跃，可变跳+单向移动平台）/
+# VN（视觉小说，打字机对话+选项分支+回看），--game 全链分发（run/replay/describe/eval/debug/play/observe）
 dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- run --game niantu.games.breakout --ticks 300 --seed 0 --json
 dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- describe --game niantu.games.sokoban --json
 dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- run --game niantu.games.platformer --ticks 600 --seed 0 --json
+dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- run --game niantu.games.vn --ticks 300 --shot out\vn.png --shot-scale 3 --json
 
 # 中文文本：atlas 图集字体（fonts/ 挂载），场景实体挂 Text + TextFont 即出中文
 dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- run --scenario examples\cjk.scenario.json `

@@ -133,9 +133,9 @@ Niantu 是个人项目，做不到、也不打算做 Cocos/Unity 那种历史悠
 | 需求 | 状态 | 说明 |
 | --- | --- | --- |
 | 中文文本排版 | ✅ | `FontAtlas` 图集字形 + `TextLayout`（CJK 断行含避头尾、多行、左/中/右对齐、tofu）+ `TextFont` 组件；宿主 `fonts/` 装载，生成器 `tools/font-atlas.ps1`，样例图集 `fonts/cjk-sample` |
-| 对话框/立绘/选项 | ✅/✅/🟡 | 立绘 = 纹理精灵；对话框/按钮 = `NineSlice` 面板 + 文本 + `UiElement` 组合（demo: `examples/ui.scenario.json`）；分支数据游戏侧 |
-| 回看（backlog） | 🟡 | 游戏侧逻辑 + 文本渲染支持 |
-| 存档点 | ✅ | 快照 |
+| 对话框/立绘/选项 | ✅/✅/✅ | 小样全链实证（`niantu.games.vn`）：`NineSlice` 对话框 + 纹理立绘 + `UiLayout`/`UiInteraction` 选项列；分支数据 = 游戏侧 `VnScript` |
+| 回看（backlog） | ✅ | 小样实证：`VnHistory` 六格环（快照状态）+ 呈现投影，Tab/backlog 动作开合 |
+| 存档点 | ✅ | 快照 + 小样钩子（节点 SavePoint 入场发 `savepoint` 事件并计数） |
 
 #### 6. 刷宝 ARPG（暗黑2）
 
@@ -156,7 +156,8 @@ Niantu 是个人项目，做不到、也不打算做 Cocos/Unity 那种历史悠
 | 样例 | 状态 | 实证 |
 | --- | --- | --- |
 | ③ 平台跳跃 | ✅ 小样完成（2026-12-23） | `niantu.games.platformer`（new-game 脚手架二次实战起手）：可变跳/瓦片碰撞/单向移动平台/巡逻怪/死亡因果链/宝石+终点旗。参考解 485 tick 速通全收集；冻结哈希 idle 600t `49f628000f397cde`、速通 500t `3b68128dd65bc276`；eval 题 5 个（物理 groundTruth/死亡链/电梯承载/写脚本/改关卡场景）；`niantu-play --game niantu.games.platformer` 真机可玩（Space/Z 跳） |
-| ①②④⑤⑥ | 待做 | 下一类小样按"离需求最近"或用户指定 |
+| ⑤ 视觉小说 | ✅ 小样完成（2026-12-24） | `niantu.games.vn`「星夜灯塔」：打字机对话/说话人标签/立绘/两处选项分支/四结局/回看环/存档点，全部引擎原语组合（NineSlice 对话框 + TextFont 排版 + UiLayout 选项列 + UiInteraction 焦点）。参考解速通「朋友」结局；冻结哈希 idle `d68d2746eacf0c90`、速通 `a35d8d8f94f7bf72`；eval 题 5 个（点按语义问答/打字机行为/选项导航行为/写脚本/改场景）；`niantu-play --game niantu.games.vn` 真机可玩（Enter 推进、方向键选选项、Tab 回看） |
+| ①②④⑥ | 待做 | 下一类小样按"离需求最近"或用户指定 |
 
 小样工程教训（实证所得，后续游戏照此避坑）：碰撞解算用**最近面推出**（按速度方向推出会挤穿墙）；
 移动平台必须**单向碰撞**（下方跳穿、顶面承载）且不得压住起跳窗口；上层平台不得完全罩住目标平台。

@@ -1,0 +1,17 @@
+{
+  "id": "answer-vn-tap-lines",
+  "kind": "answer",
+  "game": "niantu.games.vn",
+  "prompt": "问答题（视觉小说「星夜灯塔」）：seed 0，tick 1 按下 confirm、tick 3 松开，然后 tick 20 按下 confirm、tick 22 松开。到 tick 30 时 state 实体的 VnState.Line 字段是多少？提交一个整数。提示：点按语义见 VnInputSystem——一次点按先把打字机补完（Reveal = 行长）而不翻行，再次点按才翻到下一行；节点入场效果在 tick 1 执行。",
+  "seed": 0,
+  "untilTick": 30,
+  "inputs": [
+    { "tick": 1, "action": "confirm", "down": true },
+    { "tick": 3, "action": "confirm", "down": false },
+    { "tick": 20, "action": "confirm", "down": true },
+    { "tick": 22, "action": "confirm", "down": false }
+  ],
+  "checks": [
+    { "type": "query", "path": "state.VnState.Line", "expect": 1 }
+  ]
+}
