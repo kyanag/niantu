@@ -88,8 +88,6 @@ internal static class Program
             ("registry: explicit game shadows its built-in twin", GameRegistryTwinShadowing),
             ("registry: first resolve freezes registration", GameRegistryFreezing),
             ("host libraries never reference built-in games", HostLibrariesCarryNoBuiltins),
-            ("platformer: frozen hashes, the authored solve and the death chain", PlatformerSolve),
-            ("vn: frozen hashes, the authored route and the backlog ring", VnSolve),
             ("eval: bank diagnose finds flaky tasks, dead checks and duplicates", EvalBankDiagnose),
             ("textures: dds and ktx compressed containers decode", CompressedTextureDecode),
             ("rendering: occlusion culling preserves pixels and reports Occluded", OcclusionCulling),
@@ -1778,24 +1776,23 @@ internal static class Program
         var tasksDir = Path.Combine(root, "tasks");
 
         var tasks = TaskSpec.Load(tasksDir);
-        AssertEqual(46, tasks.Count, "task count");
-        AssertEqual(14, tasks.Count(task => task.Kind == "answer"), "answer task count");
+        AssertEqual(36, tasks.Count, "task count");
+        AssertEqual(12, tasks.Count(task => task.Kind == "answer"), "answer task count");
         AssertEqual(3, tasks.Count(task => task.Kind == "session"), "session task count");
-        AssertEqual(28, tasks.Count(task => task.Game == "niantu.games.breakout" || task.Game == "niantu.games.sokoban"
-            || task.Game == "niantu.games.platformer" || task.Game == "niantu.games.vn"),
+        AssertEqual(18, tasks.Count(task => task.Game == "niantu.games.breakout" || task.Game == "niantu.games.sokoban"),
             "game-bound task count");
 
         var answers = TaskGrader.LoadAnswers(Path.Combine(tasksDir, "answers.sample.json"));
         var report = TaskGrader.Grade(tasks, answers);
-        AssertEqual(43, (int)report["passed"]!, "passed with sample answers");
+        AssertEqual(33, (int)report["passed"]!, "passed with sample answers");
         AssertEqual(3, (int)report["failed"]!, "the seeded bug tasks fail until fixed (by design)");
         AssertEqual(0, (int)report["unanswered"]!, "unanswered");
         Assert(!(bool)report["ok"]!, "suite is not ok while the bug tasks fail");
         AssertEqual("passed", TaskStatusById(report, "session-debug-ghost"), "session task grades the sample transcript");
 
         var blank = TaskGrader.Grade(tasks);
-        AssertEqual(17, (int)blank["unanswered"]!, "answer and session tasks are unanswered without answers");
-        AssertEqual(26, (int)blank["passed"]!, "behaviour tasks are graded without answers");
+        AssertEqual(15, (int)blank["unanswered"]!, "answer and session tasks are unanswered without answers");
+        AssertEqual(18, (int)blank["passed"]!, "behaviour tasks are graded without answers");
         AssertEqual(3, (int)blank["failed"]!, "the bug tasks still fail");
 
         var wrong = new Dictionary<string, JsonElement?>
@@ -1804,7 +1801,7 @@ internal static class Program
         };
         var wrongReport = TaskGrader.Grade(tasks, wrong);
         AssertEqual(4, (int)wrongReport["failed"]!, "wrong answer fails on top of the bug tasks");
-        AssertEqual(16, (int)wrongReport["unanswered"]!, "the rest stay unanswered");
+        AssertEqual(14, (int)wrongReport["unanswered"]!, "the rest stay unanswered");
 
         var badTranscript = new Dictionary<string, JsonElement?>
         {
@@ -2725,155 +2722,6 @@ internal static class Program
         }
     }
 
-    private static void PlatformerSolve()
-    {
-        // The mini platformer (scope.md target type): deterministic physics,
-        // and the authored speedrun really solves it (all gems + the flag).
-        var platformer = GameCatalog.Find("niantu.games.platformer");
-
-        var idleWorld = platformer.CreateWorld();
-        platformer.Populate(idleWorld);
-        var idleSession = new HeadlessSession(
-            idleWorld, platformer.CreateSchedule(), new InputScript(), startTick: 0, seed: 0);
-        var idleResult = idleSession.Run(new RunOptions { UntilTick = 600 });
-        AssertEqual("49f628000f397cde", idleResult.FinalHash, "platformer idle determinism");
-
-        // The reference solution lives with the eval fixtures.
-        var root = FindRepoRoot();
-        if (root is null) throw new TestSkippedException("repository root not found");
-        var script = InputScript.FromJson(
-            File.ReadAllText(Path.Combine(root, "tasks", "fixtures", "creative-script-platformer.inputs.json")),
-            "fixture");
-
-        var solveWorld = platformer.CreateWorld();
-        platformer.Populate(solveWorld);
-        var solveSession = new HeadlessSession(
-            solveWorld, platformer.CreateSchedule(), script, startTick: 0, seed: 0);
-        var solveResult = solveSession.Run(new RunOptions { UntilTick = 500 });
-        AssertEqual("3b68128dd65bc276", solveResult.FinalHash, "platformer solve determinism");
-        var solveSummary = platformer.Summary(solveWorld);
-        AssertEqual(3, (int)solveSummary["score"]!, "all three gems collected");
-        AssertEqual(1, (int)solveSummary["solved"]!, "flag reached");
-
-        // Walking into the spike dies with the standard causal chain.
-        var walk = new InputScript();
-        walk.Events.Add(new InputEvent { Tick = 1, Action = "move.right", Down = true });
-        var deathWorld = platformer.CreateWorld();
-        platformer.Populate(deathWorld);
-        var deathSession = new HeadlessSession(
-            deathWorld, platformer.CreateSchedule(), walk, startTick: 0, seed: 0);
-        deathSession.Run(new RunOptions { UntilTick = 40 });
-        var chain = deathSession.Events.Events
-            .Where(e => e.Type is "contact" or "damage" or "died")
-            .Select(e => e.Type)
-            .ToArray();
-        AssertEqual("contact/damage/died", string.Join("/", chain), "spike death chain");
-
-        // The real-time window must be able to jump with the default map.
-        Assert(
-            Niantu.Input.ActionMap.Default().Bindings.Values.Contains("jump"),
-            "default action map binds jump");
-    }
-
-    private static void VnSolve()
-    {
-        // "星夜灯塔" (scope.md target type): typewriter dialog, choice points,
-        // the backlog ring, save points and four endings -- deterministic.
-        var vn = GameCatalog.Find("niantu.games.vn");
-
-        // Every VN string needs a glyph (charset drift guard).
-        var textures = new TextureStore();
-        var fonts = new FontStore();
-        FontLoader.LoadDir("fonts", fonts, textures);
-        var atlas = fonts.TryGet("cjk-sample")!;
-        var vnTexts = new List<string> { "结局：" };
-        foreach (var node in Niantu.Games.VisualNovel.VnScript.Nodes)
-        {
-            vnTexts.Add(node.Speaker);
-            vnTexts.AddRange(node.Lines);
-            if (node.Ending is not null) vnTexts.Add(node.Ending);
-            if (node.Choices is not null)
-                foreach (var choice in node.Choices) vnTexts.Add(choice.Label);
-        }
-
-        foreach (var text in vnTexts)
-            foreach (var ch in text)
-                Assert(atlas.Find(ch) is not null, $"sample atlas covers U+{(int)ch:X4} ('{ch}')");
-
-        // Idle: the typewriter settles on the first line and nothing moves.
-        var idleWorld = vn.CreateWorld();
-        vn.Populate(idleWorld);
-        var idleSession = new HeadlessSession(
-            idleWorld, vn.CreateSchedule(), new InputScript(), startTick: 0, seed: 0);
-        var idleResult = idleSession.Run(new RunOptions { UntilTick = 300 });
-        AssertEqual("d68d2746eacf0c90", idleResult.FinalHash, "vn idle determinism");
-        AssertEqual(1, (int)vn.Summary(idleWorld)["savepoints"]!, "the intro is a save point");
-
-        // The authored route (friend ending) lives with the eval fixtures.
-        var root = FindRepoRoot();
-        if (root is null) throw new TestSkippedException("repository root not found");
-        var script = InputScript.FromJson(
-            File.ReadAllText(Path.Combine(root, "tasks", "fixtures", "creative-script-vn.inputs.json")),
-            "fixture");
-
-        var solveWorld = vn.CreateWorld();
-        vn.Populate(solveWorld);
-        var solveSession = new HeadlessSession(
-            solveWorld, vn.CreateSchedule(), script, startTick: 0, seed: 0);
-        var solveResult = solveSession.Run(new RunOptions { UntilTick = 500 });
-        AssertEqual("a35d8d8f94f7bf72", solveResult.FinalHash, "vn solve determinism");
-        var solveSummary = vn.Summary(solveWorld);
-        AssertEqual("朋友", (string)solveSummary["ending"]!, "friend ending reached");
-        AssertEqual(
-            Niantu.Games.VisualNovel.VnScript.EndingFriend, (int)solveSummary["node"]!,
-            "the route ends on the friend node");
-        AssertEqual(1, (int)solveSummary["savepoints"]!, "only the intro save point on this route");
-
-        // The stargazing route hits both save points and a different ending,
-        // and the backlog ring keeps the last lines newest first.
-        var stargaze = new InputScript();
-        void Tap(int tick, string action)
-        {
-            stargaze.Events.Add(new InputEvent { Tick = tick, Action = action, Down = true });
-            stargaze.Events.Add(new InputEvent { Tick = tick + 2, Action = action, Down = false });
-        }
-
-        Tap(20, "confirm");
-        Tap(40, "confirm");
-        Tap(60, "confirm");
-        Tap(80, "confirm");   // node 1 done -> choices (focus on 看星星)
-        Tap(100, "confirm");  // -> node 2 (save point)
-        Tap(120, "confirm");
-        Tap(140, "confirm");  // -> node 4 (ending 流星)
-
-        var starWorld = vn.CreateWorld();
-        vn.Populate(starWorld);
-        var starSession = new HeadlessSession(
-            starWorld, vn.CreateSchedule(), stargaze, startTick: 0, seed: 0);
-        starSession.Run(new RunOptions { UntilTick = 300 });
-        var starSummary = vn.Summary(starWorld);
-        AssertEqual("流星", (string)starSummary["ending"]!, "meteor ending reached");
-        AssertEqual(2, (int)starSummary["savepoints"]!, "both save points visited");
-
-        var history = starWorld.Get<Niantu.Games.VisualNovel.VnHistory>(
-            starWorld.FindByName("history"));
-        AssertEqual("旁白：你闭上眼，静静看着星星。", history.L1, "backlog keeps the newest line");
-        AssertEqual("小月：流星划过夜空。", history.L2, "backlog keeps the previous line");
-
-        // Choice taps record their pick in the event log.
-        Assert(
-            starSession.Events.Events.Any(e => e.Type == "choice.picked"),
-            "choice picks are in the event log");
-
-        // The real-time window must be able to play: every declared action is
-        // bound by the default map.
-        var map = Niantu.Input.ActionMap.Default();
-        foreach (var action in vn.Actions)
-            Assert(
-                map.Bindings.Values.Contains(action) || map.Buttons.Values.Contains(action),
-                $"default action map binds {action}");
-    }
-
     private sealed class StubGame : IGame
     {
         public StubGame(string id) => Id = id;
@@ -3000,12 +2848,13 @@ internal static class Program
 
     private static void GameCatalogAndGames()
     {
-        // Registry: five built-in games, the demo stays the default.
-        AssertEqual(5, GameCatalog.All.Count, "built-in games");
+        // Registry: three built-in games, the demo stays the default. The two
+        // relocated samples (platformer / vn) live outside the repo now
+        // (docs/migration-plan.md §8); their behavior is covered by the
+        // niantu-games verification line, not here.
+        AssertEqual(3, GameCatalog.All.Count, "built-in games");
         AssertEqual("niantu.demo.slimes", GameCatalog.Default.Id, "default game");
         AssertEqual("niantu.games.breakout", GameCatalog.Find("niantu.games.breakout").Id, "breakout registered");
-        AssertEqual("niantu.games.platformer", GameCatalog.Find("niantu.games.platformer").Id, "platformer registered");
-        AssertEqual("niantu.games.vn", GameCatalog.Find("niantu.games.vn").Id, "vn registered");
         AssertThrows<KeyNotFoundException>(() => GameCatalog.Find("no.such.game"));
 
         // Breakout: a no-input run is deterministic and plays by itself.
@@ -3070,7 +2919,7 @@ internal static class Program
         var describe = RunCli("describe", "--game", "niantu.games.sokoban", "--json");
         var describeJson = JsonDocument.Parse(describe.StdOut).RootElement;
         AssertEqual("niantu.games.sokoban", describeJson.GetProperty("game").GetString(), "describe follows --game");
-        AssertEqual(5, describeJson.GetProperty("games").GetArrayLength(), "describe lists every game");
+        AssertEqual(3, describeJson.GetProperty("games").GetArrayLength(), "describe lists every game");
 
         // Eval tasks bind to a game and reject unknown ones at load time.
         var task = TaskSpec.FromJson(
@@ -3093,7 +2942,7 @@ internal static class Program
         var answers = TaskGrader.LoadAnswers(Path.Combine(tasksDir, "answers.sample.json"));
         var report = TaskGrader.Diagnose(tasks, answers, runs: 2);
         AssertEqual(true, (bool)report["ok"]!, "shipped bank is healthy");
-        AssertEqual(46, (int)report["tasks"]!, "bank size");
+        AssertEqual(36, (int)report["tasks"]!, "bank size");
         AssertEqual(0, ((List<object?>)report["flaky"]!).Count, "no flaky tasks");
         AssertEqual(0, ((List<object?>)report["liveness"]!).Count, "no dead checks");
         AssertEqual(0, ((List<object?>)report["duplicates"]!).Count, "no duplicate tasks");

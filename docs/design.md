@@ -13,7 +13,7 @@
 > 已实现且通过测试：固定步长 tick、World/ECS、组件 schema（**Roslyn source generator 生成**）、
 > 确定性 RNG、JSON 快照与 FNV-1a 状态哈希（规范字节有冻结测试）、输入脚本回放、watch 停止条件、
 > `--get` 路径查询、事件因果链（`why-died`）、不可变 draw list、软件参考渲染器（PNG + 实体 ID buffer）、
-> `run` / `replay` / `events` / `describe` / `eval` / `new-game` / `observe` 七个 CLI 命令、四个内置游戏（demo / Breakout / Sokoban / Platformer）和 66 个自测。
+> `run` / `replay` / `events` / `describe` / `eval` / `new-game` / `observe` 七个 CLI 命令、三个内置游戏（demo / Breakout / Sokoban；平台跳跃 / VN 小样已真搬迁出仓库，见 §8.2 第 4 条）和 82 个自测。
 > M2：SDL3 窗口 + 键盘/手柄动作映射（`ActionMap`）+ 固定 tick 循环（`TickClock`）+ 窗口宿主
 > `niantu-play`（实时输入按生效 tick 录制为回放文件，`niantu replay` 校验同哈希）+
 > `Sdl3Renderer` 消费同一 draw list 并与 `SoftwareRenderer` 帧级对齐（读回像素断言）；
@@ -609,10 +609,10 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
 - 结论：绑定选择放在 `Niantu.Platform.SDL3` 一个可替换适配器后面；先做 AOT + 窗口/输入/音频/渲染尖刺，
   再决定固定版本。当前 Core 完全不依赖 SDL。
 
-### 8.2 交付形态迁移（B 派路线，2026-12-23 决策，执行中）
+### 8.2 交付形态迁移（B 派路线，2026-12-23 决策，2026-12-24 全部完成）
 
 > 决策依据见 §2 末条与 §9 第 9 条。目标：在引擎仓库**外**新建项目、引用 Niantu 库开发游戏，
-> 享受同一套 CLI / 调试协议 / 评测的"做 / 修 / 查"。实施切片与执行顺序（2 → 3 → 1）
+> 享受同一套 CLI / 调试协议 / 评测的"做 / 修 / 查"。实施切片与执行顺序（2 → 3 → 1 → 真搬迁）
 > 见 [migration-plan.md](migration-plan.md)。
 
 1. **打包**：`Niantu.Abstractions` / `Niantu.Core` / `Niantu.Std2D` / `Niantu.CodeGen` /
@@ -637,6 +637,12 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
    `Program.cs`（显式注册入口范式）+ 三件套 + `.gitignore`，即开即用；CI `External game scaffold`
    步骤锁住生成项目的 build / run 确定性 / describe 优先级，见
    [migration-plan.md](migration-plan.md) §5）**
+4. **两个小样真搬迁**：平台跳跃 / 星夜灯塔 VN 从 `src/Niantu.Games` 迁出成仓库外游戏
+   （`F:\projects\niantu-games`），副本成为唯一真身；行为覆盖迁去外部项目各自的验收线
+   （`verify.ps1` 冻结基线 + 题库 + `selftest`），引擎侧只留引擎语义测试。
+   **（✅ 已完成 2026-12-24：内置数组 5→3、题库 46→36（10 题随游戏走）、四个 C# 行为基线
+   哈希逐字节迁入 verify 冻结表（零漂移证明）+ 新题 `behavior-vn-stargaze-route` +
+   `selftest` 自检 verb，实施记录见 [migration-plan.md](migration-plan.md) §8）**
 
 **验收**：在引擎仓库外新建项目 → 引用 Niantu 库 → 写组件/系统/`IGame` → 用同一套
 `run`/`replay`/`events`/`describe`/`eval` 与 `niantu-debug` 走完"做 / 修 / 查"全流程，
@@ -645,7 +651,9 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
 > 第 2 件事已按此验收线在 `examples/external/` 整线走通（2026-12-24）；第 3 件事的生成项目同样走通
 > （2026-12-24，CI 锁住）；两个小样的仓库外副本再整线走一遍（2026-12-24，`F:\projects\niantu-games`
 > verify.ps1 16/16，哈希与内置原版逐字节对拍全同）；打包一件同样走通（2026-12-24：包引用生成项目
-> run/replay/debug 冒烟 + 双引用形态同哈希 `b47f721b2f73d334`）。
+> run/replay/debug 冒烟 + 双引用形态同哈希 `b47f721b2f73d334`）；真搬迁后两个小样以**唯一真身**
+> 复走整线（2026-12-24，`niantu-games` verify.ps1 38/38：selftest + 冻结基线（四个 C# 基线
+> 逐字节迁移）+ 题库 5/5 + 6/6 + replay + debug）。
 
 ## 9. 设计决策记录（简版）
 
@@ -679,6 +687,8 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
     语义：外部版可与内置孪生同 Id 共存，显式版胜出（表中只留显式版）；显式-显式、内置-内置重复
     仍 fail fast（"重复 Id fail fast" 收窄为同区内）。真搬出时 Id 跟随游戏、内置行同笔删除，
     此规则休眠。实施切片见 [migration-plan.md](migration-plan.md)。
+    **（2026-12-24 真搬迁收口：平台跳跃 / VN 的内置孪生已删，遮蔽规则对两款游戏已休眠；
+    规则保留——外部游戏仍可遮蔽其余内置孪生，测试 `GameRegistryTwinShadowing` 锁语义。）**
 14. **NuGet 包面拆包、门面留名、统一 0.1.0**（2026-12-24）：宿主入口库（`Niantu.Cli` /
     `Niantu.Debug` / `Niantu.Play` / `Niantu.Eval`）**不拖内置游戏**——`GameCatalog` 门面
     下沉 `Niantu.GameApi`（外部作者看到的公共面零改动），内置数组改名 `Builtins.Games`
@@ -687,3 +697,9 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
     `Niantu.Tool`）。版本全家桶统一 **0.1.0** 起（SemVer 0.x，1.0.0 = 面稳后再锁）；
     「快照格式 v1」（`Snapshot.Version = 1` 的形状 + 确定性与哈希合同 + 回放格式）独立成
     契约 + 守门测试，不跟包版本走。实施切片见 [migration-plan.md](migration-plan.md) §7。
+15. **游戏行为覆盖随游戏走**（2026-12-24，真搬迁拍板）：引擎 CI 看不见仓库外项目，游戏行为的
+    回归覆盖由**游戏自己的验收线**承担（`verify.ps1` 冻结基线 + 题库子集 + `selftest` 自检）；
+    引擎侧测试只留引擎语义（注册表、确定性合同、包面纯净、宿主纯度）。C# 行为测试的断言按性质
+    分流：行为语义进题库（behavior 题带固定输入即回归测试）、参考解性质进冻结哈希（逐字节
+    覆盖一切 outcome）、字库/可玩性进 selftest。创意题 checks 是题面下限，不为回归加码。
+    实施切片见 [migration-plan.md](migration-plan.md) §8。

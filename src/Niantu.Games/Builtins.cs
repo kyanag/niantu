@@ -15,7 +15,5 @@ public static class Builtins
         new DemoGameDescriptor(),
         new Breakout.BreakoutGame(),
         new Sokoban.SokobanGame(),
-        new Platformer.PlatformerGame(),
-        new VisualNovel.VnGame(),
     };
 }

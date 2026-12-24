@@ -1,10 +1,10 @@
 # 交付形态迁移实施计划（B 派路线）
 
-> 状态：迁移三件事**全部完成**（2026-12-24）——第 2 件事（§3 切片 1-5）、第 3 件事（§5）、
-> 第 1 件事（§7，含 §6 前置验证）。`Niantu.*` 0.1.0 全家桶可 pack / 还原，外部模板默认
-> `PackageReference`，「快照格式 v1」冻结于 [compatibility.md](compatibility.md)。
-> 顺序：**2 → 3 → 1**——外部游戏注册 → 仓库外脚手架 → NuGet 打包。本文详拆第 2 / 3 两件事，第 1 件只留接口位。
-> 顺序：**2 → 3 → 1**——外部游戏注册 → 仓库外脚手架 → NuGet 打包。本文详拆第 2 件事，第 3/1 件只留接口位。
+> 状态：迁移四件事**全部完成**（2026-12-24）——第 2 件事（§3 切片 1-5）、第 3 件事（§5）、
+> 第 1 件事（§7，含 §6 前置验证）、两个小样真搬迁（§8）。`Niantu.*` 0.1.0 全家桶可 pack / 还原，
+> 外部模板默认 `PackageReference`，「快照格式 v1」冻结于 [compatibility.md](compatibility.md)；
+> 平台跳跃 / VN 真身在 `F:\projects\niantu-games`（内置数组 5→3，题库 46→36）。
+> 顺序：**2 → 3 → 1 → 真搬迁**——外部游戏注册 → 仓库外脚手架 → NuGet 打包 → 两个小样迁出。
 > 选型（2026-12-24）：注册机制定**宿主入口显式注册 API**；不用运行时反射扫描，source generator 留作后补（理由见 §2）。
 
 ## 0. 为什么是这个顺序
@@ -302,3 +302,67 @@ pack → 生成 → 还原构建 → 双跑同哈希 → 纯净断言（输出�
 - **验收**：§8.2 验收线在**生成的项目**上走通（CI：build + run 确定性 + describe；本地复走一次
   replay / debug 主线）；全仓回归全绿，`behavior-hash-lock.json` 逐字节不动。
 - **完成定义**：`niantu new-game` 出的骨架即开即用；第 3 件事销账，剩第 1 件事（NuGet 打包）。
+
+## 8. 切片拆解（第 4 件事：两个小样真搬迁）
+
+> 目的：§6 只是「外部副本验证」——内置原版照常随发行，仓库外是复刻件；本件事把副本变成
+> **唯一真身**：`src/Niantu.Games/{Platformer,VisualNovel}` 删码减行、题库随游戏走，引擎
+> 仓库只留引擎语义。搬迁后「显式注册覆盖内置孪生」（§6 切片 A0）对这两款游戏自消——
+> 同名内置孪生不复存在，注册一行不改（Id 跟随游戏走）。
+>
+> 测试归属（2026-12-24 拍板）：**行为覆盖迁去外部项目**——引擎 CI 看不见仓库外项目，游戏
+> 行为覆盖由游戏自己的验收线承担（各自 `verify.ps1` + 题库子集为载体）；引擎侧只留引擎语义
+> 的测试（注册表、确定性合同、包面纯净等）。
+
+### 切片 A：外部侧覆盖承接（先承接，后删源头）
+
+- **改什么**（仓库外 `F:\projects\niantu-games\`，先行保证覆盖不丢）：
+  - 题库补覆盖（补引擎 C# 测试独有面）：新题 `behavior-vn-stargaze-route`（观星路线 →
+    「流星」结局 + 双存档点 + 回看环 L1/L2 新者在前）。参考解性质（全收集 + 通关旗 /
+    朋友结局节点 / 精确存档点数）**不**加进创意题 checks——那是题面下限，改 checks 即改
+    题面语义——由下方冻结基线逐字节承接。
+  - `selftest` 自检 verb（游戏拥有 main() 的扩展点示范）：两游戏 `Program.cs` 在
+    `CliHost.Run` 前拦 `selftest`——动作映射覆盖 declared actions（可玩性守门）；VN 另查
+    字库覆盖（`VnScript` 每个字符都有字形，样例图集防缺字）。Vn 项目自带 `fonts/cjk-sample`
+    （宿主从 CWD `fonts/` 载字库，游戏资产随游戏走）。verify.ps1 加 selftest 步骤。
+  - verify.ps1 语义升级：内置孪生消失后，「双宿主逐字节对拍」改为**冻结基线回归锁**——
+    各 case 的 `finalHash` 冻结进脚本，run 与 debug continue 双路对基线。基线含 C# 侧四值
+    原样迁移（平台跳跃 idle 600/seed0 `49f628000f397cde`、速通 500/seed0 `3b68128dd65bc276`；
+    星夜灯塔 idle 300/seed0 `d68d2746eacf0c90`、速通 500/seed0 `a35d8d8f94f7bf72`）——
+    搬迁零漂移的证明。
+- **验收**：verify.ps1 全绿（selftest + 冻结基线 + 题库子集全过（5/5 + 6/6）+ replay +
+  debug 主线）；四个基线与引擎侧 C# 测试逐字节同。
+
+### 切片 B：引擎侧摘除
+
+- **改什么**（仓库内）：删 `src/Niantu.Games/{Platformer,VisualNovel}`；`Builtins.Games`
+  5 → 3（demo / Breakout / Sokoban，注释同步）；`tasks/` 删两游戏 10 题 + 2 场景
+  （`creative-platformer.json(.base)` / `creative-vn.json`）+ 2 份参考解 fixture
+  （`creative-script-{platformer,vn}.inputs.json`）+ `answers.sample.json` 删 2 条答案；
+  tests 删 `PlatformerSolve` / `VnSolve` 两例，计数断言对齐（EvalSuite 46→36、43→33 等，
+  EvalBankDiagnose 46→36，GameCatalogAndGames 5→3）；`GameRegistryTwinShadowing` 不动
+  （StubGame 自含，语义对剩余内置孪生仍成立）；文档（README / scope.md /
+  device-checklist.md）与 CI 注释同步。
+- **验收**：`dotnet build Niantu.slnx` 0 警告 0 错误、tests 82/82、`eval tasks` 33/36
+  （3 FAIL = 故意留 bug 的 `behavior-fix-*`）、`behavior-hash-lock.json` 逐字节不动。
+
+### 切片 C：整线复验收口
+
+- **改什么**：回归全家桶复跑（仓库内）+ verify.ps1 复跑（仓库外）+ 文档销账（本文状态行、
+  [design.md](design.md) §8.2 第 4 件事 + §9 决策记录）。
+- **验收**：两侧全绿；`niantu` / `niantu-play` / `niantu-debug` 的游戏表只剩 3 个内置，
+  两个小样只在 `niantu-games` 出现。
+- **完成定义**：副本成为唯一真身，行为覆盖由外部验收线（verify + 题库）承担——迁移四件事
+  （2 → 3 → 1 → 真搬迁）全部完成。
+
+**执行结果（2026-12-24，单提交收口）**：
+- 切片 A：`niantu-games` verify.ps1 改冻结基线语义后 **38/38 全绿**——四个 C# 基线
+  （platformer idle `49f628000f397cde` / solve `3b68128dd65bc276`；vn idle `d68d2746eacf0c90` /
+  solve `a35d8d8f94f7bf72`）**逐字节重现**（零漂移证明）；新题 `behavior-vn-stargaze-route`
+  补观星路线覆盖；`selftest` 双绿（动作映射 + VN 字库 0 缺字，Vn 自带 `fonts/cjk-sample`）。
+  计划微调一处：参考解性质不加进创意题 checks（那是题面下限），由冻结基线承接。
+- 切片 B：`Builtins.Games` 5→3、题库 46→36（10 题 + 2 场景 + 2 参考解随游戏走）、
+  tests 84→82（`PlatformerSolve`/`VnSolve` 覆盖由外部验收线承接）。`GameRegistryTwinShadowing`
+  不动（StubGame 自含，语义对剩余内置孪生仍成立）。
+- 切片 C：回归全家桶全绿（build 0 警告 0 错误、tests 82/82、eval 33/36——3 FAIL = 故意留 bug 的
+  `behavior-fix-*`、`behavior-hash-lock.json` 逐字节不动）。

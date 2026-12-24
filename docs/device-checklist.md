@@ -31,19 +31,21 @@ niantu-play --audio-check
 无爆音/无静音段。CI 无声卡环境跑同一路径只验命令追踪（Music/Played/Misses 计数），
 **听感**只能真机确认。
 
-## 3. 真机游玩（三游戏）
+## 3. 真机游玩（内置三游戏）
 
 ```
 niantu-play --game niantu.demo.slimes
 niantu-play --game niantu.games.breakout
 niantu-play --game niantu.games.sokoban
-niantu-play --game niantu.games.platformer
 ```
 
-判据：四个游戏均可玩（键鼠操作与设计一致）、`niantu-play --game <id> --ticks 10 --headless --json`
+平台跳跃与 VN「星夜灯塔」两个小样已迁出仓库（docs/migration-plan.md §8），用各自的 exe 真机验
+（`F:\projects\niantu-games\{Platformer,Vn}\bin\Debug\net10.0\*.exe play`）。
+
+判据：三个内置游戏均可玩（键鼠操作与设计一致）、`niantu-play --game <id> --ticks 10 --headless --json`
 的 finalHash 与 CI 断言一致（同哈希合同延伸到真机窗口）。
 
-键位（默认 `ActionMap`）：方向键/WASD 走、**Space/Z 跳**（手柄 A）、手柄十字键与左摇杆移动。
+键位（默认 `ActionMap`）：方向键/WASD 走、**Space/Z 跳**（手柄 A；平台跳跃小样实证）、手柄十字键与左摇杆移动。
 
 ## 4. 触控/笔真玩（可选加验）
 

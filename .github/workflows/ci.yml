@@ -28,7 +28,7 @@ jobs:
       - name: Build
         run: dotnet build Niantu.slnx -v m
 
-      - name: Test (84 self-tests; SDL cases skip without a display)
+      - name: Test (82 self-tests; SDL cases skip without a display)
         run: dotnet run --project tests/Niantu.Tests/Niantu.Tests.csproj --no-build
 
       # behavior-fix-* deliberately keep their bugs (they are fix-the-bug

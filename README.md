@@ -183,7 +183,7 @@ watch 条件（`entity.Component.field <op> number`，可用 `&&` 合取）逐 t
 & $niantu eval tasks --answers tasks\answers.sample.json --json
 ```
 
-跑自带评测任务集（answer/behavior/session 三类，机器可判分）。实测要点：41 个任务 38 过 3 挂——
+跑自带评测任务集（answer/behavior/session 三类，机器可判分）。实测要点：36 个任务 33 过 3 挂——
 挂的 3 个 `behavior-fix-*` 是**故意留 bug 的修复题**，修复前 FAIL 即题面；修完重跑 `niantu eval`
 对应任务变绿就是完整闭环。退出码：全过 0，否则 1。
 
@@ -280,12 +280,11 @@ dotnet run --project src\Niantu.Cli.App\Niantu.Cli.csproj --no-build -- run --ti
   --input examples\inputs.json --events-in out\events.json --json
 dotnet run --project src\Niantu.Cli.App\Niantu.Cli.csproj --no-build -- events out\events.json --type gem.spawned --json
 
-# 内置游戏：Breakout（动作）/ Sokoban（解谜）/ Platformer（平台跳跃，可变跳+单向移动平台）/
-# VN（视觉小说，打字机对话+选项分支+回看），--game 全链分发（run/replay/describe/eval/debug/play/observe）
+# 内置游戏：Breakout（动作）/ Sokoban（解谜）——demo 为默认；--game 全链分发
+# （run/replay/describe/eval/debug/play/observe）。平台跳跃与 VN「星夜灯塔」两个小样已
+# 真搬迁出仓库（docs/migration-plan.md §8），真身在 F:\projects\niantu-games\（各自 exe 自注册）
 dotnet run --project src\Niantu.Cli.App\Niantu.Cli.csproj --no-build -- run --game niantu.games.breakout --ticks 300 --seed 0 --json
 dotnet run --project src\Niantu.Cli.App\Niantu.Cli.csproj --no-build -- describe --game niantu.games.sokoban --json
-dotnet run --project src\Niantu.Cli.App\Niantu.Cli.csproj --no-build -- run --game niantu.games.platformer --ticks 600 --seed 0 --json
-dotnet run --project src\Niantu.Cli.App\Niantu.Cli.csproj --no-build -- run --game niantu.games.vn --ticks 300 --shot out\vn.png --shot-scale 3 --json
 
 # 中文文本：atlas 图集字体（fonts/ 挂载），场景实体挂 Text + TextFont 即出中文
 dotnet run --project src\Niantu.Cli.App\Niantu.Cli.csproj --no-build -- run --scenario examples\cjk.scenario.json `
