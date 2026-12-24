@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The stock `niantu` CLI binary: the built-in games wired on top of the
+       host entry library, packaged as a dotnet tool. External games do not
+       reference this project; they own main() and reference Niantu.Cli
+       (docs/migration-plan.md §7). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>niantu</AssemblyName>
+    <!-- dotnet tool packaging: `dotnet tool install -g Niantu.Tool` gives the
+         `niantu` command on any machine with the .NET runtime (the AOT
+         single-file route needs no runtime at all; see tools/release.ps1). -->
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>niantu</ToolCommandName>
+    <PackageId>Niantu.Tool</PackageId>
+    <Description>Niantu (粘土引擎): the stock niantu CLI with the built-in games.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Niantu.Cli\Niantu.Cli.csproj" />
+    <ProjectReference Include="..\Niantu.Games\Niantu.Games.csproj" />
+  </ItemGroup>
+</Project>

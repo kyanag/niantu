@@ -23,6 +23,11 @@ internal static class Program
 {
     private static int Main()
     {
+        // The stock hosts seed the built-in games at startup
+        // (docs/migration-plan.md §7); the shared catalog plays that role for
+        // the in-process host tests.
+        GameCatalog.RegisterBuiltins(Builtins.Games);
+
         var tests = new List<(string Name, Action Body)>
         {
             ("determinism: same seed + inputs produce the same hash", Determinism),
@@ -40,6 +45,7 @@ internal static class Program
             ("sdl: key events become actions and renderer output matches the software renderer", SdlRendererParity),
             ("input: gamepad buttons and axes map to actions with hysteresis", GamepadMapping),
             ("canonical: snapshot envelope format and hashes are frozen", CanonicalFormatFrozen),
+            ("replay: format keys are frozen", ReplayFormatFrozen),
             ("codecs: generated component codec writes canonical JSON and accesses fields", GeneratedCodecs),
             ("debug session: step/continue/watch/query semantics at tick boundaries", DebugSessionSemantics),
             ("debug protocol: JSON-RPC dispatch, notifications and stable error codes", DebugProtocolRpc),
@@ -81,6 +87,7 @@ internal static class Program
             ("registry: duplicate ids fail fast within a section", GameRegistryDuplicateIds),
             ("registry: explicit game shadows its built-in twin", GameRegistryTwinShadowing),
             ("registry: first resolve freezes registration", GameRegistryFreezing),
+            ("host libraries never reference built-in games", HostLibrariesCarryNoBuiltins),
             ("platformer: frozen hashes, the authored solve and the death chain", PlatformerSolve),
             ("vn: frozen hashes, the authored route and the backlog ring", VnSolve),
             ("eval: bank diagnose finds flaky tasks, dead checks and duplicates", EvalBankDiagnose),
@@ -102,6 +109,7 @@ internal static class Program
             ("scaffold: new-game writes files and registers the game", GameScaffolding),
             ("scaffold: external mode writes a standalone project skeleton", ExternalGameScaffolding),
             ("scaffold: external mode validates the engine root", ExternalScaffoldEngineRoot),
+            ("scaffold: external project-ref mode points at the engine tree", ExternalScaffoldProjectRef),
             ("observe: frame capture and sprite sheet never change the hash", FrameEvidence),
             ("observe: event timeline regroups events into causal chains", EventTimeline),
             ("observe: the debug-protocol panel never changes the hash", ObservePanel),
@@ -737,6 +745,39 @@ internal static class Program
         var death = RunFresh(1200, 42, new InputScript(), WatchExpression.Parse("player.Health.Hp<=0"));
         AssertEqual("a10206b32284c574", death.Result.FinalHash, "hash: death run, seed 42");
         AssertEqual(416, death.Result.FinalTick, "death tick, seed 42");
+    }
+
+    private static void ReplayFormatFrozen()
+    {
+        // The replay file is a public hand-off format (recorded runs, task
+        // fixtures, replay verification). These keys and this order freeze it
+        // (docs/compatibility.md section 3): renaming or dropping one is a
+        // format version change.
+        var replay = new ReplayFile
+        {
+            Game = "niantu.demo.slimes",
+            Seed = 42,
+            FinalTick = 200,
+            StoppedBy = "tick-limit",
+            FinalHash = "3540e32c5b1fd5ae",
+            Inputs = { new InputEvent { Tick = 1, Action = "move.right", Down = true } }
+        };
+
+        var keys = new List<string>();
+        foreach (var property in System.Text.Json.JsonDocument.Parse(replay.ToJson()).RootElement.EnumerateObject())
+            keys.Add(property.Name);
+        AssertEqual(
+            "game,seed,startTick,startSnapshot,finalTick,stoppedBy,finalHash,systems," +
+            "inputs,pointerInputs,analogInputs,touchInputs,checkpoints",
+            string.Join(",", keys),
+            "replay envelope keys and order");
+
+        // Roundtrip through the frozen keys reproduces the file byte for byte.
+        AssertEqual(replay.ToJson(), ReplayFile.FromJson(replay.ToJson()).ToJson(), "replay roundtrip");
+
+        // The required fields are enforced on read.
+        AssertThrows<InvalidDataException>(
+            () => ReplayFile.FromJson("{\"game\":\"g\",\"seed\":1,\"finalTick\":2}"));
     }
 
     private static void GeneratedCodecs()
@@ -2935,6 +2976,28 @@ internal static class Program
             () => seeds.RegisterBuiltins(new StubGame("builtin.beta")));
     }
 
+    private static void HostLibrariesCarryNoBuiltins()
+    {
+        // docs/migration-plan.md section 7: the host entry libraries (CLI /
+        // debug / play / eval) are pure engine surface; the built-in games
+        // only travel with the stock host binaries (Niantu.*.App).
+        var libraries = new[]
+        {
+            typeof(Niantu.Cli.CliHost).Assembly,
+            typeof(Niantu.Debug.DebugHost).Assembly,
+            typeof(Niantu.Play.PlayHost).Assembly,
+            typeof(Niantu.Eval.TaskGrader).Assembly
+        };
+        foreach (var library in libraries)
+        foreach (var reference in library.GetReferencedAssemblies())
+        {
+            Assert(reference.Name != "Niantu.Games",
+                $"{library.GetName().Name} references no built-in games assembly");
+            Assert(reference.Name != "Niantu.Demo",
+                $"{library.GetName().Name} references no demo game assembly");
+        }
+    }
+
     private static void GameCatalogAndGames()
     {
         // Registry: five built-in games, the demo stays the default.
@@ -3202,11 +3265,11 @@ internal static class Program
         try
         {
             // A registry in the generated shape: last entry without a comma.
-            File.WriteAllText(Path.Combine(outDir, "GameCatalog.cs"),
+            File.WriteAllText(Path.Combine(outDir, "Builtins.cs"),
                 "namespace Niantu.Games;\n" +
-                "public static class GameCatalog\n" +
+                "public static class Builtins\n" +
                 "{\n" +
-                "    private static readonly IGame[] Games =\n" +
+                "    public static readonly IGame[] Games =\n" +
                 "    {\n" +
                 "        new DemoGameDescriptor(),\n" +
                 "        new Breakout.BreakoutGame()\n" +
@@ -3219,7 +3282,7 @@ internal static class Program
             Assert(File.Exists(Path.Combine(outDir, "Asteroids", "Components.cs")), "components written");
             Assert(File.Exists(Path.Combine(outDir, "Asteroids", "Systems.cs")), "systems written");
 
-            var catalog = File.ReadAllText(Path.Combine(outDir, "GameCatalog.cs"));
+            var catalog = File.ReadAllText(Path.Combine(outDir, "Builtins.cs"));
             Assert(catalog.Contains("new Breakout.BreakoutGame(),"), "previous entry gains a comma");
             Assert(catalog.Contains("new Asteroids.AsteroidsGame(),"), "new entry registered");
 
@@ -3261,17 +3324,35 @@ internal static class Program
             Assert(File.Exists(Path.Combine(gameDir, "Systems.cs")), "systems written");
             Assert(File.Exists(Path.Combine(gameDir, "AsteroidsGame.cs")), "game written");
             Assert(File.Exists(Path.Combine(gameDir, ".gitignore")), "gitignore written");
-            Assert(!File.Exists(Path.Combine(outDir, "GameCatalog.cs")), "no GameCatalog.cs surgery");
+            Assert(!File.Exists(Path.Combine(outDir, "Builtins.cs")), "no Builtins.cs surgery");
 
-            // The csproj points at the engine root with relative project
-            // references; the codec generator hangs off the analyzer slot and
-            // the built-in games assembly is not referenced at all.
+            // The csproj restores the engine packages from the feed pinned in
+            // nuget.config; the codec generator hangs off the analyzer slot
+            // and no built-in games ship with the project.
             var csproj = File.ReadAllText(Path.Combine(gameDir, "Asteroids.csproj"));
-            Assert(csproj.Contains("../../engine/src/Niantu.GameApi/Niantu.GameApi.csproj"), "contract layer referenced relatively");
-            Assert(csproj.Contains("src/Niantu.Cli/Niantu.Cli.csproj"), "CLI host referenced");
-            Assert(csproj.Contains("src/Niantu.Debug/Niantu.Debug.csproj"), "debug host referenced");
+            Assert(csproj.Contains("<PackageReference Include=\"Niantu.GameApi\" Version=\"0.1.0\""), "contract layer packaged");
+            Assert(csproj.Contains("<PackageReference Include=\"Niantu.Cli\" Version=\"0.1.0\""), "CLI host packaged");
+            Assert(csproj.Contains("<PackageReference Include=\"Niantu.Debug\" Version=\"0.1.0\""), "debug host packaged");
             Assert(csproj.Contains("OutputItemType=\"Analyzer\""), "CodeGen hangs as analyzer");
-            Assert(!csproj.Contains("Niantu.Games.csproj"), "built-in games not referenced");
+            Assert(!csproj.Contains("ProjectReference"), "packages, not project references");
+            Assert(!csproj.Contains("Niantu.Games"), "built-in games not referenced");
+
+            // nuget.config pins the feed (default: <engine>/artifacts/packages,
+            // overridable with --feed).
+            var nugetConfig = File.ReadAllText(Path.Combine(gameDir, "nuget.config"));
+            Assert(nugetConfig.Contains("artifacts/packages"), "default feed pinned");
+            // XML comments must stay parseable (an XML comment cannot contain
+            // "--"; this bit us three times already).
+            System.Xml.Linq.XDocument.Parse(csproj);
+            System.Xml.Linq.XDocument.Parse(nugetConfig);
+            AssertEqual(
+                Path.Combine(engineDir, "artifacts", "packages"),
+                result["feed"]?.ToString()?.Replace('/', Path.DirectorySeparatorChar),
+                "feed resolves under the engine root");
+
+            GameScaffold.GenerateExternal("my.custom", Path.Combine(root, "custom"), feed: "https://feed.example/v3/index.json");
+            var custom = File.ReadAllText(Path.Combine(root, "custom", "Custom", "nuget.config"));
+            Assert(custom.Contains("https://feed.example/v3/index.json"), "custom feed pinned");
 
             // The entry point is the slice-3 pattern: the game owns main().
             var program = File.ReadAllText(Path.Combine(gameDir, "Program.cs"));
@@ -3284,6 +3365,38 @@ internal static class Program
             Assert(game.Contains("namespace Asteroids;"), "game-owned namespace");
             Assert(game.Contains("using Niantu.Games;"), "contract namespace imported");
             Assert(!game.Contains("namespace Niantu.Games"), "not squatting Niantu.Games");
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    private static void ExternalScaffoldProjectRef()
+    {
+        // Engine development form (--project-ref): relative project
+        // references into the engine tree instead of packages.
+        var root = Path.Combine(Path.GetTempPath(), "niantu-scaffold-ref-" + Guid.NewGuid().ToString("n"));
+        var engineDir = Path.Combine(root, "engine");
+        var outDir = Path.Combine(root, "games");
+        Directory.CreateDirectory(Path.Combine(engineDir, "src", "Niantu.GameApi"));
+        File.WriteAllText(Path.Combine(engineDir, "Niantu.slnx"), "<Solution></Solution>");
+        try
+        {
+            GameScaffold.GenerateExternal("my.asteroids", outDir, engineDir, projectRef: true);
+            var gameDir = Path.Combine(outDir, "Asteroids");
+            Assert(!File.Exists(Path.Combine(gameDir, "nuget.config")), "no feed config in project-ref mode");
+
+            // The csproj points at the engine root with relative project
+            // references; the codec generator hangs off the analyzer slot and
+            // the built-in games assembly is not referenced at all.
+            var csproj = File.ReadAllText(Path.Combine(gameDir, "Asteroids.csproj"));
+            Assert(csproj.Contains("../../engine/src/Niantu.GameApi/Niantu.GameApi.csproj"), "contract layer referenced relatively");
+            Assert(csproj.Contains("src/Niantu.Cli/Niantu.Cli.csproj"), "CLI host referenced");
+            Assert(csproj.Contains("src/Niantu.Debug/Niantu.Debug.csproj"), "debug host referenced");
+            Assert(csproj.Contains("OutputItemType=\"Analyzer\""), "CodeGen hangs as analyzer");
+            Assert(!csproj.Contains("Niantu.Games.csproj"), "built-in games not referenced");
+            System.Xml.Linq.XDocument.Parse(csproj);
         }
         finally
         {
@@ -4407,7 +4520,7 @@ internal static class Program
         {
             Console.SetOut(stdout);
             Console.SetError(stderr);
-            var exitCode = global::Niantu.Cli.Program.Main(args);
+            var exitCode = global::Niantu.Cli.CliHost.Run(args);
             return (exitCode, stdout.ToString(), stderr.ToString());
         }
         finally

@@ -1,6 +1,8 @@
 # 交付形态迁移实施计划（B 派路线）
 
-> 状态：第 2 件事**已完成**（2026-12-24，切片 1-5）；第 3 件事**已完成**（2026-12-24，§5）；第 1 件事**前置验证已完成**（2026-12-24，§6 全绿：两个小样仓库外验证外部 API 面）；下一步即冻结版本做 NuGet 打包（§4）。
+> 状态：迁移三件事**全部完成**（2026-12-24）——第 2 件事（§3 切片 1-5）、第 3 件事（§5）、
+> 第 1 件事（§7，含 §6 前置验证）。`Niantu.*` 0.1.0 全家桶可 pack / 还原，外部模板默认
+> `PackageReference`，「快照格式 v1」冻结于 [compatibility.md](compatibility.md)。
 > 顺序：**2 → 3 → 1**——外部游戏注册 → 仓库外脚手架 → NuGet 打包。本文详拆第 2 / 3 两件事，第 1 件只留接口位。
 > 顺序：**2 → 3 → 1**——外部游戏注册 → 仓库外脚手架 → NuGet 打包。本文详拆第 2 件事，第 3/1 件只留接口位。
 > 选型（2026-12-24）：注册机制定**宿主入口显式注册 API**；不用运行时反射扫描，source generator 留作后补（理由见 §2）。
@@ -210,6 +212,78 @@ MCP `tools/list` = 21）。回归全家桶全绿（build 0 警告 0 错误、tes
 `@('a' + $x + 'b', 'c')` 的逗号优先级高于 `+`，三条 JSON-RPC 请求被粘成一行 → 拼接元素一律
 加括号。回归全家桶全绿（build 0 警告 0 错误、tests 81/81、eval 43/46、
 `behavior-hash-lock.json` 逐字节不动）。
+
+## 7. 切片拆解（第 1 件事：NuGet 打包 + 版本冻结）
+
+> 开工 2026-12-24，紧接 §6 收口。决策（2026-12-24 确认，详见 [design.md](design.md) §9 第 14 条）：
+> **拆包**——宿主入口库不拖内置游戏（外部 exe 只装自己的游戏；§6 的孪生遮蔽 / CS0436 补丁
+> 对新外部项目消失）；**门面留名 `GameCatalog`** 下沉 `Niantu.GameApi`（外部公共面零改动），
+> 内置数组改名 `Builtins.Games`（§5 的"`GameCatalog.Games` 插行契约"随之一字迁移，插行行格式
+> 不变）；全家桶**统一版本 0.1.0** 起（SemVer 0.x 先跑通环，1.0.0 = 面稳后再锁），
+> 「快照格式 v1」独立契约 + 守门测试（不跟包版本走）。
+
+### 切片 C1：拆包——宿主入口库与内置游戏解耦（包面纯净）
+
+**已完成（2026-12-24）**。实施备注：`GameCatalog` 门面下沉 `Niantu.GameApi`（namespace 不变、
+调用点零改动），`src/Niantu.Games/Builtins.cs` 承接 `Builtins.Games` 数组（in-repo 插行随之，
+行格式不变）；三个 exe 的 `Main` 移入 `Niantu.Cli.App` / `Niantu.Play.App` /
+`Niantu.Debug.App`（AssemblyName 不变，`niantu` 工具包 id = `Niantu.Tool`）。顺手解耦两处
+PlayHost 的 demo 摸底：死代码 `PlayerHp`（无调用点）删除、输入自检环的视口常量本地化。
+守门测试「宿主库程序集不引用内置游戏」（82/82）；实测外部 exe 输出目录只剩引擎库、
+`describe` 只列自家游戏（§6 的孪生遮蔽 / CS0436 补丁对新外部项目消失）。
+
+- **改什么**：`GameCatalog` 门面（`Register` / `RegisterBuiltins` / `Default` / `All` /
+  `TryFind` / `Find` + 共享 registry）迁入 `Niantu.GameApi`（namespace `Niantu.Games` 不变，
+  调用点零改动）；`src/Niantu.Games/GameCatalog.cs` → `Builtins.cs`（`Builtins.Games` 数组
+  五行原样，in-repo 脚手架插行随之改插 `Builtins.cs`）；三个 exe 的 `Main` 移入新薄壳项目
+  `Niantu.Cli.App` / `Niantu.Play.App` / `Niantu.Debug.App`（AssemblyName 不变：`niantu` /
+  `niantu-play` / `niantu-debug`；`niantu` 的 PackAsTool 随行、PackageId 改 `Niantu.Tool`，
+  ToolCommandName `niantu` 不变），薄壳 `Main` = `GameCatalog.RegisterBuiltins(Builtins.Games);
+  return XxxHost.Run(args);`；`Niantu.Cli` / `Niantu.Debug` / `Niantu.Play` / `Niantu.Eval`
+  去掉 `Niantu.Games` / `Niantu.Demo` 引用；README / release.ps1 / CI 的 exe 路径同步。
+- **验收**：外部项目输出目录**无** `Niantu.Games.dll` / `Niantu.Demo.dll`、`describe` 只列
+  自家游戏；新增守门测试「宿主库程序集不引用内置游戏」（82/82）；回归全家桶全绿。
+- **完成定义**：包面纯净——外部 exe 只装自己的游戏，且 `niantu` / `niantu-play` /
+  `niantu-debug` 三个二进制名与行为不变。
+
+### 切片 C2：打包——统一 0.1.0 + 本地 feed
+
+**已完成（2026-12-24）**。实施备注：`Directory.Build.props` 统一 `<Version>0.1.0</Version>`；
+16 包（15 库 + `Niantu.Tool`）pack 到 `artifacts/packages`（gitignore 已收）；`Niantu.CodeGen`
+走 analyzer 布局（`analyzers/dotnet/cs` + developmentDependency + 依赖不流转）。包面断言：
+`Niantu.Tool` 是 tools/ 闭包（**含**内置游戏），`Niantu.Cli` 只有自己 + 纯净依赖（不带
+Games/Demo）。临时项目从本地 feed 还原即跑：`cb52dcf2b8b0df2a` 与脚手架基线逐字节同。
+
+- **改什么**：`Directory.Build.props` 加 `<Version>0.1.0</Version>` 与公共包元数据；逐包
+  PackageId / Description（除三个薄壳与测试外的全部项目；`Niantu.CodeGen` 走 analyzer 包
+  布局：`analyzers/dotnet/cs` + developmentDependency + Roslyn 依赖不流转）；
+  `dotnet pack -o artifacts/packages` 出本地 feed。
+- **验收**：全家桶 pack 0 警告；临时项目从本地 feed 还原（`PackageReference` + `nuget.config`）
+  构建通过、依赖闭包正确（`Niantu.Tool` 包含内置游戏，库包不带）。
+- **完成定义**：本地 feed 可还原即用，包面 = 模板六件套 + 传递依赖（+ `Niantu.Play` 窗口线）。
+
+### 切片 C3：模板换 PackageReference + 「快照格式 v1」冻结
+
+**已完成（2026-12-24）**。实施备注：`new-game --external` 默认发 PackageReference 六件套 +
+`nuget.config`（`--feed` 指定源，缺省 `<engine>/artifacts/packages`），`--project-ref` 保留
+项目引用形态（引擎内开发用）。[compatibility.md](compatibility.md) 冻结「快照格式 v1」：
+确定性合同（FNV-1a 64 over 规范化快照 JSON、渲染零入哈希）、快照 / 回放键序、演进规则；
+`ReplayFormatFrozen` 守门（84/84——较计划 83 多一例：回放格式守门独立成例）。CI：
+pack → 生成 → 还原构建 → 双跑同哈希 → 纯净断言（输出无 `Niantu.Games` / `Niantu.Demo`）。
+双形态同码对拍：PackageReference 与 ProjectReference 生成物 200/seed42 同哈希
+`b47f721b2f73d334`，run / replay / debug 冒烟全过。踩坑三进宫：生成的 XML 注释含 `--`
+（flag 名自带双连字符）→ 注释措辞避开 + 测试补「生成物必须是合法 XML」防线。回归全家桶全绿
+（build 0 警告 0 错误、tests 84/84、eval 43/46、`behavior-hash-lock.json` 逐字节不动）。
+
+- **改什么**：`new-game --external` 默认发 **PackageReference** 六件套 + `nuget.config`
+  （`--feed` 指定源，缺省 `<engine>/artifacts/packages`）；`--project-ref` 保留项目引用形态
+  （引擎内开发用）；「快照格式 v1」契约文档（snapshot / replay JSON 形状 + 确定性与哈希合同 +
+  `Version = 1` 的承诺与演进规则）+ 守门测试（键集锁定）；CI：pack → 生成 → 还原构建 →
+  对拍冒烟 + 纯净断言；文档销账。
+- **验收**：生成项目从本地 feed 还原即跑（run / replay / debug 冒烟 + 与内置宿主对拍）；
+  守门测试 83/83；`behavior-hash-lock.json` 逐字节不动。
+- **完成定义**：模板默认走包引用、版本与「快照格式 v1」冻结落文档——**第 1 件事收口**，
+  迁移三件事（2 → 3 → 1）全部完成。
 
 - **改什么**：对拍脚本 `verify.ps1`（仓库外）——同 seed/inputs 双宿主（`niantu.exe` vs 外部 exe）
   `run --input` 对 `finalHash`（每游戏 idle + 2 组行为题输入）；外部 exe 跑该游戏题库子集

@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The stock `niantu-play` binary: windowed play of the built-in games
+       (external games can re-host PlayHost.Run in their own exe). Wire-up
+       lives here so Niantu.Play stays a pure engine library
+       (docs/migration-plan.md §7). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>niantu-play</AssemblyName>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Niantu.Play\Niantu.Play.csproj" />
+    <ProjectReference Include="..\Niantu.Games\Niantu.Games.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,4 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>Niantu.Headless</PackageId>
+    <Description>Niantu (粘土引擎): headless session runner and software frame extraction.</Description>
+  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Niantu.Abstractions\Niantu.Abstractions.csproj" />
     <ProjectReference Include="..\Niantu.Core\Niantu.Core.csproj" />

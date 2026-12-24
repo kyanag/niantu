@@ -4,7 +4,6 @@ using System.Text.Json;
 using Niantu.Abstractions;
 using Niantu.Assets;
 using Niantu.Core;
-using Niantu.Demo;
 using Niantu.Games;
 using Niantu.Headless;
 using Niantu.Input;
@@ -332,8 +331,8 @@ public static class PlayHost
             }
 
             renderer.Submit(new DrawList(
-                DemoGame.ViewportWidth,
-                DemoGame.ViewportHeight,
+                CheckViewportWidth,
+                CheckViewportHeight,
                 Array.Empty<DrawCommand>(),
                 Array.Empty<NotDrawn>(),
                 texts));
@@ -344,6 +343,13 @@ public static class PlayHost
         Console.WriteLine("gamepad check done.");
         return 0;
     }
+
+    /// <summary>
+    /// Logical size for the input-check overlays (no game is running there,
+    /// so the standard viewport is all they need).
+    /// </summary>
+    private const int CheckViewportWidth = 320;
+    private const int CheckViewportHeight = 180;
 
     /// <summary>
     /// Full input-channel check map: movement touch regions, swipe pulses and
@@ -453,8 +459,8 @@ public static class PlayHost
             }
 
             renderer.Submit(new DrawList(
-                DemoGame.ViewportWidth,
-                DemoGame.ViewportHeight,
+                CheckViewportWidth,
+                CheckViewportHeight,
                 commands,
                 Array.Empty<NotDrawn>(),
                 texts));
@@ -601,22 +607,6 @@ public static class PlayHost
     {
         if (path is null) return ActionMap.Default();
         return ActionMap.FromJson(ReadTextFile(path, "action map"), path);
-    }
-
-    private static int PlayerHp(World world)
-    {
-        // Games without a Health component simply show no HP in the overlay:
-        // querying an unregistered component is a query error, not damage.
-        var player = world.FindByName("player");
-        if (player.IsNone) return 0;
-        try
-        {
-            return world.TryGet<Health>(player, out var health) ? health.Hp : 0;
-        }
-        catch (GameQueryException)
-        {
-            return 0;
-        }
     }
 
     private static string Value(string[] args, ref int index, string option)

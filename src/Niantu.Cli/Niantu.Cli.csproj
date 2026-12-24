@@ -1,24 +1,21 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <!-- The host entry library: the `niantu` command surface (run / replay /
+       describe / eval / debug / new-game) and CliHost.Run so external games
+       re-host it in their own exe. Pure engine surface: no built-in games
+       travel with it (docs/migration-plan.md §7); the stock `niantu` binary
+       lives in Niantu.Cli.App. -->
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
-    <AssemblyName>niantu</AssemblyName>
-    <!-- dotnet tool packaging: `dotnet tool install -g Niantu.Cli` gives the
-         `niantu` command on any machine with the .NET runtime (the AOT
-         single-file route needs no runtime at all; see tools/release.ps1). -->
-    <PackAsTool>true</PackAsTool>
-    <ToolCommandName>niantu</ToolCommandName>
     <PackageId>Niantu.Cli</PackageId>
-    <Description>Niantu (粘土引擎): deterministic headless-first 2D game engine CLI for AI coding agents.</Description>
+    <Description>Niantu (粘土引擎): deterministic headless-first 2D game engine CLI host library.</Description>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Niantu.Abstractions\Niantu.Abstractions.csproj" />
     <ProjectReference Include="..\Niantu.Assets\Niantu.Assets.csproj" />
     <ProjectReference Include="..\Niantu.Core\Niantu.Core.csproj" />
+    <ProjectReference Include="..\Niantu.GameApi\Niantu.GameApi.csproj" />
     <ProjectReference Include="..\Niantu.Headless\Niantu.Headless.csproj" />
     <ProjectReference Include="..\Niantu.Std2D\Niantu.Std2D.csproj" />
     <ProjectReference Include="..\Niantu.Eval\Niantu.Eval.csproj" />
-    <ProjectReference Include="..\Niantu.Demo\Niantu.Demo.csproj" />
-    <ProjectReference Include="..\Niantu.Games\Niantu.Games.csproj" />
     <ProjectReference Include="..\Niantu.Debug\Niantu.Debug.csproj" />
   </ItemGroup>
 </Project>

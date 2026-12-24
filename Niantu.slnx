@@ -3,8 +3,11 @@
     <Project Path="src/Niantu.Abstractions/Niantu.Abstractions.csproj" />
     <Project Path="src/Niantu.Assets/Niantu.Assets.csproj" />
     <Project Path="src/Niantu.Cli/Niantu.Cli.csproj" />
+    <Project Path="src/Niantu.Cli.App/Niantu.Cli.App.csproj" />
     <Project Path="src/Niantu.CodeGen/Niantu.CodeGen.csproj" />
     <Project Path="src/Niantu.Core/Niantu.Core.csproj" />
+    <Project Path="src/Niantu.Debug/Niantu.Debug.csproj" />
+    <Project Path="src/Niantu.Debug.App/Niantu.Debug.App.csproj" />
     <Project Path="src/Niantu.Eval/Niantu.Eval.csproj" />
     <Project Path="src/Niantu.Demo/Niantu.Demo.csproj" />
     <Project Path="src/Niantu.GameApi/Niantu.GameApi.csproj" />
@@ -13,6 +16,7 @@
     <Project Path="src/Niantu.Input/Niantu.Input.csproj" />
     <Project Path="src/Niantu.Platform.SDL3/Niantu.Platform.SDL3.csproj" />
     <Project Path="src/Niantu.Play/Niantu.Play.csproj" />
+    <Project Path="src/Niantu.Play.App/Niantu.Play.App.csproj" />
     <Project Path="src/Niantu.Std2D/Niantu.Std2D.csproj" />
   </Folder>
   <Folder Name="/tests/">

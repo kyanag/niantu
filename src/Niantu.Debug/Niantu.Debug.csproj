@@ -1,14 +1,17 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <!-- Debug host library (DebugHost / DebugSession / JSON-RPC protocol).
+       Pure engine surface: no built-in games travel with it
+       (docs/migration-plan.md §7); the stock `niantu-debug` binary lives in
+       Niantu.Debug.App. -->
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
-    <AssemblyName>niantu-debug</AssemblyName>
+    <PackageId>Niantu.Debug</PackageId>
+    <Description>Niantu (粘土引擎): debug host library (JSON-RPC / stdio, MCP tool surface).</Description>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Niantu.Abstractions\Niantu.Abstractions.csproj" />
     <ProjectReference Include="..\Niantu.Assets\Niantu.Assets.csproj" />
     <ProjectReference Include="..\Niantu.Core\Niantu.Core.csproj" />
+    <ProjectReference Include="..\Niantu.GameApi\Niantu.GameApi.csproj" />
     <ProjectReference Include="..\Niantu.Headless\Niantu.Headless.csproj" />
-    <ProjectReference Include="..\Niantu.Demo\Niantu.Demo.csproj" />
-    <ProjectReference Include="..\Niantu.Games\Niantu.Games.csproj" />
   </ItemGroup>
 </Project>

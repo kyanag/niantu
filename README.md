@@ -50,9 +50,9 @@ dotnet build Niantu.slnx
 下文把三个入口简写为（先在 PowerShell 会话里定义）：
 
 ```powershell
-$niantu = "src\Niantu.Cli\bin\Debug\net10.0\niantu.exe"         # 无窗口 CLI：run/replay/events/describe/eval/new-game
-$play   = "src\Niantu.Play\bin\Debug\net10.0\niantu-play.exe"   # SDL3 窗口宿主
-$debug  = "src\Niantu.Debug\bin\Debug\net10.0\niantu-debug.exe" # 常驻调试服务（JSON-RPC / MCP）
+$niantu = "src\Niantu.Cli.App\bin\Debug\net10.0\niantu.exe"         # 无窗口 CLI：run/replay/events/describe/eval/new-game
+$play   = "src\Niantu.Play.App\bin\Debug\net10.0\niantu-play.exe"   # SDL3 窗口宿主
+$debug  = "src\Niantu.Debug.App\bin\Debug\net10.0\niantu-debug.exe" # 常驻调试服务（JSON-RPC / MCP）
 ```
 
 ### 做一个游戏
@@ -243,60 +243,60 @@ $requests | & $debug
 
 ### 命令参考（更多用法与完整示例）
 
-CLI 工程输出可执行文件 `niantu`（例如 `src\Niantu.Cli\bin\Debug\net10.0\niantu.exe`）：
+CLI 工程输出可执行文件 `niantu`（例如 `src\Niantu.Cli.App\bin\Debug\net10.0\niantu.exe`）：
 
 ```powershell
 # 列出组件、字段、资源、系统顺序（schema 发现）
-dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- describe --json
+dotnet run --project src\Niantu.Cli.App\Niantu.Cli.csproj --no-build -- describe --json
 
 # 无输入跑 200 tick
-dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- run --ticks 200 --seed 42 --json
+dotnet run --project src\Niantu.Cli.App\Niantu.Cli.csproj --no-build -- run --ticks 200 --seed 42 --json
 
 # 用示例输入收集一颗宝石并躲避
-dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- run --ticks 200 --seed 42 `
+dotnet run --project src\Niantu.Cli.App\Niantu.Cli.csproj --no-build -- run --ticks 200 --seed 42 `
   --input examples\inputs.json --get player.Position.X --get player.Health.Hp --json
 
 # watch 停在首次死亡 tick，并输出死亡因果链（contact -> damage -> died）
-dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- run --ticks 1200 --seed 42 `
+dotnet run --project src\Niantu.Cli.App\Niantu.Cli.csproj --no-build -- run --ticks 1200 --seed 42 `
   --stop-when "player.Health.Hp<=0" --why-died --json
 
 # 软件参考渲染器生成 PNG，按像素回答 what-at，并解释实体为何没被画出来
-dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- run --ticks 120 --seed 42 `
+dotnet run --project src\Niantu.Cli.App\Niantu.Cli.csproj --no-build -- run --ticks 120 --seed 42 `
   --shot out\frame.png --what-at 44,94 --why-not-visible ghost --json
 # 结果：ghost 被跳过，code=Invisible（"Sprite.Visible = false"）；offscreen.sign 的 code=Offscreen
 
 # 录制、回放并校验状态哈希（--checkpoints N 把中途检查点写进回放，逐点校验漂移）
-dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- run --ticks 120 --seed 42 `
+dotnet run --project src\Niantu.Cli.App\Niantu.Cli.csproj --no-build -- run --ticks 120 --seed 42 `
   --input examples\inputs.json --record out\run.replay.json --checkpoints 40 --snapshot-out out\snap.json --json
-dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- replay out\run.replay.json --json
+dotnet run --project src\Niantu.Cli.App\Niantu.Cli.csproj --no-build -- replay out\run.replay.json --json
 # 中段录制：--from-snapshot 搭配 --record，起始快照随回放文件携带
-dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- run --ticks 200 --from-snapshot out\snap.json `
+dotnet run --project src\Niantu.Cli.App\Niantu.Cli.csproj --no-build -- run --ticks 200 --from-snapshot out\snap.json `
   --record out\mid.replay.json --checkpoints 40 --json
 
 # 事件日志：落盘（规范 JSON + FNV 哈希 + 聚合）、回灌校验、离线分析
-dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- run --ticks 200 --seed 42 `
+dotnet run --project src\Niantu.Cli.App\Niantu.Cli.csproj --no-build -- run --ticks 200 --seed 42 `
   --input examples\inputs.json --events-out out\events.json --json
-dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- run --ticks 200 --seed 42 `
+dotnet run --project src\Niantu.Cli.App\Niantu.Cli.csproj --no-build -- run --ticks 200 --seed 42 `
   --input examples\inputs.json --events-in out\events.json --json
-dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- events out\events.json --type gem.spawned --json
+dotnet run --project src\Niantu.Cli.App\Niantu.Cli.csproj --no-build -- events out\events.json --type gem.spawned --json
 
 # 内置游戏：Breakout（动作）/ Sokoban（解谜）/ Platformer（平台跳跃，可变跳+单向移动平台）/
 # VN（视觉小说，打字机对话+选项分支+回看），--game 全链分发（run/replay/describe/eval/debug/play/observe）
-dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- run --game niantu.games.breakout --ticks 300 --seed 0 --json
-dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- describe --game niantu.games.sokoban --json
-dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- run --game niantu.games.platformer --ticks 600 --seed 0 --json
-dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- run --game niantu.games.vn --ticks 300 --shot out\vn.png --shot-scale 3 --json
+dotnet run --project src\Niantu.Cli.App\Niantu.Cli.csproj --no-build -- run --game niantu.games.breakout --ticks 300 --seed 0 --json
+dotnet run --project src\Niantu.Cli.App\Niantu.Cli.csproj --no-build -- describe --game niantu.games.sokoban --json
+dotnet run --project src\Niantu.Cli.App\Niantu.Cli.csproj --no-build -- run --game niantu.games.platformer --ticks 600 --seed 0 --json
+dotnet run --project src\Niantu.Cli.App\Niantu.Cli.csproj --no-build -- run --game niantu.games.vn --ticks 300 --shot out\vn.png --shot-scale 3 --json
 
 # 中文文本：atlas 图集字体（fonts/ 挂载），场景实体挂 Text + TextFont 即出中文
-dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- run --scenario examples\cjk.scenario.json `
+dotnet run --project src\Niantu.Cli.App\Niantu.Cli.csproj --no-build -- run --scenario examples\cjk.scenario.json `
   --ticks 0 --shot out\cjk.png --shot-scale 3 --json
 
 # UI 组合：九宫面板 + 聚焦/禁用按钮 + 中文标签（textures/ + fonts/ 一并挂载）
-dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- run --scenario examples\ui.scenario.json `
+dotnet run --project src\Niantu.Cli.App\Niantu.Cli.csproj --no-build -- run --scenario examples\ui.scenario.json `
   --ticks 0 --shot out\ui.png --shot-scale 3 --json
 
 # 从快照恢复继续跑到 tick 200（最终哈希与不中断跑满 200 tick 相同）
-dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- run --from-snapshot out\snap.json `
+dotnet run --project src\Niantu.Cli.App\Niantu.Cli.csproj --no-build -- run --from-snapshot out\snap.json `
   --ticks 200 --input examples\inputs.json --json
 ```
 
@@ -304,18 +304,18 @@ dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- run --from-s
 
 ```powershell
 # 打开窗口玩示例游戏：方向键 / WASD 移动，Esc 退出
-dotnet run --project src\Niantu.Play\Niantu.Play.csproj --no-build
+dotnet run --project src\Niantu.Play.App\Niantu.Play.App.csproj --no-build
 
 # 玩完自动写出回放文件，退出后可用 `niantu replay` 复现同一哈希
-dotnet run --project src\Niantu.Play\Niantu.Play.csproj --no-build -- --record out\play.replay.json
-dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- replay out\play.replay.json --json
+dotnet run --project src\Niantu.Play.App\Niantu.Play.App.csproj --no-build -- --record out\play.replay.json
+dotnet run --project src\Niantu.Cli.App\Niantu.Cli.csproj --no-build -- replay out\play.replay.json --json
 
 # 无窗口自动化冒烟（SDL dummy 驱动，跑满 tick 自动退出并录制）
-dotnet run --project src\Niantu.Play\Niantu.Play.csproj --no-build -- `
+dotnet run --project src\Niantu.Play.App\Niantu.Play.App.csproj --no-build -- `
   --headless --turbo --ticks 120 --seed 42 --record out\play.replay.json --json
 
 # 自定义按键映射（键名是 SDL scancode 名，如 Left/A/Space）
-dotnet run --project src\Niantu.Play\Niantu.Play.csproj --no-build -- --map examples\keymap.json
+dotnet run --project src\Niantu.Play.App\Niantu.Play.App.csproj --no-build -- --map examples\keymap.json
 ```
 
 常驻调试服务 `niantu-debug`（JSON-RPC 2.0，换行分隔，一个请求一行、一个响应一行；`--tcp PORT` 时服务多个客户端并共享会话）：
@@ -327,7 +327,7 @@ $requests = @'
 {"jsonrpc":"2.0","id":3,"method":"debug/why-died"}
 {"jsonrpc":"2.0","id":4,"method":"debug/crash-bundle","params":{"path":"out\\crash.json"}}
 '@
-$requests | dotnet run --project src\Niantu.Debug\Niantu.Debug.csproj --no-build
+$requests | dotnet run --project src\Niantu.Debug.App\Niantu.Debug.csproj --no-build
 ```
 
 它同时讲 MCP 协议（`initialize` / `tools/list` / `tools/call`），21 个工具一一映射 `debug/*` 方法，
@@ -348,18 +348,18 @@ $requests | dotnet run --project src\Niantu.Debug\Niantu.Debug.csproj --no-build
 
 ```powershell
 # 跑自带评测任务集（3 个 behavior-fix-* 故意留 bug，修复前 FAIL 即为题面）
-dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- eval tasks --answers tasks\answers.sample.json
+dotnet run --project src\Niantu.Cli.App\Niantu.Cli.csproj --no-build -- eval tasks --answers tasks\answers.sample.json
 
 # 只看 JSON 结果（每任务 expected/actual/status；groundTruth 仅对已提交答案的任务给出，防泄题）
-dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- eval tasks --answers tasks\answers.sample.json --json
+dotnet run --project src\Niantu.Cli.App\Niantu.Cli.csproj --no-build -- eval tasks --answers tasks\answers.sample.json --json
 
 # 题库体检：稳定性（同题 N 次通过率）、死 check、重复题
-dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- eval tasks --answers tasks\answers.sample.json --diagnose --runs 3
-dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- eval tasks --emit-blind out\blind-tasks
-dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- eval tasks --answers answers.json --work-dir out\blind-tasks
+dotnet run --project src\Niantu.Cli.App\Niantu.Cli.csproj --no-build -- eval tasks --answers tasks\answers.sample.json --diagnose --runs 3
+dotnet run --project src\Niantu.Cli.App\Niantu.Cli.csproj --no-build -- eval tasks --emit-blind out\blind-tasks
+dotnet run --project src\Niantu.Cli.App\Niantu.Cli.csproj --no-build -- eval tasks --answers answers.json --work-dir out\blind-tasks
 
 # 从场景文件启动（与内建 demo 等价，哈希一致）
-dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- `
+dotnet run --project src\Niantu.Cli.App\Niantu.Cli.csproj --no-build -- `
   run --scenario examples\scenario.json --ticks 200 --input examples\inputs.json --json
 ```
 
@@ -374,14 +374,14 @@ dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- `
 
 ```powershell
 # 听感：依次播放三个合成音效资产（明亮铃音 → 低沉撞击 → 下行坠落），确认顺序与音色
-dotnet run --project src\Niantu.Play\Niantu.Play.csproj --no-build -- --audio-check
+dotnet run --project src\Niantu.Play.App\Niantu.Play.App.csproj --no-build -- --audio-check
 
 # 手感：窗口实时显示动作映射（手柄按钮/摇杆轴/键盘 → 动作），Esc 退出
 # 迟滞检查：摇杆在边缘轻推轻放，动作不得高频开关
-dotnet run --project src\Niantu.Play\Niantu.Play.csproj --no-build -- --gamepad-check
+dotnet run --project src\Niantu.Play.App\Niantu.Play.App.csproj --no-build -- --gamepad-check
 
 # 输入硬化全通道：触摸区域/滑动脉冲/指针准星/模拟轴条（鼠标即可验前三项），Esc 退出
-dotnet run --project src\Niantu.Play\Niantu.Play.csproj --no-build -- --input-check
+dotnet run --project src\Niantu.Play.App\Niantu.Play.App.csproj --no-build -- --input-check
 ```
 > 窗口里按下的键按"生效 tick"记入回放文件，回放文件格式与 `run --record` 完全一致。
 
@@ -397,22 +397,24 @@ dotnet run --project src\Niantu.Play\Niantu.Play.csproj --no-build -- --input-ch
 直跑 dll ~0.15s。改代码 → 试跑的快回路：
 
 ```
-dotnet build src\Niantu.Cli\Niantu.Cli.csproj -v m
-dotnet src\Niantu.Cli\bin\Debug\net10.0\niantu.dll run --ticks 200 --json
+dotnet build src\Niantu.Cli.App\Niantu.Cli.csproj -v m
+dotnet src\Niantu.Cli.App\bin\Debug\net10.0\niantu.dll run --ticks 200 --json
 ```
 
-写新游戏用脚手架（生成 Components/Systems/Game 三件套 + 自动注册进 GameCatalog，生成物可直接
+写新游戏用脚手架（生成 Components/Systems/Game 三件套 + 自动注册进 Builtins，生成物可直接
 编译运行、双跑同哈希）：
 
 ```
-dotnet src\Niantu.Cli\bin\Debug\net10.0\niantu.dll new-game niantu.games.asteroids
+dotnet src\Niantu.Cli.App\bin\Debug\net10.0\niantu.dll new-game niantu.games.asteroids
 ```
 
-仓库外独立项目用 `--external`（生成 csproj + `Program.cs` 显式注册 + 三件套，**不改** GameCatalog；
-`--engine DIR` 指引擎根，默认自动探测 `Niantu.slnx` 所在目录）：
+仓库外独立项目用 `--external`（生成 csproj + `Program.cs` 显式注册 + 三件套 + `nuget.config`，
+**不改** Builtins）：默认按 `PackageReference` 引 `Niantu.*` 0.1.0 包，feed 由 `--feed SRC`
+指定（缺省 `<engine>/artifacts/packages`，先 `dotnet pack Niantu.slnx -o artifacts/packages`）；
+`--project-ref` 改为直连引擎项目引用（引擎内开发用）：
 
 ```
-dotnet src\Niantu.Cli\bin\Debug\net10.0\niantu.dll new-game my.asteroids --external --out <dir>
+dotnet src\Niantu.Cli.App\bin\Debug\net10.0\niantu.dll new-game my.asteroids --external --out <dir>
 ```
 
 真机游玩内置游戏用 `niantu-play --game <id>`；设备到侧的验证清单（手柄模轴/多点触控/
@@ -471,16 +473,17 @@ dotnet src\Niantu.Cli\bin\Debug\net10.0\niantu.dll new-game my.asteroids --exter
 
 ## 现状与路线
 
-- **现状**：游戏两条路——(1) 引擎仓库内经 `niantu new-game` 生成、编译期注册进 `GameCatalog`，
+- **现状**：游戏两条路——(1) 引擎仓库内经 `niantu new-game` 生成、编译期注册进 `Builtins`，
   编进 `niantu` / `niantu-play` / `niantu-debug` 三个宿主；(2) **仓库外独立项目**：`niantu
   new-game --external` 生成骨架（或手写，见 `examples/external/`），引合约层 `Niantu.GameApi`
   写 `IGame`，游戏自己的 `main()` 显式注册给宿主入口（CI 独立构建 + 判分）。发布支持 NativeAOT
-  单文件与 `dotnet tool` 两条路线（`tools/release.ps1`）。
+  单文件与 `dotnet tool`（`Niantu.Tool`）两条路线（`tools/release.ps1`）。
 - **既定路线（B 派）**：游戏是独立项目，引擎是引用的库（code-first、无编辑器、游戏方拥有 `main()`）。
   迁移三件事（NuGet 打包 / 外部 `IGame` 注册 / 仓库外脚手架）见 [docs/design.md](docs/design.md) §8.2，
-  实施切片与顺序见 [docs/migration-plan.md](docs/migration-plan.md)；**外部 `IGame` 注册、
-  `new-game` 仓库外模板与两个小样的仓库外验证均已完成**（2026-12-24，副本在
-  `F:\projects\niantu-games\`），剩 NuGet 打包。
+  实施切片与顺序见 [docs/migration-plan.md](docs/migration-plan.md)；**三件事已全部完成**
+  （2026-12-24）——`Niantu.*` 全家桶 **0.1.0** 可 `dotnet pack`（本地 feed），外部模板默认走
+  `PackageReference`，「快照格式 v1」冻结于 [docs/compatibility.md](docs/compatibility.md)；
+  两个小样的仓库外验证在 `F:\projects\niantu-games\`。
 
 ## 更多文档
 

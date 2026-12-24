@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Niantu.Abstractions\Niantu.Abstractions.csproj" />
@@ -13,6 +14,7 @@
     <ProjectReference Include="..\..\src\Niantu.Debug\Niantu.Debug.csproj" />
     <ProjectReference Include="..\..\src\Niantu.Eval\Niantu.Eval.csproj" />
     <ProjectReference Include="..\..\src\Niantu.Cli\Niantu.Cli.csproj" />
+    <ProjectReference Include="..\..\src\Niantu.Play\Niantu.Play.csproj" />
     <ProjectReference Include="..\..\src\Niantu.Platform.SDL3\Niantu.Platform.SDL3.csproj" />
   </ItemGroup>
 </Project>

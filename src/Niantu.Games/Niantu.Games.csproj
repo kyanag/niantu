@@ -1,4 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>Niantu.Games</PackageId>
+    <Description>Niantu (粘土引擎): the built-in games seeded into the stock hosts.</Description>
+  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Niantu.GameApi\Niantu.GameApi.csproj" />
     <ProjectReference Include="..\Niantu.Abstractions\Niantu.Abstractions.csproj" />

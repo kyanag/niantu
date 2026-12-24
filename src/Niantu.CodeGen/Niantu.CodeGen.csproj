@@ -6,8 +6,17 @@
     <IsRoslynComponent>true</IsRoslynComponent>
     <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
     <NoWarn>$(NoWarn);RS1036;RS2008</NoWarn><!-- internal generator: no analyzer release tracking needed -->
+    <!-- Analyzer package layout (docs/migration-plan.md §7): the dll ships
+         under analyzers/dotnet/cs, not lib/, so game projects hang it off the
+         Analyzer slot. -->
+    <PackageId>Niantu.CodeGen</PackageId>
+    <Description>Niantu (粘土引擎): component codec source generator (Roslyn analyzer).</Description>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <DevelopmentDependency>true</DevelopmentDependency>
   </PropertyGroup>
   <ItemGroup>
+    <None Include="$(OutputPath)$(AssemblyName).dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" PrivateAssets="all" />
     <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" Version="3.11.0" PrivateAssets="all" />
   </ItemGroup>

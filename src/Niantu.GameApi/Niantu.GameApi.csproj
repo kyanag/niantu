@@ -3,6 +3,10 @@
        GameRegistry, namespace Niantu.Games kept on purpose so existing game
        code and hosts change nothing. External games reference this instead
        of Niantu.Games; it knows no built-in games. -->
+  <PropertyGroup>
+    <PackageId>Niantu.GameApi</PackageId>
+    <Description>Niantu (粘土引擎): the game contract layer (IGame, GameRegistry, GameCatalog) external games implement.</Description>
+  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Niantu.Abstractions\Niantu.Abstractions.csproj" />
     <ProjectReference Include="..\Niantu.Core\Niantu.Core.csproj" />

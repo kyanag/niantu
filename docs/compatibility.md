@@ -1,0 +1,61 @@
+# 兼容性契约（v1）
+
+> 冻结于 2026-12-24（NuGet 全家桶 0.1.0，[migration-plan.md](migration-plan.md) §7 切片 C3）。
+> 确定性合同、快照格式、回放格式是引擎对外的**稳定面**：包版本按 SemVer 演进（0.x 起步，
+> 1.0.0 = 面稳定后锁），本契约独立于包版本走——破坏性变更必须递增对应格式版本并提供迁移，
+> 不得以"小版本"偷渡。
+
+## 1. 确定性合同
+
+- **同 build + 同 seed + 同输入序列 → 同快照、同状态哈希**；跨平台一致（Windows / Linux /
+  macOS arm64 已验证）。
+- 状态哈希 = **FNV-1a 64**，输入是**规范化快照 JSON** 的 UTF-8 字节，输出小写 16 位 hex
+  （`SnapshotSerializer.Hash` / `HashHex`）。诊断数据（事件流、draw list、渲染输出）
+  **不入哈希**——渲染零入哈希是合同的一部分。
+- 哈希算法是合同的一部分：换算法 = 破坏性变更（所有冻结哈希基线同时失效，必须显式版本化）。
+
+## 2. 快照格式 v1（`WorldSnapshot` 规范化 JSON）
+
+信封键序**固定**（顺序即合同，逐字节冻结于 `CanonicalFormatFrozen` 守门测试）：
+
+```json
+{"Version":1,"Tick":5,"RngState":7,"HeldActions":["move.left"],
+ "Generations":[0,1],
+ "Entities":[{"Id":1,"Generation":1,"Components":{"Name":{"Value":"p"}}}],
+ "Resources":[{"Name":"score","Value":3}]}
+```
+
+- `Version` 恒为 **1**（`Snapshot.Version`）。
+- 实体 = `{Id, Generation, Components}`；组件按**名字**成键，值是该组件的规范化 JSON，
+  组件字段序 = 类型声明序；`Generations` 与实体 `Generation` 一一对应。
+- `HeldActions` 按字典序；`Resources` 按名字排序。
+
+**演进规则**：键名、键序、字段序属于合同。新增/改名必须递增 `Version` 并保留 v1 读取路径
+（或提供迁移器）；读取方遇到 `Version > 1` 应当 fail fast（v2 引入时随附版本门）。
+
+## 3. 回放格式 v1（`ReplayFile` JSON）
+
+键序**固定**（守门测试 `ReplayFormatFrozen`）：
+
+| 键 | 语义 |
+|---|---|
+| `game` | 游戏 id（回放按 id 在注册表里绑游戏） |
+| `seed` | RNG 种子 |
+| `startTick` | 起点 tick（0 = 从种子开局） |
+| `startSnapshot` | `startTick > 0` 时必填：起点的规范化快照 JSON |
+| `finalTick` | 终点 tick |
+| `stoppedBy` | 停止原因（可空） |
+| `finalHash` | **必填**：终点状态哈希（16 位 hex）——回放 = 重放并验哈希 |
+| `systems` | 显式系统清单（空 = 游戏默认调度） |
+| `inputs` / `pointerInputs` / `analogInputs` / `touchInputs` | 输入脚本四通道 |
+| `checkpoints` | `[{tick, hash, snapshot}]`，逐点验哈希（可空） |
+
+**演进规则**：键名与语义属于合同；新增键必须可缺省（旧回放仍能读），改名/删除 = 版本变更。
+
+## 4. 冻结锚点
+
+- `tests/Niantu.Tests`：`CanonicalFormatFrozen`（快照字节 + 哈希基线）、`ReplayFormatFrozen`
+  （回放键集）。
+- `tasks/behavior-hash-lock.json`：任务级确定性合同锁（哈希变更必须是显式版本化决定）。
+- 哈希基线示例：demo 120/seed42 = `56807fc7fc3d1707`；200/seed42 + 输入 = `3540e32c5b1fd5ae`；
+  脚手架游戏 200/seed42 = `cb52dcf2b8b0df2a`；星夜灯塔 idle 300/seed0 = `d68d2746eacf0c90`。

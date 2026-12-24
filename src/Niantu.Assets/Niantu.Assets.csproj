@@ -4,6 +4,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsAotCompatible>true</IsAotCompatible>
+    <PackageId>Niantu.Assets</PackageId>
+    <Description>Niantu (粘土引擎): texture and font asset loading (PNG decode, atlas metadata).</Description>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Niantu.Abstractions\Niantu.Abstractions.csproj" />

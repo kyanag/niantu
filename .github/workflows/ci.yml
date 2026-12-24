@@ -28,7 +28,7 @@ jobs:
       - name: Build
         run: dotnet build Niantu.slnx -v m
 
-      - name: Test (81 self-tests; SDL cases skip without a display)
+      - name: Test (84 self-tests; SDL cases skip without a display)
         run: dotnet run --project tests/Niantu.Tests/Niantu.Tests.csproj --no-build
 
       # behavior-fix-* deliberately keep their bugs (they are fix-the-bug
@@ -41,7 +41,7 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
-          out=$(dotnet run --project src/Niantu.Cli/Niantu.Cli.csproj --no-build -- eval tasks --answers tasks/answers.sample.json --json) || true
+          out=$(dotnet run --project src/Niantu.Cli.App/Niantu.Cli.App.csproj --no-build -- eval tasks --answers tasks/answers.sample.json --json) || true
           echo "$out"
           echo "$out" | jq -e '.failed == 3 and .passed == (.total - 3) and .errors == 0 and .unanswered == 0' >/dev/null
 
@@ -60,21 +60,25 @@ jobs:
           echo "$out" | jq -e '.failed == 0 and .passed == .total and .total > 0 and .errors == 0 and .unanswered == 0' >/dev/null
 
       # The project skeleton from `niantu new-game --external` must build and
-      # run out of the box: the design.md §8.2 acceptance line walked on a
-      # generated project. Explicit registration also means the game is
-      # default -- it must come first in the `describe` game list.
-      - name: External game scaffold (generate + build + determinism)
+      # run out of the box from the packed feed (design.md §8.2 acceptance
+      # line walked on a generated project). Explicit registration also means
+      # the game is default -- it must come first in the `describe` game list.
+      # And the skeleton carries no built-in games: its output stays pure.
+      - name: External game scaffold (pack + generate + determinism)
         shell: bash
         run: |
           set -uo pipefail
+          dotnet pack Niantu.slnx -c Release -o artifacts/packages -v m
           out=$(mktemp -d)/game
-          dotnet run --project src/Niantu.Cli/Niantu.Cli.csproj --no-build -- new-game ci.scaffold --external --out "$out" --json
+          dotnet run --project src/Niantu.Cli.App/Niantu.Cli.App.csproj --no-build -- new-game ci.scaffold --external --out "$out" --json
           dotnet build "$out/Scaffold/Scaffold.csproj" -v m
           h1=$(dotnet run --project "$out/Scaffold/Scaffold.csproj" --no-build -- run --ticks 200 --seed 42 --json | jq -r .finalHash)
           h2=$(dotnet run --project "$out/Scaffold/Scaffold.csproj" --no-build -- run --ticks 200 --seed 42 --json | jq -r .finalHash)
           test -n "$h1" && test "$h1" = "$h2"
           dotnet run --project "$out/Scaffold/Scaffold.csproj" --no-build -- describe --json \
             | jq -e '.games[0] == "ci.scaffold" and (.components | length > 0)' >/dev/null
+          test ! -f "$out/Scaffold/bin/Debug/net10.0/Niantu.Games.dll"
+          test ! -f "$out/Scaffold/bin/Debug/net10.0/Niantu.Demo.dll"
 
   # NativeAOT single-file artifacts, built natively per platform (cross-RID
   # AOT from Windows lacks the target toolchain -- see tools/release.ps1).

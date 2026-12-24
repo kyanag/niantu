@@ -11,9 +11,9 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $dist = Join-Path $repoRoot 'dist'
 $entries = @(
-    @{ project = 'src\Niantu.Cli\Niantu.Cli.csproj'; name = 'niantu' },
-    @{ project = 'src\Niantu.Play\Niantu.Play.csproj'; name = 'niantu-play' },
-    @{ project = 'src\Niantu.Debug\Niantu.Debug.csproj'; name = 'niantu-debug' }
+    @{ project = 'src\Niantu.Cli.App\Niantu.Cli.App.csproj'; name = 'niantu' },
+    @{ project = 'src\Niantu.Play.App\Niantu.Play.App.csproj'; name = 'niantu-play' },
+    @{ project = 'src\Niantu.Debug.App\Niantu.Debug.App.csproj'; name = 'niantu-debug' }
 )
 
 New-Item -ItemType Directory -Path $dist -Force | Out-Null
@@ -67,4 +67,4 @@ else
 }
 
 Write-Output ('checksums: ' + (Join-Path $dist 'SHA256SUMS.txt'))
-Write-Output 'install: copy the binary to PATH, or `dotnet tool install -g Niantu.Cli --add-source dist` (framework-dependent)'
+Write-Output 'install: copy the binary to PATH, or `dotnet tool install -g Niantu.Tool --add-source dist` (framework-dependent)'

@@ -1,1 +1,6 @@
-<Project Sdk="Microsoft.NET.Sdk" />
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>Niantu.Core</PackageId>
+    <Description>Niantu (粘土引擎): simulation core (world, systems, schedule, canonical snapshot form).</Description>
+  </PropertyGroup>
+</Project>

@@ -475,36 +475,36 @@ dotnet build Niantu.slnx
 dotnet run --project tests\Niantu.Tests\Niantu.Tests.csproj --no-build
 
 # 能力/字段/系统（schema 发现）
-dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- describe --json
+dotnet run --project src\Niantu.Cli.App\Niantu.Cli.App.csproj --no-build -- describe --json
 
 # 运行 200 tick，读取最终血量与位置
-dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- run --ticks 200 --seed 42 `
+dotnet run --project src\Niantu.Cli.App\Niantu.Cli.App.csproj --no-build -- run --ticks 200 --seed 42 `
   --input examples\inputs.json --get player.Health.Hp --get player.Position.X --json
 
 # watch 停在死亡 tick，并解释因果链
-dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- run --ticks 1200 --seed 42 `
+dotnet run --project src\Niantu.Cli.App\Niantu.Cli.App.csproj --no-build -- run --ticks 1200 --seed 42 `
   --stop-when "player.Health.Hp<=0" --why-died --json
 
 # 软件参考渲染 + 像素命中 + 不可见原因
-dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- run --ticks 120 --seed 42 `
+dotnet run --project src\Niantu.Cli.App\Niantu.Cli.App.csproj --no-build -- run --ticks 120 --seed 42 `
   --shot out\frame.png --what-at 44,94 --why-not-visible ghost --json
 
 # 录制、回放验证
-dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- run --ticks 120 --seed 42 `
+dotnet run --project src\Niantu.Cli.App\Niantu.Cli.App.csproj --no-build -- run --ticks 120 --seed 42 `
   --input examples\inputs.json --record out\run.replay.json --json
-dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- replay out\run.replay.json --json
+dotnet run --project src\Niantu.Cli.App\Niantu.Cli.App.csproj --no-build -- replay out\run.replay.json --json
 
 # 快照恢复继续运行（结果哈希应与不中断跑到同一 tick 一致）
-dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- run --ticks 120 --seed 42 `
+dotnet run --project src\Niantu.Cli.App\Niantu.Cli.App.csproj --no-build -- run --ticks 120 --seed 42 `
   --input examples\inputs.json --snapshot-out out\snap.json --json
-dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- run --from-snapshot out\snap.json `
+dotnet run --project src\Niantu.Cli.App\Niantu.Cli.App.csproj --no-build -- run --from-snapshot out\snap.json `
   --ticks 200 --input examples\inputs.json --json
 
 # 窗口宿主（SDL3）：窗口里玩，退出时写出可校验的回放文件；--headless 供 CI 冒烟
-dotnet run --project src\Niantu.Play\Niantu.Play.csproj --no-build -- --record out\play.replay.json
-dotnet run --project src\Niantu.Play\Niantu.Play.csproj --no-build -- `
+dotnet run --project src\Niantu.Play.App\Niantu.Play.App.csproj --no-build -- --record out\play.replay.json
+dotnet run --project src\Niantu.Play.App\Niantu.Play.App.csproj --no-build -- `
   --headless --turbo --ticks 120 --seed 42 --record out\play.replay.json --json
-dotnet run --project src\Niantu.Cli\Niantu.Cli.csproj --no-build -- replay out\play.replay.json --json
+dotnet run --project src\Niantu.Cli.App\Niantu.Cli.App.csproj --no-build -- replay out\play.replay.json --json
 ```
 
 64 个自测覆盖：相同 seed+输入哈希一致；快照规范 JSON 往返与恢复续跑一致（含跨快照 tick 的按住输入）；
@@ -618,11 +618,12 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
 1. **打包**：`Niantu.Abstractions` / `Niantu.Core` / `Niantu.Std2D` / `Niantu.CodeGen` /
    `Niantu.Assets` / `Niantu.Headless` 拆 NuGet 包（或项目模板），游戏仓库以 `PackageReference`
    或项目引用接入；版本策略与"快照格式 v1"稳定面一起冻结。
-   **（⏳ 前置验证已完成 2026-12-24：Platformer / 星夜灯塔两个小样的仓库外副本全绿、外部 API
-   面验证完整（游戏代码零改动 + 8 组哈希逐字节对拍全同），见
-   [migration-plan.md](migration-plan.md) §6——可以动手冻结。打包时的待答题：宿主入口
-   （Niantu.Cli / Niantu.Debug）传递引用 `Niantu.Games` / `Niantu.Demo`，内置游戏会搭车进
-   每个外部 exe——包形态拆不拆）**
+   **（✅ 已完成 2026-12-24：`Niantu.*` 全家桶统一 **0.1.0** 本地 feed 可 pack / 还原；
+   包面**拆包**（宿主入口库不拖内置游戏，`GameCatalog` 门面下沉 `Niantu.GameApi`、薄壳
+   `Niantu.*.App` 接线内置，工具包改 id `Niantu.Tool`）；外部模板默认 `PackageReference` +
+   `nuget.config`（`--project-ref` 留引擎开发形态）；「快照格式 v1」冻结于
+   [compatibility.md](compatibility.md) + 守门测试。实施记录见
+   [migration-plan.md](migration-plan.md) §7）**
 2. **外部游戏注册**：为引擎仓库外的 `IGame` 提供注册机制——保持编译期注册、零反射、NativeAOT
    （已定 2026-12-24：**宿主入口显式注册 API**，见 §9 第 13 条；**不用运行时反射扫描**）；
    `niantu` CLI / `niantu-debug` 的 `--game` 与会话绑定支持外部游戏。
@@ -643,7 +644,8 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
 
 > 第 2 件事已按此验收线在 `examples/external/` 整线走通（2026-12-24）；第 3 件事的生成项目同样走通
 > （2026-12-24，CI 锁住）；两个小样的仓库外副本再整线走一遍（2026-12-24，`F:\projects\niantu-games`
-> verify.ps1 16/16，哈希与内置原版逐字节对拍全同）；打包一件的验收沿用此线。
+> verify.ps1 16/16，哈希与内置原版逐字节对拍全同）；打包一件同样走通（2026-12-24：包引用生成项目
+> run/replay/debug 冒烟 + 双引用形态同哈希 `b47f721b2f73d334`）。
 
 ## 9. 设计决策记录（简版）
 
@@ -677,3 +679,11 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
     语义：外部版可与内置孪生同 Id 共存，显式版胜出（表中只留显式版）；显式-显式、内置-内置重复
     仍 fail fast（"重复 Id fail fast" 收窄为同区内）。真搬出时 Id 跟随游戏、内置行同笔删除，
     此规则休眠。实施切片见 [migration-plan.md](migration-plan.md)。
+14. **NuGet 包面拆包、门面留名、统一 0.1.0**（2026-12-24）：宿主入口库（`Niantu.Cli` /
+    `Niantu.Debug` / `Niantu.Play` / `Niantu.Eval`）**不拖内置游戏**——`GameCatalog` 门面
+    下沉 `Niantu.GameApi`（外部作者看到的公共面零改动），内置数组改名 `Builtins.Games`
+    （in-repo 插行契约一字迁移）；三个宿主 exe 的 `Main` 移入薄壳项目 `Niantu.*.App`
+    （二进制名 `niantu` / `niantu-play` / `niantu-debug` 不变；`niantu` 工具包 id 改
+    `Niantu.Tool`）。版本全家桶统一 **0.1.0** 起（SemVer 0.x，1.0.0 = 面稳后再锁）；
+    「快照格式 v1」（`Snapshot.Version = 1` 的形状 + 确定性与哈希合同 + 回放格式）独立成
+    契约 + 守门测试，不跟包版本走。实施切片见 [migration-plan.md](migration-plan.md) §7。

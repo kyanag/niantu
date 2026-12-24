@@ -7,7 +7,6 @@ using Niantu.Debug;
 using Niantu.Eval;
 using Niantu.Games;
 using Niantu.Headless;
-using Niantu.Demo;
 using Niantu.Std2D;
 
 namespace Niantu.Cli;
@@ -1286,7 +1285,9 @@ public static class CliHost
         string? outDir = null;
         var force = false;
         var external = false;
+        var projectRef = false;
         string? engine = null;
+        string? feed = null;
 
         for (var i = 1; i < args.Length; i++)
         {
@@ -1302,20 +1303,28 @@ public static class CliHost
                 case "--external":
                     external = true;
                     break;
+                case "--project-ref":
+                    projectRef = true;
+                    break;
                 case "--engine":
                     engine = Value(args, ref i, option);
+                    break;
+                case "--feed":
+                    feed = Value(args, ref i, option);
                     break;
                 case "--json":
                     break;
                 case "-h":
                 case "--help":
-                    Console.WriteLine("usage: niantu new-game <game-id> [--out DIR] [--force] [--external] [--engine DIR] [--json]");
+                    Console.WriteLine("usage: niantu new-game <game-id> [--out DIR] [--force] [--external] [--engine DIR] [--feed SRC] [--project-ref] [--json]");
                     Console.WriteLine("  scaffolds Components/Systems/Game; in-repo mode (default) also registers the game");
-                    Console.WriteLine("  in GameCatalog, --external writes a standalone project that owns main()");
-                    Console.WriteLine("  --out DIR      target directory (default: src/Niantu.Games; --external: current directory)");
-                    Console.WriteLine("  --external     standalone project skeleton: explicit registration, no catalog edit");
-                    Console.WriteLine("  --engine DIR   engine root for --external references (default: probe for Niantu.slnx)");
-                    Console.WriteLine("  --force        overwrite an existing scaffold");
+                    Console.WriteLine("  in Builtins, --external writes a standalone project that owns main()");
+                    Console.WriteLine("  --out DIR       target directory (default: src/Niantu.Games; --external: current directory)");
+                    Console.WriteLine("  --external      standalone project skeleton: explicit registration, no catalog edit");
+                    Console.WriteLine("  --feed SRC      package source for the generated nuget.config (default: <engine>/artifacts/packages)");
+                    Console.WriteLine("  --project-ref   engine project references instead of packages (development inside the engine)");
+                    Console.WriteLine("  --engine DIR    engine root (default: probe for Niantu.slnx)");
+                    Console.WriteLine("  --force         overwrite an existing scaffold");
                     return 0;
                 default:
                     if (option.StartsWith("--", StringComparison.Ordinal))
@@ -1332,7 +1341,7 @@ public static class CliHost
 
         outDir ??= external ? "." : Path.Combine("src", "Niantu.Games");
         var result = external
-            ? GameScaffold.GenerateExternal(id, outDir, engine, force)
+            ? GameScaffold.GenerateExternal(id, outDir, engine, force, projectRef, feed)
             : GameScaffold.Generate(id, outDir, force);
         if (jsonRequested)
         {
@@ -1345,13 +1354,13 @@ public static class CliHost
             Console.WriteLine($"  written {file}");
         var registration = (string)result["registration"]!;
         if (registration == "inserted")
-            Console.WriteLine($"registered in GameCatalog: {result["registrationLine"]}");
+            Console.WriteLine($"registered in Builtins: {result["registrationLine"]}");
         else if (registration == "manual")
-            Console.WriteLine($"add this line to GameCatalog.Games: {result["registrationLine"]}");
+            Console.WriteLine($"add this line to Builtins.Games: {result["registrationLine"]}");
         else if (registration == "explicit")
             Console.WriteLine($"registered in Program.cs: {result["registrationLine"]}");
         else
-            Console.WriteLine("already registered in GameCatalog");
+            Console.WriteLine("already registered in Builtins");
         Console.WriteLine(external
             ? $"try: dotnet run --project {result["projectDir"]} -- run --ticks 100 --json"
             : $"try: niantu run --game {id} --ticks 100 --json");

@@ -2,6 +2,8 @@
   <PropertyGroup>
     <!-- SDL3-CS is a raw pointer-based binding; unsafe stays confined to this adapter. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <PackageId>Niantu.Platform.SDL3</PackageId>
+    <Description>Niantu (粘土引擎): SDL3 platform adapter (window, input, GPU renderer).</Description>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Niantu.Abstractions\Niantu.Abstractions.csproj" />

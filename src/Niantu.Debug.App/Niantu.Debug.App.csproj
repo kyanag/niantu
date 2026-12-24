@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The stock `niantu-debug` binary: the debug server over the built-in
+       games (external games carry their own `debug-server` subcommand).
+       Wire-up lives here so Niantu.Debug stays a pure engine library
+       (docs/migration-plan.md §7). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>niantu-debug</AssemblyName>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Niantu.Debug\Niantu.Debug.csproj" />
+    <ProjectReference Include="..\Niantu.Games\Niantu.Games.csproj" />
+  </ItemGroup>
+</Project>

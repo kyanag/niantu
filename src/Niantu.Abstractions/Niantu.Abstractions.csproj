@@ -1,1 +1,6 @@
-<Project Sdk="Microsoft.NET.Sdk" />
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>Niantu.Abstractions</PackageId>
+    <Description>Niantu (粘土引擎): core abstractions (world, component, query, RNG) shared by every layer.</Description>
+  </PropertyGroup>
+</Project>
