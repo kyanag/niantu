@@ -370,5 +370,7 @@ pack → 生成 → 还原构建 → 双跑同哈希 → 纯净断言（输出�
 - **补口（2026-12-24，用户"如何运行两个游戏"一问暴露）**：搬迁后实机窗口入口悬空——
   `CliHost` 无 `play` 动词，内置孪生时代的 `niantu-play --game <id>` 已不可用。两个小样
   `Program.cs` 补 `play` 动词转 `PlayHost.Run`（游戏拥有 main() 的应有之义），verify.ps1 加
-  `play --headless` 冒烟（与冻结基线同哈希——同哈希合同延伸到真机窗口）。脚手架模板仍无
-  `play` 动词（六件套不含 `Niantu.Play`），需要时模板一并补。
+  `play --headless` 冒烟（与冻结基线同哈希——同哈希合同延伸到真机窗口）。**脚手架模板同笔补上**
+  （`new-game --external` 的 Program.cs 加 `play` 动词，引用面六件套 → 七件套含 `Niantu.Play`，
+  CI `External game scaffold` 步骤加 `play --headless` 冒烟；生成项目实测三哈希全同
+  `e79a2e46dc7b0b92`）。

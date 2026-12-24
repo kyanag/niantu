@@ -75,6 +75,10 @@ jobs:
           h1=$(dotnet run --project "$out/Scaffold/Scaffold.csproj" --no-build -- run --ticks 200 --seed 42 --json | jq -r .finalHash)
           h2=$(dotnet run --project "$out/Scaffold/Scaffold.csproj" --no-build -- run --ticks 200 --seed 42 --json | jq -r .finalHash)
           test -n "$h1" && test "$h1" = "$h2"
+          # `play --headless` (the real-time window host, window-free) must
+          # reproduce the run hash -- the template wires PlayHost under `play`.
+          h3=$(dotnet run --project "$out/Scaffold/Scaffold.csproj" --no-build -- play --headless --ticks 200 --seed 42 --json | jq -r .finalHash)
+          test -n "$h3" && test "$h3" = "$h1"
           dotnet run --project "$out/Scaffold/Scaffold.csproj" --no-build -- describe --json \
             | jq -e '.games[0] == "ci.scaffold" and (.components | length > 0)' >/dev/null
           test ! -f "$out/Scaffold/bin/Debug/net10.0/Niantu.Games.dll"

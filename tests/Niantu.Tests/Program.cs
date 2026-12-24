@@ -3182,6 +3182,7 @@ internal static class Program
             Assert(csproj.Contains("<PackageReference Include=\"Niantu.GameApi\" Version=\"0.1.0\""), "contract layer packaged");
             Assert(csproj.Contains("<PackageReference Include=\"Niantu.Cli\" Version=\"0.1.0\""), "CLI host packaged");
             Assert(csproj.Contains("<PackageReference Include=\"Niantu.Debug\" Version=\"0.1.0\""), "debug host packaged");
+            Assert(csproj.Contains("<PackageReference Include=\"Niantu.Play\" Version=\"0.1.0\""), "play host packaged");
             Assert(csproj.Contains("OutputItemType=\"Analyzer\""), "CodeGen hangs as analyzer");
             Assert(!csproj.Contains("ProjectReference"), "packages, not project references");
             Assert(!csproj.Contains("Niantu.Games"), "built-in games not referenced");
@@ -3206,6 +3207,7 @@ internal static class Program
             // The entry point is the slice-3 pattern: the game owns main().
             var program = File.ReadAllText(Path.Combine(gameDir, "Program.cs"));
             Assert(program.Contains("CliHost.Run(args, new AsteroidsGame())"), "explicit registration line");
+            Assert(program.Contains("PlayHost.Run(args[1..], new AsteroidsGame())"), "play subcommand");
             Assert(program.Contains("DebugHost.Run(args[1..], new AsteroidsGame())"), "debug-server subcommand");
 
             // Game code is namespaced to the game itself, not Niantu.Games
@@ -3243,6 +3245,7 @@ internal static class Program
             Assert(csproj.Contains("../../engine/src/Niantu.GameApi/Niantu.GameApi.csproj"), "contract layer referenced relatively");
             Assert(csproj.Contains("src/Niantu.Cli/Niantu.Cli.csproj"), "CLI host referenced");
             Assert(csproj.Contains("src/Niantu.Debug/Niantu.Debug.csproj"), "debug host referenced");
+            Assert(csproj.Contains("src/Niantu.Play/Niantu.Play.csproj"), "play host referenced");
             Assert(csproj.Contains("OutputItemType=\"Analyzer\""), "CodeGen hangs as analyzer");
             Assert(!csproj.Contains("Niantu.Games.csproj"), "built-in games not referenced");
             System.Xml.Linq.XDocument.Parse(csproj);

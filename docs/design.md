@@ -634,8 +634,9 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
    `Niantu.Games`）。宿主侧 `--game` 分发已全链对齐（run/replay/describe/eval/debug 与 `niantu-play`，
    M10），此项只剩模板形态。
    **（✅ 已完成 2026-12-24：`niantu new-game <id> --external [--engine DIR]`——生成 csproj +
-   `Program.cs`（显式注册入口范式）+ 三件套 + `.gitignore`，即开即用；CI `External game scaffold`
-   步骤锁住生成项目的 build / run 确定性 / describe 优先级，见
+   `Program.cs`（显式注册入口范式：`play` 实机窗口 + `debug-server`）+ 三件套 + `.gitignore`，
+   即开即用；CI `External game scaffold` 步骤锁住生成项目的 build / run 确定性 /
+   play 同哈希冒烟 / describe 优先级，见
    [migration-plan.md](migration-plan.md) §5）**
 4. **两个小样真搬迁**：平台跳跃 / 星夜灯塔 VN 从 `src/Niantu.Games` 迁出成仓库外游戏
    （`F:\projects\niantu-games`），副本成为唯一真身；行为覆盖迁去外部项目各自的验收线

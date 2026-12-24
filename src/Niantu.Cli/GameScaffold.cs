@@ -393,6 +393,7 @@ public sealed class {pascal}Game : IGame
     <ProjectReference Include=""{engineRef}/src/Niantu.Std2D/Niantu.Std2D.csproj"" />
     <ProjectReference Include=""{engineRef}/src/Niantu.Cli/Niantu.Cli.csproj"" />
     <ProjectReference Include=""{engineRef}/src/Niantu.Debug/Niantu.Debug.csproj"" />
+    <ProjectReference Include=""{engineRef}/src/Niantu.Play/Niantu.Play.csproj"" />
     <ProjectReference Include=""{engineRef}/src/Niantu.CodeGen/Niantu.CodeGen.csproj""
                       OutputItemType=""Analyzer""
                       ReferenceOutputAssembly=""false"" />
@@ -417,6 +418,7 @@ public sealed class {pascal}Game : IGame
     <PackageReference Include=""Niantu.Std2D"" Version=""{PackageVersion}"" />
     <PackageReference Include=""Niantu.Cli"" Version=""{PackageVersion}"" />
     <PackageReference Include=""Niantu.Debug"" Version=""{PackageVersion}"" />
+    <PackageReference Include=""Niantu.Play"" Version=""{PackageVersion}"" />
     <PackageReference Include=""Niantu.CodeGen"" Version=""{PackageVersion}"" OutputItemType=""Analyzer"" ReferenceOutputAssembly=""false"" />
   </ItemGroup>
 </Project>
@@ -447,11 +449,16 @@ public sealed class {pascal}Game : IGame
 
     private static string ProgramSource(string pascal) => $@"using Niantu.Cli;
 using Niantu.Debug;
+using Niantu.Play;
 using {pascal};
 
-// The game owns main(): the full `niantu` command surface first, and the
-// debug server (JSON-RPC on stdio, same 21-tool MCP surface) under
-// `debug-server`, so debug/start binds this game by id.
+// The game owns main(): the full `niantu` command surface first, the
+// real-time window under `play` (SDL3; `play --headless` is the window-free
+// smoke form), and the debug server (JSON-RPC on stdio, same 21-tool MCP
+// surface) under `debug-server`, so debug/start binds this game by id.
+if (args.Length > 0 && args[0] == ""play"")
+    return PlayHost.Run(args[1..], new {pascal}Game());
+
 if (args.Length > 0 && args[0] == ""debug-server"")
     return DebugHost.Run(args[1..], new {pascal}Game());
 
