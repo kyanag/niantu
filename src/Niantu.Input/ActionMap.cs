@@ -57,7 +57,11 @@ public sealed class ActionMap
         bool Invert,
         float Deadzone);
 
-    /// <summary>Arrow keys, WASD, Space/Z to jump and the matching gamepad defaults.</summary>
+    /// <summary>
+    /// Arrow keys, WASD, Space/Z to jump and the matching gamepad defaults.
+    /// Menu vocabulary: Enter/X or gamepad x confirms, Escape or gamepad b
+    /// cancels, Tab or gamepad y opens a game's overlay (the VN backlog).
+    /// </summary>
     public static ActionMap Default()
     {
         var map = new ActionMap();
@@ -71,11 +75,18 @@ public sealed class ActionMap
         map.Bind("S", "move.down");
         map.Bind("Space", "jump");
         map.Bind("Z", "jump");
+        map.Bind("Enter", "confirm");
+        map.Bind("X", "confirm");
+        map.Bind("Escape", "cancel");
+        map.Bind("Tab", "backlog");
         map.BindButton("dpleft", "move.left");
         map.BindButton("dpright", "move.right");
         map.BindButton("dpup", "move.up");
         map.BindButton("dpdown", "move.down");
         map.BindButton("a", "jump");
+        map.BindButton("x", "confirm");
+        map.BindButton("b", "cancel");
+        map.BindButton("y", "backlog");
         map.BindAxis("leftx", "move.left", "move.right");
         map.BindAxis("lefty", "move.up", "move.down");
         return map;

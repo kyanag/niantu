@@ -12,6 +12,7 @@ public static class GameCatalog
         new Breakout.BreakoutGame(),
         new Sokoban.SokobanGame(),
         new Platformer.PlatformerGame(),
+        new VisualNovel.VnGame(),
     };
 
     public static IGame Default => Games[0];
