@@ -30,7 +30,7 @@ public sealed class TiledLayer
     public required byte[] Flags { get; init; }
 }
 
-/// <summary>The single tileset of a loaded map (thin scope: one tileset per map).</summary>
+/// <summary>One tileset of a loaded map (each tile layer binds exactly one).</summary>
 public sealed class TiledTileset
 {
     public required string Name { get; init; }
@@ -48,10 +48,23 @@ public sealed class TiledTileset
 }
 
 /// <summary>
+/// One exported tile layer: byte values plus the single tileset they belong
+/// to (the engine binds one tileset per layer, docs/engine-gaps-plan.md).
+/// The tileset is the first one of the map only for a completely empty layer.
+/// </summary>
+public sealed class TiledLayerExport
+{
+    public required string Name { get; init; }
+    public required byte[] Values { get; init; }
+    public required TiledTileset Tileset { get; init; }
+}
+
+/// <summary>
 /// A parsed Tiled map (thin scope, see <see cref="Parse"/>): orthogonal, square
-/// tiles, one tileset, finite grid. The parser is host-side asset pipeline like
-/// TextureLoader -- the result converts into simulation state (TilemapData via
-/// <see cref="ToTileBytes"/>) and render metadata (<see cref="BuildAtlas"/>,
+/// tiles, finite grid, one tileset per tile layer. The parser is host-side
+/// asset pipeline like TextureLoader -- the result converts into simulation
+/// state (TilemapData / TilemapLayers via <see cref="ToTileBytes"/> /
+/// <see cref="ToTileLayers"/>) and render metadata (<see cref="BuildAtlas"/>,
 /// <see cref="ToTileOrientations"/>) in the caller.
 /// </summary>
 public sealed class TiledMap
@@ -62,7 +75,16 @@ public sealed class TiledMap
     /// <summary>World units per tile (Tiled tilewidth; square tiles only).</summary>
     public float TileSize { get; init; }
 
-    public required TiledTileset Tileset { get; init; }
+    /// <summary>
+    /// All tilesets of the map in file order. Thin scope binds exactly one
+    /// tileset per tile layer: a layer mixing tilesets is rejected when
+    /// exported (split it in Tiled into one layer per tileset).
+    /// </summary>
+    public required IReadOnlyList<TiledTileset> Tilesets { get; init; }
+
+    /// <summary>The first tileset; enough for single-tileset maps (see <see cref="Tilesets"/>).</summary>
+    public TiledTileset Tileset => Tilesets[0];
+
     public required IReadOnlyList<TiledLayer> Layers { get; init; }
     public required IReadOnlyList<TiledObject> Objects { get; init; }
 
@@ -70,29 +92,88 @@ public sealed class TiledMap
     /// The chosen tile layer as TilemapData byte values: 0 = empty, otherwise
     /// local tile id + 1 (so TilemapData's "nonzero = solid" collision
     /// semantics work unchanged and the renderer maps value - 1 through the
-    /// atlas). layerName null selects the first tile layer.
+    /// layer's atlas). Values map through the tileset the layer is bound to;
+    /// a layer mixing tilesets is rejected. layerName null selects the first
+    /// tile layer.
     /// </summary>
-    public byte[] ToTileBytes(string? layerName = null)
+    public byte[] ToTileBytes(string? layerName = null) => ExportLayer(FindLayer(layerName)).Values;
+
+    /// <summary>
+    /// Every tile layer as byte values plus its bound tileset (map layer
+    /// order), ready to build a TilemapLayers stack with one atlas per layer.
+    /// </summary>
+    public IReadOnlyList<TiledLayerExport> ToTileLayers()
     {
-        var layer = FindLayer(layerName);
+        var exports = new List<TiledLayerExport>(Layers.Count);
+        foreach (var layer in Layers)
+            exports.Add(ExportLayer(layer));
+        return exports;
+    }
+
+    /// <summary>
+    /// Binds one layer to exactly one tileset and maps its gids to byte
+    /// values. Empty layers bind the first tileset (no values to map).
+    /// </summary>
+    private TiledLayerExport ExportLayer(TiledLayer layer)
+    {
         var values = new byte[layer.Gids.Length];
+        TiledTileset? bound = null;
         for (var i = 0; i < layer.Gids.Length; i++)
         {
             var gid = layer.Gids[i];
             if (gid == 0) continue;
-            var local = gid - Tileset.FirstGid;
+            var owner = TilesetForGid(gid, layer.Name, i);
+            if (bound is null)
+            {
+                bound = owner;
+            }
+            else if (!ReferenceEquals(bound, owner))
+            {
+                throw new InvalidDataException(
+                    $"layer '{layer.Name}' mixes tilesets '{bound.Name}' and '{owner.Name}' " +
+                    $"(cell {i}, gid {gid}); the engine binds one tileset per layer -- " +
+                    "split the layer in Tiled into one layer per tileset");
+            }
+
+            var local = gid - owner.FirstGid;
             if (local < 0 || local > 254)
                 throw new InvalidDataException(
                     $"tile gid {gid} maps to local id {local}, outside 0..254; " +
                     "TilemapData values are bytes (split the tileset or use fewer tiles)");
             values[i] = (byte)(local + 1);
         }
-        return values;
+
+        return new TiledLayerExport
+        {
+            Name = layer.Name,
+            Values = values,
+            Tileset = bound ?? Tilesets[0]
+        };
     }
 
-    /// <summary>The atlas metadata for the tileset under a texture name the host registered.</summary>
-    public TilesetAtlas BuildAtlas(string textureName) =>
-        new(textureName, Tileset.Columns, Tileset.TileWidth, Tileset.TileHeight, Tileset.Margin, Tileset.Spacing);
+    /// <summary>The tileset a gid belongs to: the one with the largest firstgid at or below it.</summary>
+    private TiledTileset TilesetForGid(int gid, string layerName, int cell)
+    {
+        TiledTileset? owner = null;
+        foreach (var tileset in Tilesets)
+        {
+            if (tileset.FirstGid <= gid && (owner is null || tileset.FirstGid > owner.FirstGid))
+                owner = tileset;
+        }
+        return owner ?? throw new InvalidDataException(
+            $"layer '{layerName}' cell {cell} has gid {gid}, below every tileset firstgid");
+    }
+
+    /// <summary>
+    /// The atlas metadata for a tileset under a texture name the host
+    /// registered. layerName selects the tileset bound to that layer (null:
+    /// the first tileset, fine for single-tileset maps).
+    /// </summary>
+    public TilesetAtlas BuildAtlas(string textureName, string? layerName = null)
+    {
+        var tileset = layerName is null ? Tilesets[0] : ExportLayer(FindLayer(layerName)).Tileset;
+        return new(textureName, tileset.Columns, tileset.TileWidth, tileset.TileHeight, tileset.Margin, tileset.Spacing);
+    }
 
     /// <summary>
     /// The chosen tile layer's per-cell render orientation from Tiled's flip
@@ -152,11 +233,11 @@ public sealed class TiledMap
 
     /// <summary>
     /// Parses .tmx XML. Thin scope, all violations rejected with a clear
-    /// message: orthogonal maps, square tiles, finite grid, exactly one
-    /// tileset (inline or one external .tsx), layer data as CSV or base64
-    /// (uncompressed, zlib or gzip). Tile flip flags parse into per-cell
-    /// orientations (see <see cref="ToTileOrientations"/>); the rotated-hex
-    /// flag is rejected.
+    /// message: orthogonal maps, square tiles, finite grid, one or more
+    /// tilesets (inline or external .tsx) with one tileset per tile layer,
+    /// layer data as CSV or base64 (uncompressed, zlib or gzip). Tile flip
+    /// flags parse into per-cell orientations (see <see cref="ToTileOrientations"/>);
+    /// the rotated-hex flag is rejected.
     /// </summary>
     public static TiledMap Parse(string xml, string? baseDir = null)
     {
@@ -180,13 +261,21 @@ public sealed class TiledMap
             throw new InvalidDataException(
                 $"only square tiles are supported; map tiles are {tileWidth}x{tileHeight}");
 
-        var tilesets = map.Elements("tileset").ToList();
-        if (tilesets.Count == 0)
+        var tilesetElements = map.Elements("tileset").ToList();
+        if (tilesetElements.Count == 0)
             throw new InvalidDataException("map has no <tileset>");
-        if (tilesets.Count > 1)
-            throw new InvalidDataException(
-                $"map has {tilesets.Count} tilesets; thin scope supports exactly one");
-        var tileset = ParseTileset(tilesets[0], baseDir, tileWidth);
+        var tilesets = new List<TiledTileset>(tilesetElements.Count);
+        foreach (var element in tilesetElements)
+        {
+            var tileset = ParseTileset(element, baseDir, tileWidth);
+            foreach (var existing in tilesets)
+            {
+                if (existing.FirstGid == tileset.FirstGid)
+                    throw new InvalidDataException(
+                        $"tilesets '{existing.Name}' and '{tileset.Name}' share firstgid {tileset.FirstGid}");
+            }
+            tilesets.Add(tileset);
+        }
 
         var layers = new List<TiledLayer>();
         foreach (var layer in map.Elements("layer"))
@@ -233,7 +322,7 @@ public sealed class TiledMap
             Width = width,
             Height = height,
             TileSize = tileWidth,
-            Tileset = tileset,
+            Tilesets = tilesets,
             Layers = layers,
             Objects = objects
         };

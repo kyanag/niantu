@@ -112,3 +112,12 @@ scope.md 整线销账。每切片收口即提交，记录回本页（实施备�
   遮挡剔除与多层的交互如实锁进测试：不透明顶格瓦片剔除同格下层瓦片（像素等价，报 `Occluded`）。
   测试 `TilemapLayerExtraction`：层序/命名/相机逐层剔除/每层图集源矩形/每层 orientations 与颜色/
   缺图集纯色回退/单层回归/空栈。84/84 全绿，`behavior-hash-lock.json` 不动。
+- **切片 3（2026-12-24）**：`TiledMap` 从"一图一 tileset"扩为 `Tilesets` 列表（firstgid 区间归属 =
+  "gid 落在 firstgid 最大的那个 tileset"）；`Tileset` 保留为第一个 tileset（旧单图用法零迁移）；
+  `ToTileLayers()` 导出全部层（`TiledLayerExport{Name,Values,Tileset}`，层序保留；空层绑定第一个
+  tileset）；`BuildAtlas(texture, layerName?)` 按层归属 tileset 出图集几何；**层纯度校验**：混刷
+  tileset 的层导出时报错（含两个 tileset 名 + "拆层"指引），gid 低于所有 firstgid 也报错；
+  Parse 认多 `<tileset>`（inline / 外部 .tsx 皆可），firstgid 重复拒绝。旧断言"多 tileset 拒绝"
+  随新语义改为"firstgid 重复拒绝"。测试 `TiledMultiTilesetLayers`：双 tileset 层归属/逐层字节/
+  空层绑定/每层图集几何/混刷报错信息含两素材名与修法/干净层不受牵连。85/85 全绿，
+  `behavior-hash-lock.json` 不动。

@@ -57,6 +57,7 @@ internal static class Program
             ("tilemap: multi-layer composition, per-layer collision and codec roundtrip", TilemapLayersRules),
             ("tiles: multi-layer extraction stacks quads with per-layer atlases", TilemapLayerExtraction),
             ("tiled: csv and base64 layers, atlas rects and objects parse", TiledMapParsing),
+            ("tiled: multi-tileset maps bind one tileset per layer and reject mixing", TiledMultiTilesetLayers),
             ("tiles: extraction emits camera-culled tilemap quads with atlas rects", TilemapExtraction),
             ("trig: deterministic degree sin/cos track libm and fold exactly", TrigDeterminism),
             ("rotation: rotated quads cover, hit-test, sample and blend like the fast path", RotatedRasterization),
@@ -1609,10 +1610,12 @@ internal static class Program
         AssertThrows<InvalidDataException>(
             () => TiledMap.Parse(tmx.Replace("tileheight=\"16\"", "tileheight=\"8\"")),
             "non-square tiles are rejected");
+        // Duplicate firstgids make gid ownership ambiguous and are rejected.
         AssertThrows<InvalidDataException>(
             () => TiledMap.Parse(tmx.Replace("</tileset>",
-                "</tileset><tileset firstgid=\"9\"><image source=\"b.png\" width=\"16\" height=\"16\"/></tileset>")),
-            "multiple tilesets are rejected");
+                "</tileset><tileset firstgid=\"3\" name=\"dup\" tilewidth=\"16\" tileheight=\"16\" tilecount=\"4\" columns=\"4\">" +
+                "<image source=\"b.png\" width=\"72\" height=\"36\"/></tileset>")),
+            "duplicate firstgids are rejected");
 
         // External .tsx tilesets resolve against the base directory.
         var dir = Path.Combine(Path.GetTempPath(), "niantu-tmx-" + Guid.NewGuid().ToString("n"));
@@ -1637,6 +1640,70 @@ internal static class Program
         {
             Directory.Delete(dir, true);
         }
+    }
+
+    private static void TiledMultiTilesetLayers()
+    {
+        // 2x2 map with two tilesets: terrain (firstgid 1) and props (firstgid 10).
+        const string tmx = @"<map orientation=""orthogonal"" width=""2"" height=""2"" tilewidth=""16"" tileheight=""16"">
+  <tileset firstgid=""1"" name=""terrain"" tilewidth=""16"" tileheight=""16"" tilecount=""8"" columns=""4"" margin=""1"">
+    <image source=""terrain.png"" width=""68"" height=""34""/>
+  </tileset>
+  <tileset firstgid=""10"" name=""props"" tilewidth=""16"" tileheight=""16"" tilecount=""4"" columns=""2"" spacing=""2"">
+    <image source=""props.png"" width=""34"" height=""34""/>
+  </tileset>
+  <layer name=""ground"" width=""2"" height=""2"">
+    <data encoding=""csv"">1,2,0,1</data>
+  </layer>
+  <layer name=""props"" width=""2"" height=""2"">
+    <data encoding=""csv"">10,0,11,0</data>
+  </layer>
+  <layer name=""empty"" width=""2"" height=""2"">
+    <data encoding=""csv"">0,0,0,0</data>
+  </layer>
+</map>";
+
+        var map = TiledMap.Parse(tmx);
+        AssertEqual(2, map.Tilesets.Count, "both tilesets parse");
+        AssertEqual("terrain", map.Tileset.Name, "Tileset stays the first tileset");
+        AssertEqual(10, map.Tilesets[1].FirstGid, "second tileset firstgid");
+
+        // ToTileLayers exports every layer with its bound tileset in map order.
+        var exports = map.ToTileLayers();
+        AssertEqual(3, exports.Count, "one export per layer");
+        AssertEqual("ground", exports[0].Name, "export names keep layer order");
+        AssertEqual("1,2,0,1", string.Join(",", exports[0].Values), "ground values");
+        AssertEqual("terrain", exports[0].Tileset.Name, "ground binds terrain");
+        AssertEqual("1,0,2,0", string.Join(",", exports[1].Values), "props values (local ids through props firstgid)");
+        AssertEqual("props", exports[1].Tileset.Name, "props binds props");
+        AssertEqual("0,0,0,0", string.Join(",", exports[2].Values), "empty layer values");
+        AssertEqual("terrain", exports[2].Tileset.Name, "empty layer binds the first tileset");
+
+        // Each layer's atlas comes from its own tileset geometry.
+        var groundAtlas = map.BuildAtlas("terrain.png", "ground");
+        AssertEqual(4, groundAtlas.Columns, "terrain atlas columns");
+        AssertNear(1f, groundAtlas.Margin, "terrain atlas margin");
+        var propsAtlas = map.BuildAtlas("props.png", "props");
+        AssertEqual(2, propsAtlas.Columns, "props atlas columns");
+        AssertNear(2f, propsAtlas.Spacing, "props atlas spacing");
+
+        // One layer mixing tilesets is rejected at export with both names.
+        var mixed = TiledMap.Parse(tmx.Replace(
+            """<data encoding="csv">10,0,11,0</data>""",
+            """<data encoding="csv">1,10,0,0</data>"""));
+        try
+        {
+            mixed.ToTileBytes("props");
+            Assert(false, "mixed layer is rejected");
+        }
+        catch (InvalidDataException exception)
+        {
+            Assert(exception.Message.Contains("terrain", StringComparison.Ordinal) &&
+                   exception.Message.Contains("props", StringComparison.Ordinal),
+                "error names both tilesets");
+            Assert(exception.Message.Contains("split", StringComparison.Ordinal), "error tells the fix");
+        }
+        AssertEqual("1,2,0,1", string.Join(",", mixed.ToTileBytes("ground")), "clean layers still export");
     }
 
     private static void AssertOrientation(
