@@ -78,7 +78,8 @@ internal static class Program
             ("games: registry, deterministic runs and the sokoban solve", GameCatalogAndGames),
             ("registry: explicit games register and resolve", GameRegistryRegistration),
             ("registry: explicit games outrank built-ins", GameRegistryPriority),
-            ("registry: duplicate ids fail fast", GameRegistryDuplicateIds),
+            ("registry: duplicate ids fail fast within a section", GameRegistryDuplicateIds),
+            ("registry: explicit game shadows its built-in twin", GameRegistryTwinShadowing),
             ("registry: first resolve freezes registration", GameRegistryFreezing),
             ("platformer: frozen hashes, the authored solve and the death chain", PlatformerSolve),
             ("vn: frozen hashes, the authored route and the backlog ring", VnSolve),
@@ -2888,10 +2889,34 @@ internal static class Program
             () => registry.Register(new StubGame("ext.dup")));
         Assert(clash.Message.Contains("ext.dup"), "duplicate error names the id");
 
-        registry.RegisterBuiltins(new StubGame("builtin.alpha"));
-        var cross = AssertThrows<InvalidOperationException>(
-            () => registry.Register(new StubGame("builtin.alpha")));
-        Assert(cross.Message.Contains("builtin.alpha"), "cross-section clash fails fast too");
+        // Built-in arrays may not repeat an id either. Explicit-vs-built-in
+        // is a different story: see GameRegistryTwinShadowing.
+        var seeded = new GameRegistry();
+        AssertThrows<InvalidOperationException>(() =>
+            seeded.RegisterBuiltins(new StubGame("builtin.alpha"), new StubGame("builtin.alpha")));
+    }
+
+    private static void GameRegistryTwinShadowing()
+    {
+        // Migration state: the external version of a game being moved out of
+        // the repo runs with the same id while the built-in twin still ships
+        // with the host entry. The explicit version wins in either seeding
+        // order, and the twin never reaches the table.
+        var builtinFirst = new GameRegistry();
+        builtinFirst.RegisterBuiltins(new StubGame("builtin.alpha"), new StubGame("twin.game"));
+        var external = new StubGame("twin.game");
+        builtinFirst.Register(external);
+        AssertEqual(2, builtinFirst.All.Count, "built-in twin is shadowed, not duplicated");
+        Assert(ReferenceEquals(external, builtinFirst.Find("twin.game")), "explicit version resolves");
+        AssertEqual("twin.game", builtinFirst.Default.Id, "shadowing game is the default");
+
+        var explicitFirst = new GameRegistry();
+        var external2 = new StubGame("twin.game");
+        explicitFirst.Register(external2);
+        explicitFirst.RegisterBuiltins(new StubGame("builtin.alpha"), new StubGame("twin.game"));
+        AssertEqual(2, explicitFirst.All.Count, "shadowing does not depend on seeding order");
+        AssertEqual("builtin.alpha", explicitFirst.All[1].Id, "untouched built-ins keep their order");
+        Assert(ReferenceEquals(external2, explicitFirst.Find("twin.game")), "explicit version resolves");
     }
 
     private static void GameRegistryFreezing()

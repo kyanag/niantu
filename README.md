@@ -478,8 +478,9 @@ dotnet src\Niantu.Cli\bin\Debug\net10.0\niantu.dll new-game my.asteroids --exter
   单文件与 `dotnet tool` 两条路线（`tools/release.ps1`）。
 - **既定路线（B 派）**：游戏是独立项目，引擎是引用的库（code-first、无编辑器、游戏方拥有 `main()`）。
   迁移三件事（NuGet 打包 / 外部 `IGame` 注册 / 仓库外脚手架）见 [docs/design.md](docs/design.md) §8.2，
-  实施切片与顺序见 [docs/migration-plan.md](docs/migration-plan.md)；**外部 `IGame` 注册与
-  `new-game` 仓库外模板均已完成**（2026-12-24），剩 NuGet 打包。
+  实施切片与顺序见 [docs/migration-plan.md](docs/migration-plan.md)；**外部 `IGame` 注册、
+  `new-game` 仓库外模板与两个小样的仓库外验证均已完成**（2026-12-24，副本在
+  `F:\projects\niantu-games\`），剩 NuGet 打包。
 
 ## 更多文档
 

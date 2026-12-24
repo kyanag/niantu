@@ -618,6 +618,11 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
 1. **打包**：`Niantu.Abstractions` / `Niantu.Core` / `Niantu.Std2D` / `Niantu.CodeGen` /
    `Niantu.Assets` / `Niantu.Headless` 拆 NuGet 包（或项目模板），游戏仓库以 `PackageReference`
    或项目引用接入；版本策略与"快照格式 v1"稳定面一起冻结。
+   **（⏳ 前置验证已完成 2026-12-24：Platformer / 星夜灯塔两个小样的仓库外副本全绿、外部 API
+   面验证完整（游戏代码零改动 + 8 组哈希逐字节对拍全同），见
+   [migration-plan.md](migration-plan.md) §6——可以动手冻结。打包时的待答题：宿主入口
+   （Niantu.Cli / Niantu.Debug）传递引用 `Niantu.Games` / `Niantu.Demo`，内置游戏会搭车进
+   每个外部 exe——包形态拆不拆）**
 2. **外部游戏注册**：为引擎仓库外的 `IGame` 提供注册机制——保持编译期注册、零反射、NativeAOT
    （已定 2026-12-24：**宿主入口显式注册 API**，见 §9 第 13 条；**不用运行时反射扫描**）；
    `niantu` CLI / `niantu-debug` 的 `--game` 与会话绑定支持外部游戏。
@@ -637,7 +642,8 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
 确定性合同（同 build + 同 seed/输入 → 同快照/哈希）与回放契约不变。
 
 > 第 2 件事已按此验收线在 `examples/external/` 整线走通（2026-12-24）；第 3 件事的生成项目同样走通
-> （2026-12-24，CI 锁住）；打包一件的验收沿用此线。
+> （2026-12-24，CI 锁住）；两个小样的仓库外副本再整线走一遍（2026-12-24，`F:\projects\niantu-games`
+> verify.ps1 16/16，哈希与内置原版逐字节对拍全同）；打包一件的验收沿用此线。
 
 ## 9. 设计决策记录（简版）
 
@@ -667,4 +673,7 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
     自己的 `IGame` 后调用宿主入口（不是把 dll 塞进宿主——零反射 / NativeAOT 契约下没有 plugin 路线）。
     语义三条：重复 Id fail fast、注册顺序 = 优先级（显式注册排内置前，`Default` = 表首语义不变）、
     首次 resolve 即冻结。source generator 留给注册行冗余成为真问题的阶段后补。
-    实施切片见 [migration-plan.md](migration-plan.md)。
+    **增补（2026-12-24，§8.2 第 1 件前置验证实测暴露）**：**显式注册覆盖内置孪生**——搬出过渡期
+    语义：外部版可与内置孪生同 Id 共存，显式版胜出（表中只留显式版）；显式-显式、内置-内置重复
+    仍 fail fast（"重复 Id fail fast" 收窄为同区内）。真搬出时 Id 跟随游戏、内置行同笔删除，
+    此规则休眠。实施切片见 [migration-plan.md](migration-plan.md)。

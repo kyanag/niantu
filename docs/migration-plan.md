@@ -1,6 +1,6 @@
 # 交付形态迁移实施计划（B 派路线）
 
-> 状态：第 2 件事**已完成**（2026-12-24，切片 1-5）；第 3 件事**已完成**（2026-12-24，§5）；剩第 1 件（NuGet 打包）留接口位（§4）。
+> 状态：第 2 件事**已完成**（2026-12-24，切片 1-5）；第 3 件事**已完成**（2026-12-24，§5）；第 1 件事**前置验证已完成**（2026-12-24，§6 全绿：两个小样仓库外验证外部 API 面）；下一步即冻结版本做 NuGet 打包（§4）。
 > 顺序：**2 → 3 → 1**——外部游戏注册 → 仓库外脚手架 → NuGet 打包。本文详拆第 2 / 3 两件事，第 1 件只留接口位。
 > 顺序：**2 → 3 → 1**——外部游戏注册 → 仓库外脚手架 → NuGet 打包。本文详拆第 2 件事，第 3/1 件只留接口位。
 > 选型（2026-12-24）：注册机制定**宿主入口显式注册 API**；不用运行时反射扫描，source generator 留作后补（理由见 §2）。
@@ -153,6 +153,73 @@ ci.scaffold --external` 生成到临时目录 → `dotnet build` → 连跑两�
 `debug/start → continue → query`，tick 200 哈希 `cb52dcf2b8b0df2a` 与 CLI / replay 三方一致；
 MCP `tools/list` = 21）。回归全家桶全绿（build 0 警告 0 错误、tests 80/80、eval 43/46、
 `behavior-hash-lock.json` 逐字节不动）。
+
+## 6. 切片拆解（第 1 件事前置：两个小样搬出仓库验证外部 API 面）
+
+> 开工 2026-12-24，紧接第 3 件事收口。语义（2026-12-24 确认）：**外部副本验证**——内置 5 游戏
+> 注册行、eval 题库、测试、哈希锁全不动（真搬迁会打破"构建/测试全绿"不变式，属 NuGet 冻结后
+> 的另一步）；落点 `F:\projects\niantu-games\`（仓库外同级目录，长期可作两个游戏搬出后的真家）。
+> 目的：§4 第 1 件的前置——外部 API 面被两个真实游戏（Platformer / 星夜灯塔）验证过后，
+> 才冻结版本策略与"快照格式 v1"稳定面。
+
+### 切片 A0：注册语义升级——显式注册覆盖内置孪生（开工实测暴露）
+
+**已完成（2026-12-24）**。实施备注：`GameRegistry` 查重收窄为同区 fail fast（显式-显式、
+内置-内置重复仍拒绝），`Resolved()` 里内置孪生让位于显式版（表中只留一份，两种播种顺序皆可）；
+注册语义测试改写跨区用例 + 新增孪生遮蔽用例（81/81）；[design.md](design.md) §9 第 13 条增补。
+
+- **背景**：验证开工第一跑即暴露（2026-12-24）——`Niantu.Cli` / `Niantu.Debug` 传递引用
+  `Niantu.Games` / `Niantu.Demo`，内置游戏搭车进每个外部 exe；副本与内置孪生同 Id 撞
+  `GameRegistry` 跨区查重 fail fast（实测 `game 'niantu.games.vn' is already registered`）。
+  类型层另有 CS0436 孪生遮蔽（csproj `NoWarn` 压制即可，编译 0 警告 0 错误——过渡态产物，
+  真搬出后孪生消失自消）。
+- **决策（2026-12-24 确认）**：**显式注册覆盖内置孪生**——搬出过渡期语义：外部版可与内置孪生
+  同 Id 共存，显式版胜出（表中只留显式版）；显式-显式、内置-内置重复仍 fail fast；
+  首次 resolve 冻结不变。真搬出时 Id 跟随游戏、内置行同笔删除，此规则休眠。
+- **改什么**：`GameRegistry` 查重改同区 fail fast + resolve 时显式遮蔽内置孪生；注册语义
+  测试改写跨区用例 + 新增孪生遮蔽用例；[design.md](design.md) §9 第 13 条增补。
+- **验收**：两个副本以真 Id（`niantu.games.platformer` / `niantu.games.vn`）在外部 exe
+  直接起跑；仓库回归全绿。
+- **完成定义**：副本代码与题库**零改动**可跑——切片 A/B 的验证保真度不打折。
+
+### 切片 A：搬运 + 构建验证（API 面完整性）
+
+**已完成（2026-12-24）**。实施备注：骨架用 `niantu new-game --external` 生成（类名恰好对上
+`PlatformerGame` / `VnGame`），三件套换仓库内**原样拷贝**（VN 4 文件含 `Script.cs`），
+`Program.cs` using 对齐 `Niantu.Games.*`。csproj 加 `NoWarn CS0436`——宿主入口传递引用
+`Niantu.Games`，内置孪生同名同命名空间，副本故意遮蔽之（过渡态类型产物，真搬出自消）；
+编译 0 警告 0 错误，**游戏代码零改动**。
+
+- **改什么**（仓库外，仓库内零代码改动）：`F:\projects\niantu-games\{Platformer,Vn}\` 两个独立
+  项目——骨架用 `niantu new-game --external` 生成（csproj / `Program.cs` / `.gitignore`，类名
+  恰好对上 `PlatformerGame` / `VnGame`），三件套换 `src/Niantu.Games/{Platformer,VisualNovel}`
+  **原样拷贝**（含 `namespace Niantu.Games.*`，靠命名空间嵌套解析 `IGame`——游戏代码零改动），
+  `Program.cs` 的 using 对齐 `Niantu.Games.*`。id 保持 `niantu.games.platformer` / `niantu.games.vn`。
+- **验收**：只引公开面（GameApi + Core + Std2D + Cli/Debug 入口 + CodeGen Analyzer）编译
+  0 警告 0 错误；暴露缺口即回修引擎（单开切片）。
+- **完成定义**：两个游戏**代码零改动**、仅公开面编译通过。
+
+### 切片 B：行为对拍 + 整线走查 + 文档销账
+
+**已完成（2026-12-24）**。实施备注：`F:\projects\niantu-games\verify.ps1` **16/16 全绿**——
+8 组双宿主（`niantu.exe --game` vs 游戏 exe）对拍 `finalHash` 逐字节全同（VN idle
+`d68d2746eacf0c90` 与 scope.md 冻结值一致；platformer idle `8022fff890632602`）；eval 子集
+5/5×2（按 `"game"` 过滤，checks/answers/scenarios/fixtures 逐字节原样）；replay
+`hashMatches`×2；debug `start → continue → query`×2（continue 哈希与 `run` 三方一致）。
+踩坑两处记录在案：PS 5.1 把无 BOM 的 UTF-8 脚本按 GBK 解析、中文注释吞换行 → 脚本改纯 ASCII；
+`@('a' + $x + 'b', 'c')` 的逗号优先级高于 `+`，三条 JSON-RPC 请求被粘成一行 → 拼接元素一律
+加括号。回归全家桶全绿（build 0 警告 0 错误、tests 81/81、eval 43/46、
+`behavior-hash-lock.json` 逐字节不动）。
+
+- **改什么**：对拍脚本 `verify.ps1`（仓库外）——同 seed/inputs 双宿主（`niantu.exe` vs 外部 exe）
+  `run --input` 对 `finalHash`（每游戏 idle + 2 组行为题输入）；外部 exe 跑该游戏题库子集
+  （tasks 按 `"game"` 过滤 + scenarios/fixtures + answers.sample.json）`eval`；replay 校验 +
+  debug 主线（`debug/start → continue → query`）；文档（本文 §4/§6 销账、[design.md](design.md)
+  §8.2 备注、`niantu-games/README.md`）。
+- **验收**：哈希逐组全同（确定性逐字节对拍）；子集题全过；replay `hashMatches: true`；debug
+  主线通；回归全家桶复跑全绿（仓库代码零改动）。
+- **完成定义**：外部 API 面经两个真实游戏验证完整 + 确定性逐字节对拍一致——§4 第 1 件前置清零，
+  可以冻结版本做 NuGet 打包。
 
 - **改什么**：CI 加一步（`External game scaffold`）：`niantu new-game`（external）生成到临时目录 →
   `dotnet build` → 连跑两次 `run --ticks 200 --seed 42` 同哈希 → `describe --json`；回归全家桶
