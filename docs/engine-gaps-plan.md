@@ -126,3 +126,11 @@ scope.md 整线销账。每切片收口即提交，记录回本页（实施备�
   「已知限制」同步）；scope.md 生活模拟「多层瓦片」行 ✅ + 缺口表第 4 条销账；design.md §8.3
   记录；compatibility.md §2 补「资源值是增量面」（新 codec 不动 v1 信封与既有字节，
   锚点 `TilemapRules`/`TilemapLayersRules`）。
+- **切片 5（2026-12-24）**：`GridPathfinder` + `GridPathOptions(AllowDiagonal, MaxExpansions)` 落
+  Std2D——整数 A*（直行 10 / 斜行 14，Manhattan / Octile 启发式，全程零浮点，不踩 math-contract
+  禁令）；开放集优先级 `PathPriority` 全序（f → h → y → x → 入队序），平局裁决与堆实现无关；
+  8 向禁拐角（对角两侧正交必须可走）；路径含起终点，起终点不可走 / 无路 / 超预算 → false 且
+  清空列表；bool 网格与 `TilemapLayers` 复合（= 碰撞开启层的可走掩码）两个入口。测试
+  `GridPathfinding`：直线/绕障最优（8 步 9 点）/重复调用逐点一致/对称迷宫平局固定走左上
+  （期望路径逐点断言）/无路清列表/不可走与越界端点/尺寸校验/8 向斜跳与禁拐角/Octile 最优/
+  预算超限与够用/栈复合开关碰撞层路线变直。86/86 全绿，`behavior-hash-lock.json` 不动。

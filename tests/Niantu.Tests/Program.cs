@@ -56,6 +56,7 @@ internal static class Program
             ("tilemap: tile queries and resource codec roundtrip", TilemapRules),
             ("tilemap: multi-layer composition, per-layer collision and codec roundtrip", TilemapLayersRules),
             ("tiles: multi-layer extraction stacks quads with per-layer atlases", TilemapLayerExtraction),
+            ("path: deterministic grid A* finds optimal paths and refuses impossible ones", GridPathfinding),
             ("tiled: csv and base64 layers, atlas rects and objects parse", TiledMapParsing),
             ("tiled: multi-tileset maps bind one tileset per layer and reject mixing", TiledMultiTilesetLayers),
             ("tiles: extraction emits camera-culled tilemap quads with atlas rects", TilemapExtraction),
@@ -1224,6 +1225,95 @@ internal static class Program
         AssertEqual(3, culled.Commands.Count, "opaque top layer occludes the covered tile");
         Assert(!culled.Commands.Any(c => c.EntityName == "tile.1.1.0"), "the covered ground tile is culled");
         AssertEqual("Occluded", culled.NotDrawn.Single(n => n.EntityName == "tile.1.1.0").Code, "occlusion reason code");
+    }
+
+    private static void GridPathfinding()
+    {
+        // Straight line: 5x1 corridor; the path includes start and goal.
+        var corridor = new bool[] { true, true, true, true, true };
+        var path = new List<(int X, int Y)>();
+        Assert(GridPathfinder.FindPath(corridor, 5, 1, 0, 0, 4, 0, path), "corridor path found");
+        AssertEqual("0,0 1,0 2,0 3,0 4,0", string.Join(" ", path.Select(p => $"{p.X},{p.Y}")), "corridor path");
+
+        // Start == goal is the one-point path.
+        Assert(GridPathfinder.FindPath(corridor, 5, 1, 2, 0, 2, 0, path), "trivial path found");
+        AssertEqual(1, path.Count, "trivial path is one point");
+
+        // Detour around a two-cell wall: optimal 8 steps, all orthogonal.
+        var detour = new bool[5 * 3];
+        Array.Fill(detour, true);
+        detour[0 * 5 + 2] = false;
+        detour[1 * 5 + 2] = false;
+        Assert(GridPathfinder.FindPath(detour, 5, 3, 0, 0, 4, 0, path), "detour found");
+        AssertEqual(9, path.Count, "detour is the optimal 8 steps");
+        AssertEqual("0,0", $"{path[0].X},{path[0].Y}", "path starts at start");
+        AssertEqual("4,0", $"{path[^1].X},{path[^1].Y}", "path ends at goal");
+        for (var i = 1; i < path.Count; i++)
+            AssertEqual(1, Math.Abs(path[i].X - path[i - 1].X) + Math.Abs(path[i].Y - path[i - 1].Y),
+                $"step {i} is orthogonal");
+
+        // Determinism: repeated calls return the identical path.
+        var again = new List<(int X, int Y)>();
+        GridPathfinder.FindPath(detour, 5, 3, 0, 0, 4, 0, again);
+        AssertEqual(string.Join(" ", path), string.Join(" ", again), "repeated search is identical");
+
+        // Symmetric tie: two optimal paths around a centre wall; the total
+        // order (f, h, y, x) deterministically picks the top-left one.
+        var maze = new bool[3 * 3];
+        Array.Fill(maze, true);
+        maze[1 * 3 + 1] = false;
+        Assert(GridPathfinder.FindPath(maze, 3, 3, 0, 1, 2, 1, path), "symmetric maze path found");
+        AssertEqual("0,1 0,0 1,0 2,0 2,1", string.Join(" ", path.Select(p => $"{p.X},{p.Y}")), "ties break top-left");
+
+        // Disconnected goal: false, and the list is cleared.
+        var walled = new bool[5 * 3];
+        Array.Fill(walled, true);
+        for (var y = 0; y < 3; y++) walled[y * 5 + 2] = false;
+        path.Add((9, 9));
+        Assert(!GridPathfinder.FindPath(walled, 5, 3, 0, 0, 4, 0, path), "disconnected goal refused");
+        AssertEqual(0, path.Count, "no-path clears the list");
+
+        // Unwalkable or out-of-bounds endpoints are refused the same way.
+        Assert(!GridPathfinder.FindPath(maze, 3, 3, 1, 1, 2, 1, path), "unwalkable start refused");
+        Assert(!GridPathfinder.FindPath(maze, 3, 3, -1, 0, 2, 1, path), "out-of-bounds start refused");
+        AssertEqual(0, path.Count, "refused calls keep the list empty");
+        AssertThrows<ArgumentException>(
+            () => GridPathfinder.FindPath(new bool[4], 3, 3, 0, 0, 1, 1, path), "grid size mismatch rejected");
+
+        // 8-connected: diagonals hop, but never cut corners.
+        var open2 = new bool[2 * 2];
+        Array.Fill(open2, true);
+        Assert(GridPathfinder.FindPath(open2, 2, 2, 0, 0, 1, 1, path, new GridPathOptions(AllowDiagonal: true)),
+            "diagonal hop found");
+        AssertEqual(2, path.Count, "diagonal hop is one step");
+        var corner = new bool[] { true, false, false, true };
+        Assert(!GridPathfinder.FindPath(corner, 2, 2, 0, 0, 1, 1, path, new GridPathOptions(AllowDiagonal: true)),
+            "corner cutting refused");
+        Assert(!GridPathfinder.FindPath(corner, 2, 2, 0, 0, 1, 1, path), "4-connected cannot hop either");
+
+        // Octile steps are optimal on the open diagonal.
+        var field = new bool[5 * 5];
+        Array.Fill(field, true);
+        Assert(GridPathfinder.FindPath(field, 5, 5, 0, 0, 4, 4, path, new GridPathOptions(AllowDiagonal: true)),
+            "diagonal field path found");
+        AssertEqual(5, path.Count, "five points: four diagonal steps");
+
+        // Expansion budget: a blown budget refuses even a reachable goal.
+        Assert(!GridPathfinder.FindPath(detour, 5, 3, 0, 0, 4, 0, path, new GridPathOptions(MaxExpansions: 1)),
+            "blown budget refuses");
+        AssertEqual(0, path.Count, "budget refusal keeps the list empty");
+        Assert(GridPathfinder.FindPath(detour, 5, 3, 0, 0, 4, 0, path, new GridPathOptions(MaxExpansions: 20)),
+            "budget fits: path found");
+
+        // The stack overload walks the composite collision mask: turning a
+        // collision layer off straightens the route.
+        var stack = new TilemapLayers(3, 3, 16f, 2);
+        stack.SetTile(1, 1, 1, 5);
+        Assert(GridPathfinder.FindPath(stack, 0, 1, 2, 1, path), "stack route found");
+        AssertEqual(5, path.Count, "stack route detours around the wall");
+        stack.SetCollision(1, false);
+        Assert(GridPathfinder.FindPath(stack, 0, 1, 2, 1, path), "stack route after toggling");
+        AssertEqual(3, path.Count, "turned-off collision layer straightens the route");
     }
 
     private static void CameraExtraction()
