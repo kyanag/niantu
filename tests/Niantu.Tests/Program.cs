@@ -76,6 +76,10 @@ internal static class Program
             ("replay: mid-run start, checkpoint verification and full input streams", ReplayMidRunAndCheckpoints),
             ("events: export, import verification and offline aggregate", EventsLogRoundtrip),
             ("games: registry, deterministic runs and the sokoban solve", GameCatalogAndGames),
+            ("registry: explicit games register and resolve", GameRegistryRegistration),
+            ("registry: explicit games outrank built-ins", GameRegistryPriority),
+            ("registry: duplicate ids fail fast", GameRegistryDuplicateIds),
+            ("registry: first resolve freezes registration", GameRegistryFreezing),
             ("platformer: frozen hashes, the authored solve and the death chain", PlatformerSolve),
             ("vn: frozen hashes, the authored route and the backlog ring", VnSolve),
             ("eval: bank diagnose finds flaky tasks, dead checks and duplicates", EvalBankDiagnose),
@@ -2824,6 +2828,84 @@ internal static class Program
             Assert(
                 map.Bindings.Values.Contains(action) || map.Buttons.Values.Contains(action),
                 $"default action map binds {action}");
+    }
+
+    private sealed class StubGame : IGame
+    {
+        public StubGame(string id) => Id = id;
+        public string Id { get; }
+        public int ViewportWidth => 320;
+        public int ViewportHeight => 180;
+        public IReadOnlyList<string> Actions { get; } = Array.Empty<string>();
+        public ComponentCatalog CreateCatalog() => new();
+        public World CreateWorld() => throw new NotSupportedException();
+        public Schedule CreateSchedule(IReadOnlyList<string>? systems = null) =>
+            throw new NotSupportedException();
+        public void Populate(World world) { }
+        public DrawList ExtractFrame(World world, TextureStore? textures = null, FontStore? fonts = null) =>
+            throw new NotSupportedException();
+        public VisibilityReport DiagnoseVisibility(World world, DrawList frame, string entityName) =>
+            throw new NotSupportedException();
+        public Dictionary<string, object?> Summary(World world) => new();
+    }
+
+    private static void GameRegistryRegistration()
+    {
+        var registry = new GameRegistry();
+        registry.Register(new StubGame("ext.alpha"));
+        registry.Register(new StubGame("ext.beta"));
+
+        AssertEqual(2, registry.All.Count, "registered games listed");
+        AssertEqual("ext.alpha", registry.Default.Id, "first registered is the default");
+        AssertEqual("ext.beta", registry.Find("ext.beta").Id, "find by id");
+        AssertThrows<KeyNotFoundException>(() => registry.Find("no.such.game"));
+    }
+
+    private static void GameRegistryPriority()
+    {
+        var registry = new GameRegistry();
+        registry.RegisterBuiltins(new StubGame("builtin.alpha"), new StubGame("builtin.beta"));
+        registry.Register(new StubGame("ext.solo"));
+
+        AssertEqual(3, registry.All.Count, "explicit + built-ins");
+        AssertEqual("ext.solo", registry.All[0].Id, "explicit games come first");
+        AssertEqual("ext.solo", registry.Default.Id, "explicit game is the default");
+        AssertEqual("builtin.alpha", registry.All[1].Id, "built-in order preserved");
+
+        // Built-ins alone keep the historical default: the first entry.
+        var plain = new GameRegistry();
+        plain.RegisterBuiltins(new StubGame("builtin.alpha"));
+        AssertEqual("builtin.alpha", plain.Default.Id, "built-in default");
+    }
+
+    private static void GameRegistryDuplicateIds()
+    {
+        var registry = new GameRegistry();
+        registry.Register(new StubGame("ext.dup"));
+        var clash = AssertThrows<InvalidOperationException>(
+            () => registry.Register(new StubGame("ext.dup")));
+        Assert(clash.Message.Contains("ext.dup"), "duplicate error names the id");
+
+        registry.RegisterBuiltins(new StubGame("builtin.alpha"));
+        var cross = AssertThrows<InvalidOperationException>(
+            () => registry.Register(new StubGame("builtin.alpha")));
+        Assert(cross.Message.Contains("builtin.alpha"), "cross-section clash fails fast too");
+    }
+
+    private static void GameRegistryFreezing()
+    {
+        var registry = new GameRegistry();
+        registry.Register(new StubGame("ext.one"));
+        _ = registry.Find("ext.one"); // first resolve freezes the table
+
+        var frozen = AssertThrows<InvalidOperationException>(
+            () => registry.Register(new StubGame("ext.late")));
+        Assert(frozen.Message.Contains("register"), "freeze error explains the rule");
+
+        var seeds = new GameRegistry();
+        seeds.RegisterBuiltins(new StubGame("builtin.alpha"));
+        AssertThrows<InvalidOperationException>(
+            () => seeds.RegisterBuiltins(new StubGame("builtin.beta")));
     }
 
     private static void GameCatalogAndGames()

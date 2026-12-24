@@ -95,7 +95,7 @@ public sealed class TaskSpec
 
             if (!GameCatalog.TryFind(task.Game, out _))
                 throw new InvalidDataException(
-                    $"{source}: unknown game '{task.Game}'; built-in games: {string.Join(", ", GameCatalog.All.Select(g => g.Id))}");
+                    $"{source}: unknown game '{task.Game}'; known games: {string.Join(", ", GameCatalog.All.Select(g => g.Id))}");
 
             var hasInputs = root.TryGetProperty("inputs", out var inputs);
             var hasAnswerFile = root.TryGetProperty("answerFile", out var answerFile);

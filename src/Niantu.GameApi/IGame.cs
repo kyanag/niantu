@@ -5,9 +5,9 @@ using Niantu.Std2D;
 namespace Niantu.Games;
 
 /// <summary>
-/// One built-in game: identity, initial state, system schedule and frame
-/// extraction. Hosts select games through <see cref="GameCatalog"/> -- a
-/// static table, never reflection, so everything stays NativeAOT-ready.
+/// One game: identity, initial state, system schedule and frame extraction.
+/// Hosts select games through <see cref="GameRegistry"/> -- an explicit
+/// registration table, never reflection, so everything stays NativeAOT-ready.
 /// </summary>
 public interface IGame
 {

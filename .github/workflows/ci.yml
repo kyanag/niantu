@@ -28,7 +28,7 @@ jobs:
       - name: Build
         run: dotnet build Niantu.slnx -v m
 
-      - name: Test (66 self-tests; SDL cases skip without a display)
+      - name: Test (78 self-tests; SDL cases skip without a display)
         run: dotnet run --project tests/Niantu.Tests/Niantu.Tests.csproj --no-build
 
       # behavior-fix-* deliberately keep their bugs (they are fix-the-bug
@@ -44,6 +44,20 @@ jobs:
           out=$(dotnet run --project src/Niantu.Cli/Niantu.Cli.csproj --no-build -- eval tasks --answers tasks/answers.sample.json --json) || true
           echo "$out"
           echo "$out" | jq -e '.failed == 3 and .passed == (.total - 3) and .errors == 0 and .unanswered == 0' >/dev/null
+
+      # examples/external is deliberately outside Niantu.slnx: it is built and
+      # judged exactly the way an engine-external game author would (contract
+      # layer + own main()). Its eval task doubles as the example's regression
+      # lock -- determinism hash + death causal chain -- graded on the game's
+      # own exe with the game id resolved through the registry.
+      - name: External game example (out-of-solution build + regression)
+        shell: bash
+        run: |
+          set -uo pipefail
+          dotnet build examples/external/ExternalGame.csproj -v m
+          out=$(dotnet run --project examples/external/ExternalGame.csproj --no-build -- eval examples/external/tasks --json) || true
+          echo "$out"
+          echo "$out" | jq -e '.failed == 0 and .passed == .total and .total > 0 and .errors == 0 and .unanswered == 0' >/dev/null
 
   # NativeAOT single-file artifacts, built natively per platform (cross-RID
   # AOT from Windows lacks the target toolchain -- see tools/release.ps1).

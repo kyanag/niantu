@@ -609,17 +609,21 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
 - 结论：绑定选择放在 `Niantu.Platform.SDL3` 一个可替换适配器后面；先做 AOT + 窗口/输入/音频/渲染尖刺，
   再决定固定版本。当前 Core 完全不依赖 SDL。
 
-### 8.2 交付形态迁移（B 派路线，2026-12-23 决策，待排期）
+### 8.2 交付形态迁移（B 派路线，2026-12-23 决策，执行中）
 
 > 决策依据见 §2 末条与 §9 第 9 条。目标：在引擎仓库**外**新建项目、引用 Niantu 库开发游戏，
-> 享受同一套 CLI / 调试协议 / 评测的"做 / 修 / 查"。
+> 享受同一套 CLI / 调试协议 / 评测的"做 / 修 / 查"。实施切片与执行顺序（2 → 3 → 1）
+> 见 [migration-plan.md](migration-plan.md)。
 
 1. **打包**：`Niantu.Abstractions` / `Niantu.Core` / `Niantu.Std2D` / `Niantu.CodeGen` /
    `Niantu.Assets` / `Niantu.Headless` 拆 NuGet 包（或项目模板），游戏仓库以 `PackageReference`
    或项目引用接入；版本策略与"快照格式 v1"稳定面一起冻结。
 2. **外部游戏注册**：为引擎仓库外的 `IGame` 提供注册机制——保持编译期注册、零反射、NativeAOT
-   （候选：宿主入口显式注册 API，或 source generator 收集；**不用运行时反射扫描**）；
+   （已定 2026-12-24：**宿主入口显式注册 API**，见 §9 第 13 条；**不用运行时反射扫描**）；
    `niantu` CLI / `niantu-debug` 的 `--game` 与会话绑定支持外部游戏。
+   **（✅ 已完成 2026-12-24：`Niantu.GameApi` 合约层 + `GameRegistry` + `CliHost/PlayHost/
+   DebugHost.Run` 宿主入口；`examples/external/` 整线验收 + CI 独立回归，实施记录见
+   [migration-plan.md](migration-plan.md)）**
 3. **仓库外脚手架**：`niantu new-game` 增加"仓库外模板"模式（生成独立项目骨架 + 显式注册，而非写入
    `Niantu.Games`）。宿主侧 `--game` 分发已全链对齐（run/replay/describe/eval/debug 与 `niantu-play`，
    M10），此项只剩模板形态。
@@ -627,6 +631,8 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
 **验收**：在引擎仓库外新建项目 → 引用 Niantu 库 → 写组件/系统/`IGame` → 用同一套
 `run`/`replay`/`events`/`describe`/`eval` 与 `niantu-debug` 走完"做 / 修 / 查"全流程，
 确定性合同（同 build + 同 seed/输入 → 同快照/哈希）与回放契约不变。
+
+> 第 2 件事已按此验收线在 `examples/external/` 整线走通（2026-12-24）；脚手架与打包两件的验收沿用此线。
 
 ## 9. 设计决策记录（简版）
 
@@ -652,3 +658,8 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
 12. **Tiled 薄导入，翻转映射为 D4 朝向**（2026-12-23）：碰撞与仿真只见字节值（0=空/非 0=实心），
     翻转/旋转是渲染侧每格朝向（`TileOrientations`，不进快照）；TMX 三个翻转标志按"对角先、再水平/
     垂直"的规范映射到 (90° 倍数, 轴翻转)。hex 旋转标志与多 tileset 明确报错而不是静默近似。
+13. **外部游戏注册走显式注册 API**（2026-12-24）：游戏方拥有 `main()`，外部 exe 的 `Main` 显式注册
+    自己的 `IGame` 后调用宿主入口（不是把 dll 塞进宿主——零反射 / NativeAOT 契约下没有 plugin 路线）。
+    语义三条：重复 Id fail fast、注册顺序 = 优先级（显式注册排内置前，`Default` = 表首语义不变）、
+    首次 resolve 即冻结。source generator 留给注册行冗余成为真问题的阶段后补。
+    实施切片见 [migration-plan.md](migration-plan.md)。

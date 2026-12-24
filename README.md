@@ -464,11 +464,15 @@ dotnet src\Niantu.Cli\bin\Debug\net10.0\niantu.dll new-game niantu.games.asteroi
 
 ## 现状与路线
 
-- **现状**：游戏经 `niantu new-game` 在引擎仓库内生成、编译期注册进 `GameCatalog`，编进
-  `niantu` / `niantu-play` / `niantu-debug` 三个宿主；发布支持 NativeAOT 单文件与 `dotnet tool`
+- **现状**：游戏两条路——(1) 引擎仓库内经 `niantu new-game` 生成、编译期注册进 `GameCatalog`，
+  编进 `niantu` / `niantu-play` / `niantu-debug` 三个宿主；(2) **仓库外独立项目**：引合约层
+  `Niantu.GameApi` 写 `IGame`，游戏自己的 `main()` 显式注册给宿主入口（示例
+  `examples/external/`，CI 独立构建 + 判分）。发布支持 NativeAOT 单文件与 `dotnet tool`
   两条路线（`tools/release.ps1`）。
 - **既定路线（B 派）**：游戏是独立项目，引擎是引用的库（code-first、无编辑器、游戏方拥有 `main()`）。
-  迁移三件事（NuGet 打包 / 外部 `IGame` 注册 / 仓库外脚手架）见 [docs/design.md](docs/design.md) §8.2。
+  迁移三件事（NuGet 打包 / 外部 `IGame` 注册 / 仓库外脚手架）见 [docs/design.md](docs/design.md) §8.2，
+  实施切片与顺序见 [docs/migration-plan.md](docs/migration-plan.md)；**外部 `IGame` 注册已完成**
+  （2026-12-24），剩 `new-game` 仓库外模板与 NuGet 打包。
 
 ## 更多文档
 
@@ -478,3 +482,4 @@ dotnet src\Niantu.Cli\bin\Debug\net10.0\niantu.dll new-game niantu.games.asteroi
 | [docs/design.md](docs/design.md) | 技术设计：架构、确定性纪律、快照/回放格式、调试协议、路线图 |
 | [docs/device-checklist.md](docs/device-checklist.md) | 真机验证清单（听感/手感/触控/笔压） |
 | [docs/eval-discrimination.md](docs/eval-discrimination.md) | 评测体系与区分力（给 agent 出题/验收时看） |
+| [docs/migration-plan.md](docs/migration-plan.md) | 交付形态迁移（B 派）：外部游戏注册的实施切片、决策与验收线 |

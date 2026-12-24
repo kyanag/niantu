@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The game contract assembly (docs/migration-plan.md slice 2): IGame and
+       GameRegistry, namespace Niantu.Games kept on purpose so existing game
+       code and hosts change nothing. External games reference this instead
+       of Niantu.Games; it knows no built-in games. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Niantu.Abstractions\Niantu.Abstractions.csproj" />
+    <ProjectReference Include="..\Niantu.Core\Niantu.Core.csproj" />
+    <ProjectReference Include="..\Niantu.Std2D\Niantu.Std2D.csproj" />
+  </ItemGroup>
+</Project>

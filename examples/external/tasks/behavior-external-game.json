@@ -1,0 +1,13 @@
+{
+  "id": "behavior-external-game",
+  "kind": "behavior",
+  "game": "example.minimal",
+  "prompt": "外部游戏回归（examples/external）：example.minimal 在 seed 42 跑到 tick 130 应固定哈希（确定性合同），且 tick 120 留下 contact->damage->died 因果链。判分跑在游戏自己的 exe 上，game id 走注册表解析。本任务即外部示例的回归锁：哈希或死亡链语义漂移会在此暴露。",
+  "seed": 42,
+  "untilTick": 130,
+  "checks": [
+    { "type": "final-hash", "expect": "9a1d1a804f8ae96a" },
+    { "type": "event-chain", "target": "player", "expect": ["contact", "damage", "died"] },
+    { "type": "events", "eventType": "died", "expect": 1 }
+  ]
+}

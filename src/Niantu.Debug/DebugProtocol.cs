@@ -192,7 +192,7 @@ public sealed class DebugProtocol
             ? game
             : throw new DebugException(
                 "invalid_params",
-                $"unknown game '{gameId}'; built-in games: {string.Join(", ", GameCatalog.All.Select(g => g.Id))}",
+                $"unknown game '{gameId}'; known games: {string.Join(", ", GameCatalog.All.Select(g => g.Id))}",
                 -32602);
     }
 

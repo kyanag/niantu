@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The engine-external game shape (docs/migration-plan.md slice 5): a
+       standalone exe outside Niantu.slnx, built exactly the way a game author
+       outside the engine repo would build it. Only the contract layer is
+       needed to author the game; Niantu.Cli / Niantu.Debug bring the host
+       command surfaces. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Niantu.GameApi\Niantu.GameApi.csproj" />
+    <ProjectReference Include="..\..\src\Niantu.Core\Niantu.Core.csproj" />
+    <ProjectReference Include="..\..\src\Niantu.Std2D\Niantu.Std2D.csproj" />
+    <ProjectReference Include="..\..\src\Niantu.Cli\Niantu.Cli.csproj" />
+    <ProjectReference Include="..\..\src\Niantu.Debug\Niantu.Debug.csproj" />
+    <ProjectReference Include="..\..\src\Niantu.CodeGen\Niantu.CodeGen.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>

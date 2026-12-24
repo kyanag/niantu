@@ -1,8 +1,12 @@
 namespace Niantu.Games;
 
 /// <summary>
-/// The built-in game registry. Registration order is fixed: the first entry
-/// is the default game every host runs without an explicit selection.
+/// The built-in game registry: a thin facade over one shared
+/// <see cref="GameRegistry"/> seeded with the built-in games. Registration
+/// order is fixed: the first entry is the default game every host runs
+/// without an explicit selection. Explicitly registered games (external
+/// games -- docs/migration-plan.md) take priority over these; hosts keep
+/// resolving through this facade unchanged.
 /// </summary>
 public static class GameCatalog
 {
@@ -15,27 +19,26 @@ public static class GameCatalog
         new VisualNovel.VnGame(),
     };
 
-    public static IGame Default => Games[0];
+    private static readonly GameRegistry Registry = CreateRegistry();
 
-    public static IReadOnlyList<IGame> All => Games;
-
-    public static bool TryFind(string? id, out IGame game)
+    private static GameRegistry CreateRegistry()
     {
-        foreach (var candidate in Games)
-        {
-            if (string.Equals(candidate.Id, id, StringComparison.Ordinal))
-            {
-                game = candidate;
-                return true;
-            }
-        }
-        game = null!;
-        return false;
+        var registry = new GameRegistry();
+        registry.RegisterBuiltins(Games);
+        return registry;
     }
 
-    public static IGame Find(string id) =>
-        TryFind(id, out var game)
-            ? game
-            : throw new KeyNotFoundException(
-                $"unknown game '{id}'; built-in games: {string.Join(", ", Games.Select(g => g.Id))}");
+    /// <summary>
+    /// Registers an external game ahead of the built-ins. Only allowed
+    /// before the first lookup (the registry freezes on resolve).
+    /// </summary>
+    public static void Register(IGame game) => Registry.Register(game);
+
+    public static IGame Default => Registry.Default;
+
+    public static IReadOnlyList<IGame> All => Registry.All;
+
+    public static bool TryFind(string? id, out IGame game) => Registry.TryFind(id, out game);
+
+    public static IGame Find(string id) => Registry.Find(id);
 }
