@@ -2,7 +2,7 @@
   "id": "behavior-fix-sokoban-box",
   "kind": "behavior",
   "game": "niantu.games.sokoban",
-  "prompt": "修复题：tasks/scenarios/sokoban-box-bug.json 的开局有一个箱子放错了格子，标准 12 步解法无法通关。请对照 Niantu.Games/Sokoban/SokobanGame.cs 的内置关卡找出错误的箱位并修正场景文件；修完后重跑 eval 本任务应变绿（solved=1、moves=12）。",
+  "prompt": "修复题：tasks/scenarios/sokoban-box-bug.json 的开局有一个箱子放错了格子，标准 12 步解法无法通关。请对照 examples/games/Niantu.Games/Sokoban/SokobanGame.cs 的内置关卡找出错误的箱位并修正场景文件；修完后重跑 eval 本任务应变绿（solved=1、moves=12）。",
   "scenario": "scenarios/sokoban-box-bug.json",
   "untilTick": 20,
   "inputs": [

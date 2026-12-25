@@ -10,8 +10,8 @@
     <ProjectReference Include="..\..\src\Niantu.Core\Niantu.Core.csproj" />
     <ProjectReference Include="..\..\src\Niantu.Headless\Niantu.Headless.csproj" />
     <ProjectReference Include="..\..\src\Niantu.Std2D\Niantu.Std2D.csproj" />
-    <ProjectReference Include="..\..\src\Niantu.Demo\Niantu.Demo.csproj" />
-    <ProjectReference Include="..\..\src\Niantu.Games\Niantu.Games.csproj" />
+    <ProjectReference Include="..\..\examples\games\Niantu.Demo\Niantu.Demo.csproj" />
+    <ProjectReference Include="..\..\examples\games\Niantu.Games\Niantu.Games.csproj" />
     <ProjectReference Include="..\..\src\Niantu.Debug\Niantu.Debug.csproj" />
     <ProjectReference Include="..\..\src\Niantu.Eval\Niantu.Eval.csproj" />
     <ProjectReference Include="..\..\src\Niantu.Cli\Niantu.Cli.csproj" />

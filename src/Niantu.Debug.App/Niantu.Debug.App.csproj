@@ -10,6 +10,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Niantu.Debug\Niantu.Debug.csproj" />
-    <ProjectReference Include="..\Niantu.Games\Niantu.Games.csproj" />
+    <ProjectReference Include="..\..\examples\games\Niantu.Games\Niantu.Games.csproj" />
   </ItemGroup>
 </Project>

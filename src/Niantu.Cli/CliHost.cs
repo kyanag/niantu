@@ -1319,7 +1319,7 @@ public static class CliHost
                     Console.WriteLine("usage: niantu new-game <game-id> [--out DIR] [--force] [--external] [--engine DIR] [--feed SRC] [--project-ref] [--json]");
                     Console.WriteLine("  scaffolds Components/Systems/Game; in-repo mode (default) also registers the game");
                     Console.WriteLine("  in Builtins, --external writes a standalone project that owns main()");
-                    Console.WriteLine("  --out DIR       target directory (default: src/Niantu.Games; --external: current directory)");
+                    Console.WriteLine("  --out DIR       target directory (default: examples/games/Niantu.Games; --external: current directory)");
                     Console.WriteLine("  --external      standalone project skeleton: explicit registration, no catalog edit");
                     Console.WriteLine("  --feed SRC      package source for the generated nuget.config (default: <engine>/artifacts/packages)");
                     Console.WriteLine("  --project-ref   engine project references instead of packages (development inside the engine)");
@@ -1339,7 +1339,7 @@ public static class CliHost
         if (id is null)
             throw new CliUsageException("new-game needs a game id (e.g. niantu new-game niantu.games.asteroids)");
 
-        outDir ??= external ? "." : Path.Combine("src", "Niantu.Games");
+        outDir ??= external ? "." : Path.Combine("examples", "games", "Niantu.Games");
         var result = external
             ? GameScaffold.GenerateExternal(id, outDir, engine, force, projectRef, feed)
             : GameScaffold.Generate(id, outDir, force);

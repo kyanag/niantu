@@ -1,9 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <PackageId>Niantu.Demo</PackageId>
-    <Description>Niantu (粘土引擎): the demo game (slimes) built on the engine.</Description>
+    <PackageId>Niantu.Genres</PackageId>
+    <Description>Niantu (粘土引擎): genre kits (layer 2) — industry-common solutions for a specific game genre, parameterized. No game-specific content, numbers or design decisions live here (docs/layering.md).</Description>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Layer 2 may build on layer 1 only; nothing in layer 1 references
+         this project back (locked by the LayerBoundaries test). -->
     <ProjectReference Include="..\Niantu.Abstractions\Niantu.Abstractions.csproj" />
     <ProjectReference Include="..\Niantu.Core\Niantu.Core.csproj" />
     <ProjectReference Include="..\Niantu.Std2D\Niantu.Std2D.csproj" />

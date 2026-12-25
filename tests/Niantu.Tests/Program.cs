@@ -130,7 +130,7 @@ internal static class Program
             ("observe: frame capture and sprite sheet never change the hash", FrameEvidence),
             ("observe: event timeline regroups events into causal chains", EventTimeline),
             ("observe: the debug-protocol panel never changes the hash", ObservePanel),
-            ("architecture: simulation layers never reference host layers", LayerBoundaries)
+            ("architecture: layer 1/2/3 taxonomy, example-only game code and host boundaries", LayerBoundaries)
         };
 
         var passed = 0;
@@ -4255,15 +4255,93 @@ internal static class Program
         var root = FindRepoRoot();
         if (root is null) throw new TestSkippedException("repository root not found");
 
+        // Three-layer taxonomy (docs/layering.md): 1 engine core, 2 genre kits
+        // (Niantu.Genres), 3 game-specific code which exists in the repository
+        // as examples only. Dependency direction is 1 <- 2 <- 3.
+        var layer1 = new[]
+        {
+            "Niantu.Abstractions", "Niantu.Core", "Niantu.Std2D", "Niantu.Assets",
+            "Niantu.Content", "Niantu.Headless", "Niantu.Input", "Niantu.GameApi",
+            "Niantu.CodeGen", "Niantu.Platform.SDL3", "Niantu.Play", "Niantu.Cli",
+            "Niantu.Debug", "Niantu.Eval"
+        };
+        var stockHosts = new[] { "Niantu.Cli.App", "Niantu.Play.App", "Niantu.Debug.App" };
+        var layer3 = new[] { "Niantu.Games", "Niantu.Demo" };
+        var hosts = new[] { "Niantu.Platform.SDL3", "Niantu.Play", "Niantu.Cli", "Niantu.Debug", "Niantu.Eval" };
+
+        string Csproj(string project) =>
+            Path.Combine(root!, "src", project, project + ".csproj");
+        string ExampleCsproj(string project) =>
+            Path.Combine(root!, "examples", "games", project, project + ".csproj");
+
+        // Layer 3 lives under examples/games and never ships as a package
+        // (docs/layering.md: game-specific code exists in the repo as examples).
+        foreach (var project in layer3)
+        {
+            var csproj = ExampleCsproj(project);
+            Assert(File.Exists(csproj), $"{project} lives under examples/games");
+            Assert(
+                File.ReadAllText(csproj).Contains("<IsPackable>false</IsPackable>", StringComparison.Ordinal),
+                $"{project} is never packed");
+        }
+
+        // Layer 1 never references layer 2 or layer 3.
+        foreach (var project in layer1)
+        {
+            var text = File.ReadAllText(Csproj(project));
+            foreach (var forbidden in layer3.Append("Niantu.Genres"))
+            {
+                Assert(
+                    !text.Contains(forbidden + ".csproj", StringComparison.OrdinalIgnoreCase),
+                    $"{project} must not reference {forbidden}");
+            }
+        }
+
+        // Layer 2 (genre kits) builds on layer 1 only: no games, no hosts.
+        var genres = File.ReadAllText(Csproj("Niantu.Genres"));
+        foreach (var forbidden in layer3.Concat(hosts))
+        {
+            Assert(
+                !genres.Contains(forbidden + ".csproj", StringComparison.OrdinalIgnoreCase),
+                $"Niantu.Genres must not reference {forbidden}");
+        }
+
+        // Layer 3 is referenced only by the stock *.App hosts and the tests --
+        // an engine library that drags example games along is a boundary break.
+        foreach (var project in layer3)
+        {
+            foreach (var csproj in Directory.GetFiles(root!, "*.csproj", SearchOption.AllDirectories))
+            {
+                if (csproj.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar) ||
+                    csproj.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar) ||
+                    csproj.Contains(Path.DirectorySeparatorChar + "out" + Path.DirectorySeparatorChar) ||
+                    csproj.Contains(Path.DirectorySeparatorChar + "artifacts" + Path.DirectorySeparatorChar))
+                    continue;
+                if (!File.ReadAllText(csproj).Contains(project + ".csproj", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                var name = Path.GetFileNameWithoutExtension(csproj);
+                Assert(
+                    stockHosts.Contains(name) || name == "Niantu.Tests" || layer3.Contains(name),
+                    $"{name} must not reference layer-3 {project}");
+            }
+        }
+
         // Architecture lock (design 3.1): simulation layers are platform-free
         // and never reference host layers -- observation, hosting and tooling
         // sit above the simulation, never inside it.
-        var simulation = new[] { "Niantu.Core", "Niantu.Std2D", "Niantu.Headless", "Niantu.Games", "Niantu.Demo", "Niantu.Assets", "Niantu.Content" };
-        var hosts = new[] { "Niantu.Platform.SDL3", "Niantu.Play", "Niantu.Cli", "Niantu.Debug", "Niantu.Eval" };
-        foreach (var project in simulation)
+        var simulation = new[]
         {
-            var csproj = Path.Combine(root, "src", project, project + ".csproj");
-            Assert(File.Exists(csproj), $"project {project} exists");
+            ("Niantu.Core", Csproj("Niantu.Core")),
+            ("Niantu.Std2D", Csproj("Niantu.Std2D")),
+            ("Niantu.Headless", Csproj("Niantu.Headless")),
+            ("Niantu.Assets", Csproj("Niantu.Assets")),
+            ("Niantu.Content", Csproj("Niantu.Content")),
+            ("Niantu.Genres", Csproj("Niantu.Genres")),
+            ("Niantu.Games", ExampleCsproj("Niantu.Games")),
+            ("Niantu.Demo", ExampleCsproj("Niantu.Demo"))
+        };
+        foreach (var (project, csproj) in simulation)
+        {
             var text = File.ReadAllText(csproj);
             foreach (var host in hosts)
             {
@@ -4276,7 +4354,7 @@ internal static class Program
         // Content is a capability extension package (design §9-25): it keeps
         // the loosest possible coupling to the engine body -- zero engine
         // dependencies at all.
-        var content = File.ReadAllText(Path.Combine(root, "src", "Niantu.Content", "Niantu.Content.csproj"));
+        var content = File.ReadAllText(Csproj("Niantu.Content"));
         foreach (var other in new[] { "Niantu.Abstractions", "Niantu.Core", "Niantu.Std2D", "Niantu.Headless", "Niantu.Games", "Niantu.Demo", "Niantu.Assets", "Niantu.Input" })
         {
             Assert(
@@ -4286,8 +4364,8 @@ internal static class Program
 
         // Core is the base: nothing below it, nothing beside it except the
         // abstractions port.
-        var core = File.ReadAllText(Path.Combine(root, "src", "Niantu.Core", "Niantu.Core.csproj"));
-        foreach (var other in new[] { "Niantu.Std2D", "Niantu.Headless", "Niantu.Games", "Niantu.Demo", "Niantu.Assets", "Niantu.Content" })
+        var core = File.ReadAllText(Csproj("Niantu.Core"));
+        foreach (var other in new[] { "Niantu.Std2D", "Niantu.Headless", "Niantu.Games", "Niantu.Demo", "Niantu.Assets", "Niantu.Content", "Niantu.Genres" })
         {
             Assert(
                 !core.Contains(other + ".csproj", StringComparison.OrdinalIgnoreCase),
@@ -4766,10 +4844,12 @@ internal static class Program
             @"Math(F)?\.(Sin|Cos|Tan|Asin|Acos|Atan2?|Pow|Exp|Log2?|Log10|Sinh|Cosh|Tanh|Asinh|Acosh|Atanh)\b",
             System.Text.RegularExpressions.RegexOptions.CultureInvariant);
         var simDirectories = new[]
-            { "Niantu.Core", "Niantu.Std2D", "Niantu.Headless", "Niantu.Input", "Niantu.Demo", "Niantu.Games" };
-        foreach (var directory in simDirectories)
+            { "Niantu.Core", "Niantu.Std2D", "Niantu.Headless", "Niantu.Input", "Niantu.Genres" };
+        var simRoots = simDirectories.Select(directory => Path.Combine(root, "src", directory))
+            .Append(Path.Combine(root, "examples", "games", "Niantu.Demo"))
+            .Append(Path.Combine(root, "examples", "games", "Niantu.Games"));
+        foreach (var full in simRoots)
         {
-            var full = Path.Combine(root, "src", directory);
             if (!Directory.Exists(full)) continue;
             foreach (var file in Directory.GetFiles(full, "*.cs", SearchOption.AllDirectories))
             {

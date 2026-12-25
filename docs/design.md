@@ -71,8 +71,11 @@ AI 写游戏代码通常不缺语法能力，缺的是观察和验证手段。�
 ## 3. 架构总览
 
 ```
- 游戏代码 Niantu.Demo（编译后的 C#：组件 struct + 无状态 System）
+ 游戏代码（层 3 · examples/games 或仓库外游戏；编译后的 C#：组件 struct + 无状态 System）
         │ 只通过 World / TickContext 读写
+        ▼
+ Niantu.Genres（层 2 · 游戏类型通用件：某类型的业内通用做法，参数化；Niantu.Genres.<Genre>）
+        │ 只引用引擎核心，类型件不进核心
         ▼
  Niantu.Core（零平台依赖、零第三方依赖、零反射；组件编解码/schema 由 Niantu.CodeGen 编译期生成 · Niantu.Std2D 通用 2D 标准库）
    World/ECS · ComponentCatalog · Schedule · TickContext · InputState
@@ -124,13 +127,17 @@ AI 写游戏代码通常不缺语法能力，缺的是观察和验证手段。�
 5. 先 headless，再窗口；先诊断，再编辑器。窗口只是同一模拟上的一个展示适配器。
 6. 事件日志、draw list 等诊断数据**不进入**模拟状态哈希；只有影响未来模拟的状态参与哈希。
 
-7. **模拟数学面合同**（M8，机械执法）：模拟代码（`Core`/`Std2D`/`Headless`/`Input`/`Demo`/`Games`）
+7. **模拟数学面合同**（M8，机械执法）：模拟代码（`Core`/`Std2D`/`Headless`/`Input`/`Genres`/示例游戏）
    只允许整数运算、`+ - * /`、`Sqrt`（IEEE-754 精确舍入）、`Min`/`Max`/`Clamp`/`Floor`/`Abs` 这类
    逐位可移植操作，以及 `SimMath` 自带的确定性超越函数实现（`SinDegrees`/`CosDegrees`：度数域象限折叠 +
    多项式，纯 `+ - * /` + IEEE 余数、逐位可移植）；**禁止平台 transcendentals**（`Sin`/`Cos`/`Atan2`/`Pow`/`Log`
    等——libm 逐平台不同）。
    测试 `math: simulation surface is transcendental-free with locked hashes` 扫描源码执法（确需例外的行
    标 `// math-contract: allow`），并锁定跨平台哈希语料——CI 的 Windows/Linux 同跑同断言即"同哈希合同"的持续验证。
+
+8. **三层分层纪律**（详见 [layering.md](layering.md)）：引擎核心（层 1）/ 游戏类型通用件（层 2，
+   `Niantu.Genres`）/ 游戏特化（层 3）。游戏特化代码只允许以 `examples/` 形态留在仓库；依赖方向
+   `1 ← 2 ← 3` 由 CI 守门测试（`LayerBoundaries`）机器化执法，层 3 不进包面。
 
 ### 3.2 稳定面与破坏性变更流程
 
@@ -318,6 +325,9 @@ contact(slime.alpha, {with: player})            # 碰撞
 
 ## 5. 已落地项目结构
 
+> 代码分层纪律（三层：引擎核心 / 游戏类型通用件 / 游戏特化）见 [layering.md](layering.md)；
+> 下面的目录树是该纪律的落地形态。
+
 ```
 Niantu/
   Niantu.slnx
@@ -346,21 +356,27 @@ Niantu/
     Niantu.Input/                设备中立输入策略层: ActionMap（键/按钮/轴/触摸区域 → 动作）, ActionInputSource（多来源合成 + 指针）
     Niantu.Platform.SDL3/        Sdl3Platform（窗口/事件泵: 键盘/手柄/鼠标/触摸）, Sdl3Renderer（DrawList → SDL 渲染, 读回）,
                                  TickClock；唯一引用 ppy.SDL3-CS 与 unsafe 的地方
-    Niantu.Demo/                   Components, Systems (5 个), DemoGame (populate/extract/diagnose/why-died)
-    Niantu.Games/                  游戏注册表（IGame/GameCatalog，编译期静态表）+ Breakout（动作）+ Sokoban（解谜）
+    Niantu.Genres/                 层 2 游戏类型通用件（见 layering.md）：Niantu.Genres.<Genre> 按类型分
+                                 子命名空间，只放"某类型的业内通用做法"（参数化机制），目前为空骨架
     Niantu.Play/                   窗口宿主 niantu-play：固定 tick 循环 + 实时输入录制 + 回放文件输出
     Niantu.Debug/                  常驻调试服务 niantu-debug：JSON-RPC 2.0（debug/*）+ MCP 工具层 + 崩溃包
     Niantu.Eval/                  评测任务：TaskSpec（任务 JSON）+ TaskGrader（answer/behavior 判分）
     Niantu.Cli/                   可执行文件 `niantu`：run（含 --scenario）/ replay / describe / eval
   tests/
-    Niantu.Tests/                控制台测试程序（64 个自测；SDL 用例无显示环境时跳过）
+    Niantu.Tests/                控制台测试程序（82 个自测；SDL 用例无显示环境时跳过）
   examples/
-    inputs.json / scenario.json / keymap.json
-  tasks/                         自带评测任务集（9 个）+ answers.sample.json + scenarios/ + fixtures/
+    games/                       层 3 示例游戏（游戏特化代码唯一允许的在库形态，见 layering.md）：
+                                 Niantu.Demo（slimes，Components/Systems/DemoGame）+
+                                 Niantu.Games（Breakout 动作 + Sokoban 解谜 + DemoGameDescriptor）；
+                                 三个 *.App 薄壳搭车内置，IsPackable=false
+    external/                    仓库外游戏整线示例（ExternalGame：独立 main + 显式注册）
+    inputs.json / scenario.json / keymap.json / content-*.json / ui.scenario.json / cjk.scenario.json
+  tasks/                         自带评测任务集 + answers.sample.json + scenarios/ + fixtures/
 ```
 
 依赖方向：`Niantu.Abstractions` 无依赖；`Niantu.Core` 无项目依赖（当前也不使用 Abstractions 类型）；
-适配器/游戏/CLI 单向依赖它们。`Niantu.Core` 里没有 `unsafe`、P/Invoke 或 SDL 引用。
+适配器/游戏/CLI 单向依赖它们。三层边界（`1 ← 2 ← 3`、层 3 只在 examples、不进包面）见
+[layering.md](layering.md)，由测试 `LayerBoundaries` 守门。`Niantu.Core` 里没有 `unsafe`、P/Invoke 或 SDL 引用。
 `Niantu.Platform.SDL3` 引用 `Niantu.Abstractions` + `Niantu.Headless`（复用 `SystemFileSystem` 与回放类型），
 是唯一 `unsafe`、唯一引用 `ppy.SDL3-CS` 的工程；SDL 类型不出该工程边界。
 （组件与资源的 JSON 编解码由生成器与手写 codec 完成，运行时无反射序列化，见 §7 限制。）

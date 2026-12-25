@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- Layer 3 example game (docs/layering.md): game-specific code lives
+         only as examples and never ships as a package. -->
+    <IsPackable>false</IsPackable>
+    <Description>Niantu (粘土引擎): the demo game (slimes) built on the engine.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\Niantu.Abstractions\Niantu.Abstractions.csproj" />
+    <ProjectReference Include="..\..\..\src\Niantu.Core\Niantu.Core.csproj" />
+    <ProjectReference Include="..\..\..\src\Niantu.Std2D\Niantu.Std2D.csproj" />
+    <ProjectReference Include="..\..\..\src\Niantu.CodeGen\Niantu.CodeGen.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>

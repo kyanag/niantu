@@ -16,6 +16,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Niantu.Cli\Niantu.Cli.csproj" />
-    <ProjectReference Include="..\Niantu.Games\Niantu.Games.csproj" />
+    <ProjectReference Include="..\..\examples\games\Niantu.Games\Niantu.Games.csproj" />
   </ItemGroup>
 </Project>

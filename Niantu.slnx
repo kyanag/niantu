@@ -10,15 +10,20 @@
     <Project Path="src/Niantu.Debug/Niantu.Debug.csproj" />
     <Project Path="src/Niantu.Debug.App/Niantu.Debug.App.csproj" />
     <Project Path="src/Niantu.Eval/Niantu.Eval.csproj" />
-    <Project Path="src/Niantu.Demo/Niantu.Demo.csproj" />
     <Project Path="src/Niantu.GameApi/Niantu.GameApi.csproj" />
-    <Project Path="src/Niantu.Games/Niantu.Games.csproj" />
+    <Project Path="src/Niantu.Genres/Niantu.Genres.csproj" />
     <Project Path="src/Niantu.Headless/Niantu.Headless.csproj" />
     <Project Path="src/Niantu.Input/Niantu.Input.csproj" />
     <Project Path="src/Niantu.Platform.SDL3/Niantu.Platform.SDL3.csproj" />
     <Project Path="src/Niantu.Play/Niantu.Play.csproj" />
     <Project Path="src/Niantu.Play.App/Niantu.Play.App.csproj" />
     <Project Path="src/Niantu.Std2D/Niantu.Std2D.csproj" />
+  </Folder>
+  <Folder Name="/examples/games/">
+    <!-- Layer 3 example games (docs/layering.md): game-specific code lives
+         here only; the stock *.App hosts and the tests reference it. -->
+    <Project Path="examples/games/Niantu.Demo/Niantu.Demo.csproj" />
+    <Project Path="examples/games/Niantu.Games/Niantu.Games.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Niantu.Tests/Niantu.Tests.csproj" />

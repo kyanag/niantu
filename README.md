@@ -129,10 +129,11 @@ $debug  = "src\Niantu.Debug.App\bin\Debug\net10.0\niantu-debug.exe" # 常驻调�
 & $niantu new-game niantu.games.asteroids
 ```
 
-在 `src/Niantu.Games/Asteroids/` 生成三个文件——`Components.cs`（组件）、`Systems.cs`（系统）、
-`AsteroidsGame.cs`（游戏装配）——并在 `GameCatalog` 静态表注册一行；生成的代码**开箱即编译运行**。
+在 `examples/games/Niantu.Games/Asteroids/` 生成三个文件——`Components.cs`（组件）、`Systems.cs`（系统）、
+`AsteroidsGame.cs`（游戏装配）——并在内置注册表（`Builtins.Games`）注册一行；生成的代码**开箱即编译运行**。
 `--json` 给机器可读结果；`--out DIR` 改目标目录（此时注册转为手动，输出给出待添加的行）；`--force` 覆盖重生成。
-（游戏目前生成在引擎仓库内、编译期注册——"独立项目引库"是既定路线，见文末「现状与路线」。）
+（in-repo 模式生成在 `examples/games/`——游戏特化代码（层 3）在库内的唯一形态，见 docs/layering.md；
+推荐形态是 `--external` 独立项目，见文末「现状与路线」。）
 
 #### 2. 构建（组件编解码器在编译期生成）
 
@@ -494,7 +495,8 @@ dotnet src\Niantu.Cli.App\bin\Debug\net10.0\niantu.dll new-game my.asteroids --e
 | `Niantu.Assets` | 图像/纹理解码（PNG/JPEG/BMP/TGA/GIF/DDS/KTX……）、Tiled `.tmx` 地图导入、音频解码（WAV/OGG/MP3 + 流式 BGM） |
 | `Niantu.Content` | 数据驱动内容表（能力扩展包，零引擎依赖）：`ContentLoader`/`ContentTable<T>`/`ContentRow`——响亮校验的表加载 + id 查找，行形状游戏自定义 |
 | `Niantu.Input` | `ActionMap` 动作映射：键 / 手柄按钮 / 手柄轴 / 触摸区域 / 滑动手势 / 量化模拟轴 |
-| `Niantu.Games` | `IGame` / `GameCatalog` 注册——你的游戏在这里登记 |
+| `Niantu.GameApi` | `IGame` / `GameRegistry` 合约——你的游戏实现它并显式注册（游戏特化代码 = 层 3，住仓库外项目或 `examples/games/`，见 docs/layering.md） |
+| `Niantu.Genres` | 游戏类型通用件（层 2）：某类型的业内通用做法的参数化抽象，按需引用 `Niantu.Genres.<Genre>` |
 | `Niantu.Abstractions` | 平台与渲染契约（自定义平台适配器/渲染器时才需要碰） |
 
 ## 对游戏开发者的承诺（稳定面）
