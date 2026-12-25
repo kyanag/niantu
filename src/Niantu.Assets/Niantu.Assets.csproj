@@ -11,6 +11,8 @@
     <ProjectReference Include="..\Niantu.Abstractions\Niantu.Abstractions.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="NLayer" Version="3.1.1" />
+    <PackageReference Include="NVorbis" Version="0.10.5" />
     <PackageReference Include="StbImageSharp" Version="2.30.16" />
   </ItemGroup>
 </Project>

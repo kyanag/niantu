@@ -17,4 +17,9 @@
     <ProjectReference Include="..\..\src\Niantu.Play\Niantu.Play.csproj" />
     <ProjectReference Include="..\..\src\Niantu.Platform.SDL3\Niantu.Platform.SDL3.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Test-only: generates OGG/MP3 fixtures at run time (no binary fixtures
+         checked in, no ffmpeg dependency). -->
+    <PackageReference Include="OggVorbisEncoder" Version="1.2.2" />
+  </ItemGroup>
 </Project>

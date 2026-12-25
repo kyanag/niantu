@@ -248,11 +248,13 @@ public static class PlayHost
 
     /// <summary>
     /// Listening check: plays the shipped cue assets in a fixed order through
-    /// the real WAV pipeline (loading, streaming, gain), 900ms apart.
+    /// the real decode pipeline (loading, streaming, gain), 900ms apart, then
+    /// mixes the same cue across WAV/OGG/MP3 so the three decoders can be
+    /// compared by ear.
     /// </summary>
     private static int RunAudioCheck(IPlatform platform)
     {
-        Console.WriteLine("audio check: playing three cues 900ms apart through the real WAV pipeline.");
+        Console.WriteLine("audio check: playing three cues 900ms apart through the real decode pipeline.");
         var cues = new (string Cue, string Expect)[]
         {
             ("gem.collected", "bright two-note chime"),
@@ -267,9 +269,18 @@ public static class PlayHost
             Thread.Sleep(900);
         }
 
-        Console.WriteLine("music mixing: looping 'die' as a bed while 'hit' cues play over it.");
-        Console.WriteLine("  expect: both voices audible at the same time, then the bed stops cleanly.");
-        platform.Audio.PlayMusic("die", volume: 0.5f, loop: true);
+        Console.WriteLine("format comparison: the same 'hit' cue through WAV, OGG and MP3, 900ms apart.");
+        Console.WriteLine("  expect: three near-identical thuds (lossy formats may sound slightly softer).");
+        foreach (var cue in new[] { "hit.wav", "hit.ogg", "hit.mp3" })
+        {
+            Console.WriteLine($"  cue '{cue}'");
+            platform.Audio.Play(cue);
+            Thread.Sleep(900);
+        }
+
+        Console.WriteLine("music mixing: looping 'die.ogg' as a bed while 'hit' cues play over it.");
+        Console.WriteLine("  expect: both voices audible at the same time, the bed loops seamlessly, then stops cleanly.");
+        platform.Audio.PlayMusic("die.ogg", volume: 0.5f, loop: true);
         for (var i = 0; i < 3; i++)
         {
             Thread.Sleep(700);
@@ -282,12 +293,12 @@ public static class PlayHost
         if (platform.Audio is Sdl3Audio sdlAudio && sdlAudio.Misses.Count > 0)
         {
             Console.Error.WriteLine(
-                $"warning: missing wav assets for: {string.Join(", ", sdlAudio.Misses)} " +
-                "(expected audio/<cue>.wav next to the working directory)");
+                $"warning: missing audio assets for: {string.Join(", ", sdlAudio.Misses)} " +
+                "(expected audio/<cue>.(wav|ogg|mp3) next to the working directory)");
             return 1;
         }
 
-        Console.WriteLine("audio check done: confirm you heard all three cues in order and the music mix.");
+        Console.WriteLine("audio check done: confirm you heard all cues in order, the three formats and the music mix.");
         return 0;
     }
 
@@ -742,9 +753,10 @@ public static class PlayHost
               --turbo             one tick per frame (fast, for automation)
               --hidden            create the window hidden
               --headless          no window and no renderer (SDL dummy video driver)
-              --audio-check       hardware check: play the three cue assets in order
-                                  and mix looped music under live cues
-                                  (listening verification; expects audio/<cue>.wav)
+              --audio-check       hardware check: play the three cue assets in order,
+                                  compare the same cue across WAV/OGG/MP3 and mix
+                                  looped music under live cues
+                                  (listening verification; expects audio/<cue>.(wav|ogg|mp3))
               --gamepad-check     hardware check: visualise pad/stick/keyboard action
                                   transitions (feel + hysteresis verification)
               --input-check       hardware check: visualise every input channel

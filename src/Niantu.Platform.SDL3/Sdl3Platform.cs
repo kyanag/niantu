@@ -1,4 +1,5 @@
 using Niantu.Abstractions;
+using Niantu.Assets;
 using Niantu.Core;
 using Niantu.Headless;
 using Niantu.Input;
@@ -662,8 +663,9 @@ public sealed unsafe class Sdl3Platform : IPlatform, IHaptics, IDisposable
 }
 
 /// <summary>
-/// SDL3 audio: plays `audio/&lt;cue&gt;.wav` files through one playback stream.
-/// Samples are loaded and cached on first use; missing files are recorded in
+/// SDL3 audio: plays `audio/&lt;cue&gt;.(wav|ogg|mp3)` through one playback
+/// stream. Cues decode whole and cache on first use; music streams chunk-wise
+/// with bounded memory (docs/audio-gaps-plan.md). Missing files are recorded in
 /// <see cref="Misses"/> and skipped (a missing asset must never break the
 /// simulation). Headless environments can only verify the pipeline and its
 /// failure modes; audible output needs real hardware.
@@ -673,7 +675,8 @@ public sealed unsafe class Sdl3Audio : IAudio, IDisposable
     private sealed class AudioSample
     {
         public byte[] Data = Array.Empty<byte>();
-        public SdlAudioSpec Format;
+        public int SampleRate;
+        public int Channels;
     }
 
     private readonly Dictionary<string, AudioSample> _samples = new(StringComparer.Ordinal);
@@ -681,12 +684,12 @@ public sealed unsafe class Sdl3Audio : IAudio, IDisposable
     private SdlAudioStream* _stream;
     private SdlAudioSpec _streamFormat;
     private SdlAudioStream* _musicStream;
-    private byte[]? _musicData;
-    private bool _musicLoop;
+    private LoopingPcmStream? _musicSource;
+    private byte[] _musicChunk = Array.Empty<byte>();
     private bool _subsystemHeld;
     private bool _disposed;
 
-    /// <param name="assetRoot">Directory holding <c>&lt;cue&gt;.wav</c> files.</param>
+    /// <param name="assetRoot">Directory holding <c>&lt;cue&gt;.(wav|ogg|mp3)</c> files.</param>
     public Sdl3Audio(string assetRoot = "audio") => _assetRoot = assetRoot;
 
     public List<string> Played { get; } = new();
@@ -710,13 +713,11 @@ public sealed unsafe class Sdl3Audio : IAudio, IDisposable
         if (sample is null) return;
         if (!EnsureStream()) return;
 
-        if (sample.Format.format != _streamFormat.format ||
-            sample.Format.channels != _streamFormat.channels ||
-            sample.Format.freq != _streamFormat.freq)
+        if (sample.Channels != _streamFormat.channels || sample.SampleRate != _streamFormat.freq)
         {
-            var input = sample.Format;
+            var input = InputSpec(sample.SampleRate, sample.Channels);
             SdlApi.SDL_SetAudioStreamFormat(_stream, &input, null);
-            _streamFormat = sample.Format;
+            _streamFormat = input;
         }
 
         SdlApi.SDL_SetAudioStreamGain(_stream, volume);
@@ -736,9 +737,10 @@ public sealed unsafe class Sdl3Audio : IAudio, IDisposable
     /// <summary>
     /// Starts or restarts a music track on its own device stream. SDL mixes
     /// streams bound to the same device, so music and sound cues blend. The
-    /// whole track is loaded once and fed stream-wise; looping is topped up
-    /// from <see cref="Pump"/>. Missing tracks are recorded in
-    /// <see cref="Misses"/> like cues and never break anything.
+    /// track streams chunk-wise from its decoder (bounded memory, see
+    /// <see cref="Pump"/>); looping rewinds the decoder at the end for a
+    /// seamless bed. Missing tracks are recorded in <see cref="Misses"/> like
+    /// cues and never break anything.
     /// </summary>
     public void PlayMusic(string track, float volume = 1f, bool loop = true)
     {
@@ -746,45 +748,70 @@ public sealed unsafe class Sdl3Audio : IAudio, IDisposable
             throw new ArgumentException("music track is required", nameof(track));
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        var sample = LoadSample(track);
-        if (sample is null) return;
+        var path = ResolveAsset(track);
+        if (path is null)
+        {
+            Misses.Add(track);
+            return;
+        }
+
+        IPcmStream source;
+        try
+        {
+            source = AudioLoader.OpenFile(path, track);
+        }
+        catch (InvalidDataException)
+        {
+            Misses.Add(track);
+            return;
+        }
 
         // The trace records the command regardless of the playback device,
         // like Played/Misses: headless machines see the same trace.
         Music.Add(track);
+        _musicSource?.Dispose();
+        _musicSource = new LoopingPcmStream(source, loop);
         if (!EnsureMusicStream()) return;
 
         SdlApi.SDL_ClearAudioStream(_musicStream);
         SdlApi.SDL_SetAudioStreamGain(_musicStream, volume);
-        var input = sample.Format;
+        var input = InputSpec(_musicSource.SampleRate, _musicSource.Channels);
         SdlApi.SDL_SetAudioStreamFormat(_musicStream, &input, null);
-        PutMusic(sample.Data);
-        _musicData = sample.Data;
-        _musicLoop = loop;
+        var frameBytes = 2 * _musicSource.Channels;
+        var chunkFrames = Math.Max(1, _musicSource.SampleRate / 10); // ~100ms per feed
+        _musicChunk = new byte[chunkFrames * frameBytes];
+        Pump();
     }
 
     public void StopMusic()
     {
-        _musicData = null;
-        _musicLoop = false;
+        _musicSource?.Dispose();
+        _musicSource = null;
         Music.Add("stop");
         if (_disposed || _musicStream is null) return;
         SdlApi.SDL_ClearAudioStream(_musicStream);
     }
 
-    /// <summary>Keeps looping music fed; hosts call this once per frame.</summary>
+    /// <summary>
+    /// Keeps music fed: pulls decoder chunks until the device stream holds a
+    /// few chunks of runway. Looping tracks rewind at the end; one-shots stop
+    /// feeding once exhausted. Hosts call this once per frame.
+    /// </summary>
     public void Pump()
     {
-        if (_musicData is null || !_musicLoop || _musicStream is null || _disposed) return;
-        if (SdlApi.SDL_GetAudioStreamQueued(_musicStream) < _musicData.Length)
-            PutMusic(_musicData);
-    }
+        if (_musicSource is null || _musicStream is null || _disposed) return;
+        if (_musicChunk.Length == 0) return;
 
-    private void PutMusic(byte[] data)
-    {
-        fixed (byte* buffer = data)
+        const int runwayChunks = 3;
+        while (!_musicSource.Finished &&
+               SdlApi.SDL_GetAudioStreamQueued(_musicStream) < runwayChunks * _musicChunk.Length)
         {
-            SdlApi.SDL_PutAudioStreamData(_musicStream, (IntPtr)buffer, data.Length);
+            var read = _musicSource.Read(_musicChunk);
+            if (read <= 0) break;
+            fixed (byte* buffer = _musicChunk)
+            {
+                SdlApi.SDL_PutAudioStreamData(_musicStream, (IntPtr)buffer, read);
+            }
         }
     }
 
@@ -810,7 +837,8 @@ public sealed unsafe class Sdl3Audio : IAudio, IDisposable
     {
         if (_disposed) return;
         _disposed = true;
-        _musicData = null;
+        _musicSource?.Dispose();
+        _musicSource = null;
         if (_musicStream is not null)
         {
             var musicDevice = SdlApi.SDL_GetAudioStreamDevice(_musicStream);
@@ -862,37 +890,63 @@ public sealed unsafe class Sdl3Audio : IAudio, IDisposable
         return true;
     }
 
+    /// <summary>
+    /// Cue asset resolution (docs/audio-gaps-plan.md): a name with a supported
+    /// extension is used as-is; otherwise extensions are tried in a fixed
+    /// order (wav, ogg, mp3) so the same cue name resolves deterministically.
+    /// </summary>
+    private string? ResolveAsset(string cue)
+    {
+        var extension = Path.GetExtension(cue).ToLowerInvariant();
+        if (Array.IndexOf(AudioLoader.AudioExtensions, extension) >= 0)
+        {
+            var exact = Path.GetFullPath(Path.Combine(_assetRoot, cue));
+            return File.Exists(exact) ? exact : null;
+        }
+
+        foreach (var candidate in AudioLoader.AudioExtensions)
+        {
+            var path = Path.GetFullPath(Path.Combine(_assetRoot, cue + candidate));
+            if (File.Exists(path)) return path;
+        }
+        return null;
+    }
+
+    private static SdlAudioSpec InputSpec(int sampleRate, int channels) => new()
+    {
+        format = SdlAudioFormat.SDL_AUDIO_S16LE,
+        channels = (byte)channels,
+        freq = sampleRate
+    };
+
     private AudioSample? LoadSample(string cue)
     {
         if (_samples.TryGetValue(cue, out var cached)) return cached;
 
-        var path = Path.GetFullPath(Path.Combine(_assetRoot, cue + ".wav"));
-        if (!File.Exists(path))
+        var path = ResolveAsset(cue);
+        if (path is null)
         {
             Misses.Add(cue);
             return null;
         }
 
-        SdlAudioSpec spec;
-        byte* buffer;
-        uint length;
-        fixed (byte* pathBytes = System.Text.Encoding.UTF8.GetBytes(path + "\0"))
+        PcmAudio pcm;
+        try
         {
-            if (!SdlApi.SDL_LoadWAV(pathBytes, &spec, &buffer, &length))
-            {
-                Misses.Add(cue);
-                return null;
-            }
+            pcm = AudioLoader.LoadFile(path, cue);
+        }
+        catch (InvalidDataException)
+        {
+            Misses.Add(cue);
+            return null;
         }
 
         var sample = new AudioSample
         {
-            Data = new byte[length],
-            Format = spec
+            Data = pcm.Samples.ToArray(),
+            SampleRate = pcm.SampleRate,
+            Channels = pcm.Channels
         };
-        new Span<byte>(buffer, (int)length).CopyTo(sample.Data);
-        SdlApi.SDL_free(buffer);
-
         _samples[cue] = sample;
         return sample;
     }

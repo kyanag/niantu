@@ -69,6 +69,10 @@ internal static class Program
             ("tween: state enters the snapshot and identical runs reproduce the hash", TweenDeterminism),
             ("text: bitmap font extraction, rendering and not-drawn reasons", TextRendering),
             ("audio: cues queue per tick, drain into hosts and never touch state", AudioCues),
+            ("audio decode: wav variants normalize to s16 and stream", WavDecoding),
+            ("audio decode: ogg vorbis streams, rewinds and reports structure", OggDecoding),
+            ("audio decode: mp3 streams, rewinds and reports structure", Mp3Decoding),
+            ("audio: cue resolution, compressed cues and streaming music", AudioPipelineFormats),
             ("textures: png decode, sprite-sheet extraction and nearest sampling", TexturesAndSheets),
             ("particles: movement, lifetime expiry and animation frame events", ParticlesAndFrameEvents),
             ("golden frames: reference renderer output is frozen against a manifest", GoldenFrames),
@@ -5305,7 +5309,8 @@ internal static class Program
             Directory.Delete(assetRoot, recursive: true);
         }
 
-        // The shipped cue assets (audio/*.wav) load through the real pipeline.
+        // The shipped cue assets (audio/*.wav and compressed variants) load
+        // through the real pipeline.
         var root = FindRepoRoot();
         if (root is not null)
         {
@@ -5313,7 +5318,9 @@ internal static class Program
             shipped.Play("gem.collected");
             shipped.Play("hit");
             shipped.Play("die");
-            AssertEqual(3, shipped.Played.Count, "shipped cue assets load");
+            shipped.Play("hit.ogg");
+            shipped.Play("hit.mp3");
+            AssertEqual(5, shipped.Played.Count, "shipped cue assets load");
             AssertEqual(0, shipped.Misses.Count, "no shipped cue asset is missing");
         }
 
@@ -5402,6 +5409,409 @@ internal static class Program
         WriteAscii(36, "data");
         BitConverter.TryWriteBytes(wav.AsSpan(40), dataLength);
         return wav;
+    }
+
+    /// <summary>
+    /// Flexible RIFF/WAVE builder: fmt (PCM or extensible) plus data and an
+    /// optional extra chunk, all word-aligned like real writers do.
+    /// </summary>
+    private static byte[] BuildWav(
+        ushort formatTag,
+        ushort channels,
+        int sampleRate,
+        ushort bitsPerSample,
+        byte[] payload,
+        ushort? subFormat = null,
+        (string Id, byte[] Body)? extraChunk = null)
+    {
+        static byte[] Chunk(string id, byte[] body)
+        {
+            var chunk = new byte[8 + body.Length + body.Length % 2];
+            for (var i = 0; i < 4; i++) chunk[i] = (byte)id[i];
+            BitConverter.TryWriteBytes(chunk.AsSpan(4), body.Length);
+            body.CopyTo(chunk, 8);
+            return chunk;
+        }
+
+        var extensible = subFormat.HasValue;
+        var fmt = new byte[extensible ? 40 : 16];
+        BitConverter.TryWriteBytes(fmt.AsSpan(0), formatTag);
+        BitConverter.TryWriteBytes(fmt.AsSpan(2), channels);
+        BitConverter.TryWriteBytes(fmt.AsSpan(4), sampleRate);
+        var blockAlign = (ushort)(channels * ((bitsPerSample + 7) / 8));
+        BitConverter.TryWriteBytes(fmt.AsSpan(8), sampleRate * blockAlign);
+        BitConverter.TryWriteBytes(fmt.AsSpan(12), blockAlign);
+        BitConverter.TryWriteBytes(fmt.AsSpan(14), bitsPerSample);
+        if (extensible)
+        {
+            BitConverter.TryWriteBytes(fmt.AsSpan(16), (ushort)22); // cbSize
+            BitConverter.TryWriteBytes(fmt.AsSpan(18), bitsPerSample); // valid bits
+            BitConverter.TryWriteBytes(fmt.AsSpan(24), subFormat!.Value); // SubFormat GUID head
+        }
+
+        var chunks = new List<byte[]> { Chunk("fmt ", fmt) };
+        if (extraChunk is var (id, body)) chunks.Add(Chunk(id, body));
+        chunks.Add(Chunk("data", payload));
+
+        var riffSize = 4;
+        foreach (var chunk in chunks) riffSize += chunk.Length;
+        var wav = new byte[8 + riffSize];
+        for (var i = 0; i < 4; i++) wav[i] = (byte)"RIFF"[i];
+        BitConverter.TryWriteBytes(wav.AsSpan(4), riffSize);
+        for (var i = 0; i < 4; i++) wav[8 + i] = (byte)"WAVE"[i];
+        var offset = 12;
+        foreach (var chunk in chunks)
+        {
+            chunk.CopyTo(wav, offset);
+            offset += chunk.Length;
+        }
+        return wav;
+    }
+
+    private static void WavDecoding()
+    {
+        // 16-bit stereo passes through unchanged, with the fmt metadata intact.
+        var stereo = new byte[] { 0x34, 0x12, 0xCC, 0xFD, 0x00, 0x80, 0xFF, 0x7F };
+        var clip = AudioLoader.Decode(BuildWav(1, 2, 44100, 16, stereo), "stereo");
+        AssertEqual(44100, clip.SampleRate, "wav sample rate");
+        AssertEqual(2, clip.Channels, "wav channels");
+        AssertEqual(2, clip.FrameCount, "wav frame count");
+        Assert(clip.Samples.SequenceEqual(stereo), "s16le wav passes through unchanged");
+
+        // 8-bit unsigned PCM: 0x00 -> -32768, 0x80 -> 0, 0xFF -> 32512.
+        var u8 = AudioLoader.Decode(BuildWav(1, 1, 22050, 8, new byte[] { 0x00, 0x80, 0xFF }), "u8");
+        AssertEqual(22050, u8.SampleRate, "u8 sample rate");
+        AssertEqual(-32768, ReadS16(u8, 0), "u8 low");
+        AssertEqual(0, ReadS16(u8, 1), "u8 mid");
+        AssertEqual(32512, ReadS16(u8, 2), "u8 high");
+
+        // 24-bit PCM keeps the top 16 bits, sign-extended.
+        var s24 = AudioLoader.Decode(
+            BuildWav(1, 1, 48000, 24, new byte[] { 0x56, 0x34, 0x12, 0x00, 0x00, 0x80 }), "s24");
+        AssertEqual(0x1234, ReadS16(s24, 0) & 0xFFFF, "s24 positive");
+        AssertEqual(-32768, ReadS16(s24, 1), "s24 negative floor");
+
+        // 32-bit int PCM keeps the top 16 bits.
+        var s32 = AudioLoader.Decode(
+            BuildWav(1, 1, 48000, 32, new byte[]
+            {
+                0x78, 0x56, 0x34, 0x12, 0x00, 0x00, 0x00, 0x80
+            }), "s32");
+        AssertEqual(0x1234, ReadS16(s32, 0) & 0xFFFF, "s32 positive");
+        AssertEqual(-32768, ReadS16(s32, 1), "s32 negative floor");
+
+        // IEEE float32 scales 32768 and clamps at the rails.
+        var f32Bytes = new byte[16];
+        BitConverter.TryWriteBytes(f32Bytes.AsSpan(0), 0.5f);
+        BitConverter.TryWriteBytes(f32Bytes.AsSpan(4), -1f);
+        BitConverter.TryWriteBytes(f32Bytes.AsSpan(8), 1f);
+        BitConverter.TryWriteBytes(f32Bytes.AsSpan(12), 0f);
+        var f32 = AudioLoader.Decode(BuildWav(3, 1, 44100, 32, f32Bytes), "f32");
+        AssertEqual(16384, ReadS16(f32, 0), "f32 half");
+        AssertEqual(-32768, ReadS16(f32, 1), "f32 negative rail");
+        AssertEqual(32767, ReadS16(f32, 2), "f32 positive rail clamps");
+        AssertEqual(0, ReadS16(f32, 3), "f32 silence");
+
+        // WAVE_FORMAT_EXTENSIBLE resolves the SubFormat tag.
+        var extensible = AudioLoader.Decode(
+            BuildWav(0xFFFE, 2, 44100, 16, stereo, subFormat: 1), "extensible");
+        Assert(extensible.Samples.SequenceEqual(stereo), "extensible fmt decodes as PCM");
+
+        // Extra chunks are skipped and odd sizes carry their pad byte.
+        var padded = AudioLoader.Decode(
+            BuildWav(1, 2, 44100, 16, stereo, extraChunk: ("LIST", new byte[] { 1, 2, 3 })),
+            "padded");
+        Assert(padded.Samples.SequenceEqual(stereo), "extra odd-size chunk is skipped with its pad");
+
+        // Streaming: chunked reads concatenate to the whole decode, Rewind
+        // replays identically and the end of stream is a steady 0.
+        using var stream = AudioLoader.OpenStream(BuildWav(1, 2, 44100, 16, stereo), "streamed");
+        AssertEqual(44100, stream.SampleRate, "stream sample rate");
+        AssertEqual(2, stream.Channels, "stream channels");
+        var streamed = new List<byte>();
+        var buffer = new byte[4]; // one stereo frame per read
+        int read;
+        while ((read = stream.Read(buffer)) > 0)
+            streamed.AddRange(buffer.Take(read));
+        Assert(streamed.SequenceEqual(stereo), "chunked reads concatenate to the decode");
+        AssertEqual(0, stream.Read(buffer), "end of stream stays at 0");
+
+        stream.Rewind();
+        var replayed = new List<byte>();
+        while ((read = stream.Read(buffer)) > 0)
+            replayed.AddRange(buffer.Take(read));
+        Assert(replayed.SequenceEqual(stereo), "rewind replays identically");
+        stream.Rewind();
+        stream.Rewind();
+        AssertEqual(stereo.Length, stream.Read(new byte[stereo.Length]), "rewind is idempotent at end");
+        AssertThrows<ArgumentException>(() => stream.Read(new byte[2]), "buffer smaller than one frame");
+
+        // File entry points agree with the byte entry points.
+        var tempDir = Path.Combine(Path.GetTempPath(), "niantu-wav-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            var path = Path.Combine(tempDir, "clip.wav");
+            File.WriteAllBytes(path, BuildWav(1, 2, 44100, 16, stereo));
+            var fromFile = AudioLoader.LoadFile(path);
+            AssertEqual("clip", fromFile.Name, "file clip takes the file name");
+            Assert(fromFile.Samples.SequenceEqual(stereo), "LoadFile decodes like Decode");
+            using var fileStream = AudioLoader.OpenFile(path);
+            AssertEqual(44100, fileStream.SampleRate, "OpenFile streams like OpenStream");
+        }
+        finally
+        {
+            Directory.Delete(tempDir, recursive: true);
+        }
+
+        // Failure modes name the asset and never decode garbage silently.
+        var empty = AssertThrows<InvalidDataException>(() => AudioLoader.Decode(Array.Empty<byte>(), "empty"));
+        Assert(empty.Message.Contains("empty"), "empty data says so");
+        var foreign = AssertThrows<InvalidDataException>(
+            () => AudioLoader.Decode(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13 }, "foreign"));
+        Assert(foreign.Message.Contains("supported formats"), "unknown container lists what is supported");
+        var noFmtBytes = new byte[12 + 8 + stereo.Length]; // RIFF/WAVE head plus a lone data chunk
+        for (var i = 0; i < 4; i++) noFmtBytes[i] = (byte)"RIFF"[i];
+        BitConverter.TryWriteBytes(noFmtBytes.AsSpan(4), noFmtBytes.Length - 8);
+        for (var i = 0; i < 4; i++) noFmtBytes[8 + i] = (byte)"WAVE"[i];
+        for (var i = 0; i < 4; i++) noFmtBytes[12 + i] = (byte)"data"[i];
+        BitConverter.TryWriteBytes(noFmtBytes.AsSpan(16), stereo.Length);
+        stereo.CopyTo(noFmtBytes, 20);
+        var noFmt = AssertThrows<InvalidDataException>(
+            () => AudioLoader.Decode(noFmtBytes, "no-fmt"));
+        Assert(noFmt.Message.Contains("no fmt chunk"), "missing fmt chunk says so");
+        var badDepth = AssertThrows<InvalidDataException>(
+            () => AudioLoader.Decode(BuildWav(1, 1, 44100, 12, new byte[] { 1, 2, 3 }), "bad-depth"));
+        Assert(badDepth.Message.Contains("bit depth"), "unsupported bit depth says so");
+        var badTag = AssertThrows<InvalidDataException>(
+            () => AudioLoader.Decode(BuildWav(2, 1, 44100, 16, new byte[] { 1, 2 }), "bad-tag"));
+        Assert(badTag.Message.Contains("format tag"), "unsupported format tag says so");
+        var zeroChannels = AssertThrows<InvalidDataException>(
+            () => AudioLoader.Decode(BuildWav(1, 0, 44100, 16, Array.Empty<byte>()), "zero-channels"));
+        Assert(zeroChannels.Message.Contains("channel"), "zero channels says so");
+        var ragged = AssertThrows<InvalidDataException>(
+            () => AudioLoader.Decode(BuildWav(1, 1, 44100, 16, new byte[] { 1, 2, 3 }), "ragged"));
+        Assert(ragged.Message.Contains("whole number of frames"), "ragged data chunk says so");
+    }
+
+    private static short ReadS16(PcmAudio clip, int sampleIndex) =>
+        BitConverter.ToInt16(clip.Samples.Slice(sampleIndex * 2, 2));
+
+    private static void OggDecoding()
+    {
+        // Structural contract: rate/channels exact, duration near the source.
+        var ogg = OggFixture.Sine(44100, 2, frequency: 440, durationSeconds: 0.5f, volume: 0.2f);
+        var clip = AudioLoader.Decode(ogg, "sine");
+        AssertEqual("sine", clip.Name, "ogg clip name");
+        AssertEqual(44100, clip.SampleRate, "ogg sample rate");
+        AssertEqual(2, clip.Channels, "ogg channels");
+        var expectedFrames = 44100 / 2; // 0.5s
+        Assert(Math.Abs(clip.FrameCount - expectedFrames) < expectedFrames / 20,
+            $"ogg duration near 0.5s (got {clip.FrameCount} frames)");
+
+        // Content contract with tolerance (lossy decode): the sine survives
+        // with its RMS near volume/sqrt(2) = 0.2/1.414 of full scale.
+        var rms = Rms(clip);
+        var expectedRms = 0.2f / MathF.Sqrt(2f) * 32768f;
+        Assert(Math.Abs(rms - expectedRms) < expectedRms * 0.25f,
+            $"ogg sine rms near {expectedRms:F0} (got {rms:F0})");
+
+        // Mono at a different rate decodes with its own geometry.
+        var mono = AudioLoader.Decode(OggFixture.Sine(22050, 1, 330, 0.25f), "mono");
+        AssertEqual(22050, mono.SampleRate, "ogg mono sample rate");
+        AssertEqual(1, mono.Channels, "ogg mono channels");
+        Assert(Math.Abs(mono.FrameCount - 22050 / 4) < 22050 / 4 / 10,
+            $"ogg mono duration near 0.25s (got {mono.FrameCount} frames)");
+
+        // Streaming: chunked reads concatenate to the whole decode and rewind
+        // replays the track identically (loop semantics for music).
+        using var stream = AudioLoader.OpenStream(ogg, "streamed");
+        AssertEqual(44100, stream.SampleRate, "ogg stream sample rate");
+        var streamed = new List<byte>();
+        var buffer = new byte[2 * 2 * 7]; // awkward size: 7 stereo frames per read
+        int read;
+        while ((read = stream.Read(buffer)) > 0)
+            streamed.AddRange(buffer.Take(read));
+        Assert(streamed.SequenceEqual(clip.Samples.ToArray()), "ogg chunked reads concatenate to the decode");
+        AssertEqual(0, stream.Read(buffer), "ogg end of stream stays at 0");
+
+        stream.Rewind();
+        var replayed = new List<byte>();
+        while ((read = stream.Read(buffer)) > 0)
+            replayed.AddRange(buffer.Take(read));
+        Assert(replayed.SequenceEqual(streamed), "ogg rewind replays identically");
+
+        // Two decodes of the same bytes agree bit for bit (determinism).
+        var again = AudioLoader.Decode(ogg, "sine");
+        Assert(again.Samples.SequenceEqual(clip.Samples), "ogg decode is deterministic");
+
+        // Failure modes: an Ogg container with a corrupt payload reports the
+        // asset; foreign bytes list what is supported.
+        var corrupt = AssertThrows<InvalidDataException>(
+            () => AudioLoader.Decode(new byte[] { (byte)'O', (byte)'g', (byte)'g', (byte)'S', 1, 2, 3, 4 }, "corrupt"));
+        Assert(corrupt.Message.Contains("corrupt"), "corrupt ogg names the asset");
+        var foreign = AssertThrows<InvalidDataException>(
+            () => AudioLoader.Decode(new byte[] { 9, 9, 9, 9, 9, 9, 9, 9, 9 }, "foreign"));
+        Assert(foreign.Message.Contains("supported formats"), "foreign bytes list what is supported");
+    }
+
+    private static void Mp3Decoding()
+    {
+        // Structural contract on the frozen MP3 fixtures (docs/audio-gaps-plan.md):
+        // rate/channels exact, duration near the source tone (lossy encoders add
+        // and trim padding, so duration gets a tolerance).
+        var stereoBytes = File.ReadAllBytes("tests/fixtures/audio-samples/tone-stereo.mp3");
+        var stereo = AudioLoader.Decode(stereoBytes, "tone-stereo");
+        AssertEqual(44100, stereo.SampleRate, "mp3 sample rate");
+        AssertEqual(2, stereo.Channels, "mp3 channels");
+        var expectedFrames = 44100 / 2; // 0.5s
+        Assert(Math.Abs(stereo.FrameCount - expectedFrames) < expectedFrames / 10,
+            $"mp3 duration near 0.5s (got {stereo.FrameCount} frames)");
+
+        // Content contract with tolerance (lossy decode): the sine survives
+        // with its RMS near volume/sqrt(2) = 0.2/1.414 of full scale.
+        var rms = Rms(stereo);
+        var expectedRms = 0.2f / MathF.Sqrt(2f) * 32768f;
+        Assert(Math.Abs(rms - expectedRms) < expectedRms * 0.25f,
+            $"mp3 sine rms near {expectedRms:F0} (got {rms:F0})");
+
+        // Mono geometry decodes with its own shape. (The fixture generator's
+        // MP3 encoder normalizes to 44.1 kHz; rate diversity is covered by the
+        // WAV and OGG suites.)
+        var mono = AudioLoader.Decode(File.ReadAllBytes("tests/fixtures/audio-samples/tone-mono.mp3"), "tone-mono");
+        AssertEqual(44100, mono.SampleRate, "mp3 mono sample rate");
+        AssertEqual(1, mono.Channels, "mp3 mono channels");
+        Assert(Math.Abs(mono.FrameCount - 44100 / 4) < 44100 / 4 / 5,
+            $"mp3 mono duration near 0.25s (got {mono.FrameCount} frames)");
+
+        // Streaming: chunked reads concatenate to the whole decode and rewind
+        // replays the track identically (loop semantics for music).
+        using var stream = AudioLoader.OpenStream(stereoBytes, "streamed");
+        AssertEqual(44100, stream.SampleRate, "mp3 stream sample rate");
+        var streamed = new List<byte>();
+        var buffer = new byte[2 * 2 * 7]; // awkward size: 7 stereo frames per read
+        int read;
+        while ((read = stream.Read(buffer)) > 0)
+            streamed.AddRange(buffer.Take(read));
+        Assert(streamed.SequenceEqual(stereo.Samples.ToArray()), "mp3 chunked reads concatenate to the decode");
+        AssertEqual(0, stream.Read(buffer), "mp3 end of stream stays at 0");
+
+        stream.Rewind();
+        var replayed = new List<byte>();
+        while ((read = stream.Read(buffer)) > 0)
+            replayed.AddRange(buffer.Take(read));
+        Assert(replayed.SequenceEqual(streamed), "mp3 rewind replays identically");
+
+        // Two decodes of the same bytes agree bit for bit (determinism).
+        var again = AudioLoader.Decode(stereoBytes, "tone-stereo");
+        Assert(again.Samples.SequenceEqual(stereo.Samples), "mp3 decode is deterministic");
+
+        // Failure modes: MPEG-synced garbage reports the asset; foreign bytes
+        // list what is supported.
+        var corruptBytes = new byte[64];
+        corruptBytes[0] = 0xFF;
+        corruptBytes[1] = 0xFB;
+        corruptBytes[2] = 0x90;
+        var corrupt = AssertThrows<InvalidDataException>(
+            () => AudioLoader.Decode(corruptBytes, "corrupt"));
+        Assert(corrupt.Message.Contains("corrupt"), "corrupt mp3 names the asset");
+        var foreign = AssertThrows<InvalidDataException>(
+            () => AudioLoader.Decode(new byte[] { 9, 9, 9, 9, 9, 9, 9, 9, 9 }, "foreign"));
+        Assert(foreign.Message.Contains("supported formats"), "foreign bytes list what is supported");
+    }
+
+    private static void AudioPipelineFormats()
+    {
+        // Cue resolution order is a contract: an extension-less name tries
+        // wav, then ogg, then mp3; an explicit extension is used as-is.
+        var assetRoot = Path.Combine(Path.GetTempPath(), "niantu-formats-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(assetRoot);
+        try
+        {
+            File.WriteAllBytes(Path.Combine(assetRoot, "blip.wav"), TestWav());
+            File.WriteAllBytes(
+                Path.Combine(assetRoot, "whoosh.ogg"),
+                File.ReadAllBytes("tests/fixtures/audio-samples/tone-mono.ogg"));
+            File.WriteAllBytes(
+                Path.Combine(assetRoot, "thud.mp3"),
+                File.ReadAllBytes("tests/fixtures/audio-samples/tone-mono.mp3"));
+            File.WriteAllBytes(Path.Combine(assetRoot, "multi.wav"), TestWav());
+            File.WriteAllBytes(
+                Path.Combine(assetRoot, "multi.ogg"),
+                File.ReadAllBytes("tests/fixtures/audio-samples/tone-mono.ogg"));
+
+            using var audio = new Sdl3Audio(assetRoot);
+            audio.Play("blip");      // wav
+            audio.Play("whoosh");    // resolved from .ogg
+            audio.Play("thud");      // resolved from .mp3
+            audio.Play("multi");     // wav wins over ogg in the fixed order
+            audio.Play("whoosh.ogg"); // explicit extension plays as-is
+            audio.Play("absent");
+            AssertEqual(6, audio.Played.Count, "every cue is recorded");
+            AssertEqual(1, audio.Misses.Count, "only the absent cue is a miss");
+            AssertEqual("absent", audio.Misses[0], "the miss names the cue");
+
+            // Music streams over the same resolution; the trace survives even
+            // headless (no playback device) like the cue trace.
+            audio.PlayMusic("thud", volume: 0.5f, loop: true);
+            audio.Pump();
+            audio.PlayMusic("absent");
+            audio.StopMusic();
+            AssertEqual(2, audio.Misses.Count, "missing music is a miss like cues");
+            AssertEqual("thud", audio.Music[0], "music trace");
+            AssertEqual("stop", audio.Music[^1], "music stop trace");
+        }
+        finally
+        {
+            Directory.Delete(assetRoot, recursive: true);
+        }
+
+        // LoopingPcmStream is the music loop contract: one-shots finish once,
+        // loops wrap around seamlessly and empty sources never spin.
+        using var clip = AudioLoader.OpenStream(
+            File.ReadAllBytes("tests/fixtures/audio-samples/tone-mono.ogg"), "looped");
+        var frameBytes = 2 * clip.Channels;
+        var buffer = new byte[frameBytes * 3]; // reads are deliberately smaller than the clip
+        var oneShot = new LoopingPcmStream(clip, loop: false);
+        var once = new List<byte>();
+        int read;
+        while ((read = oneShot.Read(buffer)) > 0)
+            once.AddRange(buffer.Take(read));
+        Assert(once.Count > 0, "one-shot produces audio");
+        AssertEqual(true, oneShot.Finished, "one-shot reports finished at the end");
+        AssertEqual(0, oneShot.Read(buffer), "finished one-shot stays silent");
+
+        using var loopClip = AudioLoader.OpenStream(
+            File.ReadAllBytes("tests/fixtures/audio-samples/tone-mono.ogg"), "looping");
+        var looping = new LoopingPcmStream(loopClip, loop: true);
+        var looped = new List<byte>();
+        for (var i = 0; i < once.Count * 2 / buffer.Length + 4; i++)
+        {
+            read = looping.Read(buffer);
+            Assert(read > 0, "looping stream keeps producing audio");
+            looped.AddRange(buffer.Take(read));
+        }
+        Assert(looped.Take(once.Count).SequenceEqual(once), "loop wraps to the same audio");
+        AssertEqual(false, looping.Finished, "looping stream never finishes");
+
+        // Empty source: the loop guard marks it finished instead of spinning
+        // on rewind forever.
+        using var empty = AudioLoader.OpenStream(
+            BuildWav(1, 1, 44100, 16, Array.Empty<byte>()), "empty");
+        var emptyLoop = new LoopingPcmStream(empty, loop: true);
+        AssertEqual(0, emptyLoop.Read(new byte[2]), "empty loop reads nothing");
+        AssertEqual(true, emptyLoop.Finished, "empty loop reports finished instead of spinning");
+    }
+
+    private static float Rms(PcmAudio clip)
+    {
+        double sum = 0;
+        for (var i = 0; i < clip.Samples.Length; i += 2)
+        {
+            var sample = (double)BitConverter.ToInt16(clip.Samples.Slice(i, 2));
+            sum += sample * sample;
+        }
+        return (float)Math.Sqrt(sum / (clip.Samples.Length / 2));
     }
 
     private static void ParticlesAndFrameEvents()
