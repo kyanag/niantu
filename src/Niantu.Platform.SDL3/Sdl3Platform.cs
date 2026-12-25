@@ -189,7 +189,7 @@ public sealed unsafe class Sdl3Platform : IPlatform, IHaptics, IDisposable
                     }
 
                     var transition = _input.UpdateKey(_options.Actions, keyName, sdlEvent.key.down);
-                    if (transition is not null) transitions.Add(transition.Value);
+                    if (transition.Count > 0) transitions.AddRange(transition);
                     break;
 
                 case SdlEventType.SDL_EVENT_GAMEPAD_ADDED:

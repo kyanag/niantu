@@ -448,6 +448,25 @@ internal static class Program
         AssertEqual("zoom.in", map.WheelActionFor("UP"), "wheel directions are case-insensitive");
         AssertThrows<ArgumentException>(() => map.BindWheel("sideways", "zoom"), "unknown wheel direction");
 
+        // Double-clicks and chords bind like the other sources.
+        map.BindDoubleClick("left", "ui.open");
+        AssertEqual("ui.open", map.DoubleClickActionFor("left"), "double-click binding");
+        map.BindDoubleClick("x2", "ui.back");
+        AssertEqual("ui.back", map.DoubleClickActionFor("x2"), "second double-click binding");
+        AssertThrows<ArgumentException>(() => map.BindDoubleClick("thumb", "ui.open"), "unknown double-click button");
+        map.BindChord("A", "file.save", "Left Ctrl");
+        map.BindChord("A", "file.saveAs", "Left Ctrl", "Left Shift");
+        Assert(map.ChordActionsFor("Left Ctrl").Contains("file.save"), "modifier key reaches its chords");
+        Assert(map.ChordActionsFor("a").Contains("file.saveAs"), "chord key reaches its chords");
+        map.UnbindChord("A", "file.save");
+        Assert(!map.ChordActionsFor("Left Ctrl").Contains("file.save"), "unbound chord");
+        AssertThrows<ArgumentException>(() => map.BindChord("A", "x"), "chord needs a modifier");
+        AssertThrows<ArgumentException>(() => map.BindChord("A", "x", "A"), "chord key cannot be its own modifier");
+
+        var parsedAgain = ActionMap.FromJson(map.ToJson());
+        AssertEqual("ui.open", parsedAgain.DoubleClickActionFor("left"), "JSON roundtrip keeps double-clicks");
+        Assert(parsedAgain.ChordActionsFor("Left Ctrl").Contains("file.saveAs"), "JSON roundtrip keeps chords");
+
         AssertThrows<ArgumentException>(() => map.Bind("", "move.up"));
         AssertThrows<ArgumentException>(() => map.Bind("Q", " "));
         AssertThrows<InvalidDataException>(() => ActionMap.FromJson("not json"));
@@ -477,9 +496,9 @@ internal static class Program
         multiKey.UpdateKey(map, "A", true);
         multiKey.UpdateKey(map, "Left", true);
         Assert(multiKey.SampleActions().TryGetValue("move.left", out var held) && held, "action held via two keys");
-        Assert(multiKey.UpdateKey(map, "A", false) is null, "no transition while the second key is down");
+        AssertEqual(0, multiKey.UpdateKey(map, "A", false).Count, "no transition while the second key is down");
         Assert(multiKey.SampleActions().TryGetValue("move.left", out held) && held, "still held via the second key");
-        Assert(multiKey.UpdateKey(map, "Left", false) is not null, "release of the last key is a transition");
+        AssertEqual(1, multiKey.UpdateKey(map, "Left", false).Count, "release of the last key is a transition");
         Assert(!multiKey.SampleActions().ContainsKey("move.left"), "released when the last key goes up");
 
         // Mouse buttons merge into the same action namespace as keys.
@@ -500,6 +519,34 @@ internal static class Program
         mouse.WheelPulse(map, "down");
         AssertEqual(0, mouse.TakeSwipePulses().Count, "unbound wheel direction is silent");
 
+        // Double-clicks pulse only inside the host-side click window.
+        map.BindDoubleClick("left", "ui.open");
+        mouse.UpdateMouseButton(map, "left", true, timestampMs: 1000);
+        mouse.UpdateMouseButton(map, "left", true, timestampMs: 1400);
+        var doublePulse = mouse.TakeSwipePulses();
+        AssertEqual(1, doublePulse.Count, "second click inside the window pulses");
+        AssertEqual("ui.open", doublePulse[0], "double-click pulse carries the bound action");
+        mouse.UpdateMouseButton(map, "left", true, timestampMs: 6000);
+        AssertEqual(0, mouse.TakeSwipePulses().Count, "second click outside the window is silent");
+
+        // Chords: the action is down while key and modifiers are all held.
+        var chordSource = new ActionInputSource();
+        map.BindChord("A", "file.save", "Left Ctrl");
+        AssertEqual(0, chordSource.UpdateKey(map, "Left Ctrl", true).Count, "modifier alone is not the chord");
+        var chordDown = chordSource.UpdateKey(map, "A", true);
+        AssertEqual(2, chordDown.Count, "key press fires its plain action and the chord");
+        AssertEqual("file.save", chordDown[0].Action, "chord transition in stable action order");
+        AssertEqual("move.left", chordDown[1].Action, "plain action alongside");
+        var chordUp = chordSource.UpdateKey(map, "Left Ctrl", false);
+        AssertEqual(1, chordUp.Count, "modifier release releases only the chord");
+        AssertEqual("file.save", chordUp[0].Action, "chord action up");
+        Assert(chordSource.SampleActions().ContainsKey("move.left"), "plain action unaffected");
+        var chordAgain = chordSource.UpdateKey(map, "Left Ctrl", true);
+        AssertEqual(1, chordAgain.Count, "modifier re-press re-latches the chord");
+        Assert(chordAgain[0].Down && chordAgain[0].Action == "file.save", "chord action down again");
+        var chordKeyUp = chordSource.UpdateKey(map, "A", false);
+        AssertEqual(2, chordKeyUp.Count, "key release releases chord and plain action");
+
         // Simulate a windowed session: keys arrive through the platform action
         // map, transitions are recorded at the tick where they take effect.
         var input = new ActionInputSource();
@@ -510,9 +557,8 @@ internal static class Program
 
         void Press(string key, bool down)
         {
-            var transition = input.UpdateKey(map, key, down);
-            if (transition is not null)
-                recorder.Record(session.Tick + 1, transition.Value.Action, transition.Value.Down);
+            foreach (var transition in input.UpdateKey(map, key, down))
+                recorder.Record(session.Tick + 1, transition.Action, transition.Down);
         }
 
         while (session.Tick < 120)
@@ -2213,7 +2259,7 @@ internal static class Program
         Assert(input.UpdateGamepadButton(map, "dpleft", true) is null, "already down via the key");
         Assert(input.UpdateGamepadButton(map, "dpleft", false) is null, "still held by the key");
         var freed = input.UpdateKey(map, "Left", false);
-        Assert(freed is { Down: false }, "released after the last source");
+        Assert(freed.Count == 1 && !freed[0].Down, "released after the last source");
 
         // Axis hysteresis: presses at threshold, releases below release.
         var axisDown = input.UpdateGamepadAxis(map, "leftx", 0.6f);

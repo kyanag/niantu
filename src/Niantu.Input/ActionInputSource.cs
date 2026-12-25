@@ -43,19 +43,29 @@ public sealed class ActionInputSource : IInputSource
     public IReadOnlyDictionary<int, (int X, int Y)> Touches => _touches;
 
     /// <summary>
-    /// Updates one key and returns the resulting action transition, or null
-    /// when the action state did not change (unbound key, or a second key of
-    /// an action that is already held).
+    /// Updates one key and returns the resulting action transitions, or an
+    /// empty list when nothing changed (unbound key, or a second key of an
+    /// action that is already held). A key change can flip chord actions too
+    /// (the key may be one of their modifiers), so every affected action is
+    /// re-evaluated in stable action order.
     /// </summary>
-    public InputTransition? UpdateKey(ActionMap map, string keyName, bool down)
+    public IReadOnlyList<InputTransition> UpdateKey(ActionMap map, string keyName, bool down)
     {
-        var action = map.ActionFor(keyName);
-        if (action is null) return null;
-
         if (down) _pressedKeys.Add(keyName);
         else _pressedKeys.Remove(keyName);
 
-        return Apply(map, 0, action);
+        var actions = new SortedSet<string>(StringComparer.Ordinal);
+        var direct = map.ActionFor(keyName);
+        if (direct is not null) actions.Add(direct);
+        foreach (var chordAction in map.ChordActionsFor(keyName)) actions.Add(chordAction);
+
+        List<InputTransition>? transitions = null;
+        foreach (var action in actions)
+        {
+            var transition = Apply(map, 0, action);
+            if (transition is not null) (transitions ??= new List<InputTransition>()).Add(transition.Value);
+        }
+        return (IReadOnlyList<InputTransition>?)transitions ?? Array.Empty<InputTransition>();
     }
 
     /// <summary>
@@ -79,10 +89,26 @@ public sealed class ActionInputSource : IInputSource
     /// Updates one mouse button ("left" / "right" / "middle" / "x1" / "x2")
     /// and returns the resulting action transition, or null when the button is
     /// unbound or the action state did not change. Held semantics like a key;
-    /// the left button drives the pointer channel separately.
+    /// the left button drives the pointer channel separately. A second press
+    /// inside <see cref="DoubleClickWindowMs"/> queues the button's
+    /// double-click pulse (drain with <see cref="TakeSwipePulses"/>); the
+    /// timestamp is the host's monotonic milliseconds (defaults to now).
     /// </summary>
-    public InputTransition? UpdateMouseButton(ActionMap map, string button, bool down)
+    public InputTransition? UpdateMouseButton(ActionMap map, string button, bool down, long? timestampMs = null)
     {
+        if (down)
+        {
+            var now = timestampMs ?? Environment.TickCount64;
+            var doubleAction = map.DoubleClickActionFor(button);
+            if (doubleAction is not null &&
+                _lastClickMs.TryGetValue(button, out var previous) &&
+                now - previous >= 0 && now - previous <= DoubleClickWindowMs)
+            {
+                _pendingPulses.Add(doubleAction);
+            }
+            _lastClickMs[button] = now;
+        }
+
         var action = map.MouseButtonActionFor(button);
         if (action is null) return null;
 
@@ -91,6 +117,11 @@ public sealed class ActionInputSource : IInputSource
 
         return Apply(map, 0, action);
     }
+
+    /// <summary>Host-side double-click window in milliseconds (default 500).</summary>
+    public long DoubleClickWindowMs { get; set; } = 500;
+
+    private readonly Dictionary<string, long> _lastClickMs = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// One wheel notch in a direction ("up" / "down" / "left" / "right"):
@@ -347,12 +378,27 @@ public sealed class ActionInputSource : IInputSource
             foreach (var pair in map.Buttons)
                 if (pair.Value == action && buttons.Contains(pair.Key)) return true;
         }
+        if (player == 0)
+        {
+            foreach (var chord in map.Chords)
+            {
+                if (chord.Action == action && ChordHeld(chord)) return true;
+            }
+        }
         if (_heldAxisDirections.TryGetValue(player, out var directions))
         {
             foreach (var direction in directions)
                 if (map.AxisDirectionAction(direction) == action) return true;
         }
         return false;
+    }
+
+    private bool ChordHeld(ActionMap.ChordBinding chord)
+    {
+        if (!_pressedKeys.Contains(chord.Key)) return false;
+        foreach (var modifier in chord.Modifiers)
+            if (!_pressedKeys.Contains(modifier)) return false;
+        return true;
     }
 
     public IReadOnlyDictionary<string, bool> SampleActions() => _held;
@@ -371,6 +417,7 @@ public sealed class ActionInputSource : IInputSource
         _analogValues.Clear();
         _pendingPulses.Clear();
         _pendingAnalogs.Clear();
+        _lastClickMs.Clear();
         _pointerX = 0;
         _pointerY = 0;
         _pointerDown = false;

@@ -29,10 +29,19 @@ internal sealed class ActionMapBindingDto
     public Dictionary<string, string>? Buttons { get; set; }
     public Dictionary<string, string>? MouseButtons { get; set; }
     public Dictionary<string, string>? Wheels { get; set; }
+    public Dictionary<string, string>? DoubleClicks { get; set; }
+    public List<ActionMapChordDto>? Chords { get; set; }
     public List<ActionMapAxisDto>? Axes { get; set; }
     public List<ActionMapTouchDto>? Touches { get; set; }
     public List<ActionMapSwipeDto>? Swipes { get; set; }
     public List<ActionMapAnalogDto>? Analogs { get; set; }
+}
+
+internal sealed class ActionMapChordDto
+{
+    public string? Key { get; set; }
+    public string? Action { get; set; }
+    public List<string>? Modifiers { get; set; }
 }
 
 internal sealed class ActionMapAxisDto

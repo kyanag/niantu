@@ -17,9 +17,11 @@ public sealed class ActionMap
     private readonly Dictionary<string, string> _buttons = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _mouseButtons = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _wheels = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _doubleClicks = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<AxisBinding> _axes = new();
     private readonly List<TouchBinding> _touches = new();
     private readonly List<SwipeBinding> _swipes = new();
+    private readonly List<ChordBinding> _chords = new();
     private readonly List<AnalogBinding> _analogs = new();
 
     /// <summary>Mouse button names the map understands (SDL-style).</summary>
@@ -54,6 +56,13 @@ public sealed class ActionMap
     /// geometry (press point to release point), never timing.
     /// </summary>
     public readonly record struct SwipeBinding(string Direction, string Action, int MinDistance);
+
+    /// <summary>
+    /// One chord: the action is down while the key and every modifier key are
+    /// held together (Ctrl+A style). Modifiers are ordinary key names, so they
+    /// can be bound to actions of their own.
+    /// </summary>
+    public readonly record struct ChordBinding(string Key, string Action, IReadOnlyList<string> Modifiers);
 
     /// <summary>
     /// One analog channel: a raw device axis quantized to a 0..255 value the
@@ -112,6 +121,8 @@ public sealed class ActionMap
     public IReadOnlyDictionary<string, string> Buttons => _buttons;
     public IReadOnlyDictionary<string, string> MouseButtons => _mouseButtons;
     public IReadOnlyDictionary<string, string> Wheels => _wheels;
+    public IReadOnlyDictionary<string, string> DoubleClicks => _doubleClicks;
+    public IReadOnlyList<ChordBinding> Chords => _chords;
     public IReadOnlyList<AxisBinding> Axes => _axes;
     public IReadOnlyList<TouchBinding> Touches => _touches;
     public IReadOnlyList<SwipeBinding> Swipes => _swipes;
@@ -179,6 +190,72 @@ public sealed class ActionMap
 
     public string? WheelActionFor(string? direction) =>
         direction is not null && _wheels.TryGetValue(direction, out var action) ? action : null;
+
+    /// <summary>
+    /// Binds a mouse button's double-click ("left" / "right" / "middle" /
+    /// "x1" / "x2") to an action. Two clicks inside the source's
+    /// double-click window queue a one-tick action pulse like a swipe.
+    /// </summary>
+    public void BindDoubleClick(string button, string action)
+    {
+        if (!MouseButtonNames.Contains(button, StringComparer.OrdinalIgnoreCase))
+            throw new ArgumentException(
+                $"mouse button must be one of {string.Join("/", MouseButtonNames)}", nameof(button));
+        if (string.IsNullOrWhiteSpace(action))
+            throw new ArgumentException("action name is required", nameof(action));
+        _doubleClicks[button] = action;
+    }
+
+    public bool UnbindDoubleClick(string button) => _doubleClicks.Remove(button);
+
+    public string? DoubleClickActionFor(string? button) =>
+        button is not null && _doubleClicks.TryGetValue(button, out var action) ? action : null;
+
+    /// <summary>
+    /// Binds a chord: <paramref name="action"/> is down while
+    /// <paramref name="key"/> and every modifier key are held together
+    /// (Ctrl+A style). Releasing any part releases the action. A chord is
+    /// just another action source, so it merges with plain bindings of the
+    /// same action. Modifiers are ordinary key names.
+    /// </summary>
+    public void BindChord(string key, string action, params string[] modifiers)
+    {
+        if (string.IsNullOrWhiteSpace(key))
+            throw new ArgumentException("key name is required", nameof(key));
+        if (string.IsNullOrWhiteSpace(action))
+            throw new ArgumentException("action name is required", nameof(action));
+        if (modifiers is null || modifiers.Length == 0)
+            throw new ArgumentException("at least one modifier key is required", nameof(modifiers));
+        foreach (var modifier in modifiers)
+        {
+            if (string.IsNullOrWhiteSpace(modifier))
+                throw new ArgumentException("modifier key names must not be empty", nameof(modifiers));
+        }
+        if (modifiers.Distinct(StringComparer.OrdinalIgnoreCase).Count() != modifiers.Length)
+            throw new ArgumentException("modifier keys must be distinct", nameof(modifiers));
+        if (modifiers.Contains(key, StringComparer.OrdinalIgnoreCase))
+            throw new ArgumentException("the chord key cannot also be its own modifier", nameof(modifiers));
+
+        _chords.RemoveAll(existing =>
+            existing.Key.Equals(key, StringComparison.OrdinalIgnoreCase) &&
+            existing.Action == action);
+        _chords.Add(new ChordBinding(key, action, modifiers.ToArray()));
+    }
+
+    public bool UnbindChord(string key, string action) =>
+        _chords.RemoveAll(existing =>
+            existing.Key.Equals(key, StringComparison.OrdinalIgnoreCase) && existing.Action == action) > 0;
+
+    /// <summary>Actions of every chord involving the key (its key or one of its modifiers).</summary>
+    public IEnumerable<string> ChordActionsFor(string keyName)
+    {
+        foreach (var chord in _chords)
+        {
+            if (chord.Key.Equals(keyName, StringComparison.OrdinalIgnoreCase) ||
+                chord.Modifiers.Contains(keyName, StringComparer.OrdinalIgnoreCase))
+                yield return chord.Action;
+        }
+    }
 
     /// <summary>
     /// Binds a gamepad axis (device name such as "leftx", "righttrigger") to up
@@ -360,6 +437,35 @@ public sealed class ActionMap
             }
         }
 
+        foreach (var pair in dto.DoubleClicks ?? new Dictionary<string, string>())
+        {
+            if (map._doubleClicks.ContainsKey(pair.Key))
+                throw new InvalidDataException(
+                    $"{source}: double-click '{pair.Key}' is bound twice (button names are case-insensitive)");
+            try
+            {
+                map.BindDoubleClick(pair.Key, pair.Value);
+            }
+            catch (ArgumentException exception)
+            {
+                throw new InvalidDataException($"{source}: double-click '{pair.Key}': {exception.Message}");
+            }
+        }
+
+        foreach (var chord in dto.Chords ?? new List<ActionMapChordDto>())
+        {
+            if (string.IsNullOrWhiteSpace(chord.Key) || string.IsNullOrWhiteSpace(chord.Action))
+                throw new InvalidDataException($"{source}: every chord binding needs \"key\" and \"action\"");
+            try
+            {
+                map.BindChord(chord.Key!, chord.Action!, (chord.Modifiers ?? new List<string>()).ToArray());
+            }
+            catch (ArgumentException exception)
+            {
+                throw new InvalidDataException($"{source}: chord '{chord.Key}': {exception.Message}");
+            }
+        }
+
         foreach (var axis in dto.Axes ?? new List<ActionMapAxisDto>())
         {
             if (string.IsNullOrWhiteSpace(axis.Axis))
@@ -425,6 +531,18 @@ public sealed class ActionMap
         if (_buttons.Count > 0) dto.Buttons = _buttons;
         if (_mouseButtons.Count > 0) dto.MouseButtons = _mouseButtons;
         if (_wheels.Count > 0) dto.Wheels = _wheels;
+        if (_doubleClicks.Count > 0) dto.DoubleClicks = _doubleClicks;
+        if (_chords.Count > 0)
+        {
+            dto.Chords = _chords
+                .Select(chord => new ActionMapChordDto
+                {
+                    Key = chord.Key,
+                    Action = chord.Action,
+                    Modifiers = chord.Modifiers.ToList()
+                })
+                .ToList();
+        }
         if (_axes.Count > 0)
         {
             dto.Axes = _axes
