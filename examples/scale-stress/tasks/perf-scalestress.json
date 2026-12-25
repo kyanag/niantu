@@ -1,0 +1,16 @@
+﻿{
+  "id": "perf-scalestress",
+  "kind": "behavior",
+  "game": "example.scalestress",
+  "prompt": "规模性能预算（差距表 #2，规格口径 §3：60fps = 每 tick 16.6ms 合同，含逻辑 + 渲染提交）：example.scalestress 在 seed 42 + 走位 inputs 下跑满 tick 1200，模拟吞吐、总时长、draw calls、提交耗时、事件总量全部落在预算内。预算刻意宽（2026-12-25 参考机实测：吞吐 ~1700 tick/s、时长 ~0.7s、drawCalls 503、提交 ~1.2ms、事件 720；线取 8 倍以上余量防 CI 抖动），收紧到 16.6ms 合同线进 v3-plan；CI 里此项先非阻塞汇报。",
+  "seed": 42,
+  "untilTick": 1200,
+  "inputs": "fixtures/walk.inputs.json",
+  "checks": [
+    { "type": "throughput", "op": ">=", "value": 200, "expect": true },
+    { "type": "duration", "op": "<=", "value": 6000, "expect": true },
+    { "type": "frame-stats", "field": "drawCalls", "op": "<=", "value": 600, "expect": true },
+    { "type": "frame-stats", "field": "submitMs", "op": "<=", "value": 50, "expect": true },
+    { "type": "event-budget", "op": "<=", "value": 800, "expect": true }
+  ]
+}

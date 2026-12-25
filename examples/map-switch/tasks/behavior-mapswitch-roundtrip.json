@@ -1,0 +1,21 @@
+﻿{
+  "id": "behavior-mapswitch-roundtrip",
+  "kind": "behavior",
+  "game": "example.mapswitch",
+  "prompt": "跨图往返回归（多图约定验证，docs/requirements-breakdown.md 差距表 #1）：example.mapswitch 在 seed 42 + inputs（farm→mine→farm 两趟切换 + 翻土）下跑满 tick 130 应固定哈希。验收点：作物全程生长（crop1.Growth.Ticks=130，含玩家在矿洞的时段）、翻土瓦片改格保留、map.entered 恰 2 次；终态在 farm——sign 拥有像素 (204,44)、翻土瓦片 tile.2.16.5 拥有像素 (268,84)、玩家拥有像素 (260,88)；矿洞实体 m1 因 MapId 过滤隐藏（Invisible，不漏画）。",
+  "seed": 42,
+  "untilTick": 130,
+  "inputs": "fixtures/roundtrip.inputs.json",
+  "checks": [
+    { "type": "final-hash", "expect": "32c4034320445ffe" },
+    { "type": "query", "path": "map", "expect": 0 },
+    { "type": "query", "path": "crop1.Growth.Ticks", "expect": 130 },
+    { "type": "events", "eventType": "map.entered", "expect": 2 },
+    { "type": "events", "eventType": "soil.tilled", "expect": 1 },
+    { "type": "pixel", "x": 204, "y": 44, "expect": "sign" },
+    { "type": "pixel", "x": 268, "y": 84, "expect": "tile.2.16.5" },
+    { "type": "pixel", "x": 260, "y": 88, "expect": "player" },
+    { "type": "visibility", "entity": "crop1", "expect": "drawn" },
+    { "type": "visibility", "entity": "m1", "expect": "Invisible" }
+  ]
+}

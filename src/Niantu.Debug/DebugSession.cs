@@ -223,6 +223,12 @@ public sealed class DebugSession
         };
     }
 
+    /// <summary>
+    /// Recent events (last matching first when capped). limit: null keeps the
+    /// debug surface's bounded 50-row default; callers that need a true count
+    /// (graders, budgets) must pass an explicit unbounded limit — a null here
+    /// once silently capped eval's event counts at 50.
+    /// </summary>
     public List<Dictionary<string, object?>> Events(int? limit = null, string? type = null, string? source = null)
     {
         RequireStarted();

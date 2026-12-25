@@ -1,0 +1,10 @@
+﻿{
+  "events": [
+    { "tick": 1, "action": "move.right", "down": true },
+    { "tick": 84, "action": "move.right", "down": false },
+    { "tick": 85, "action": "move.left", "down": true },
+    { "tick": 110, "action": "move.left", "down": false },
+    { "tick": 112, "action": "act", "down": true },
+    { "tick": 113, "action": "act", "down": false }
+  ]
+}

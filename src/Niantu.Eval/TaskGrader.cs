@@ -402,16 +402,25 @@ public static class TaskGrader
             foreach (var check in task.Checks)
             {
                 var expected = RequireExpect(check, task);
-                var actual = RunCheck(run, check, task);
+                // Op checks (throughput/duration/frame-stats/...) also report
+                // the raw measurement next to their pass/fail verdict, so a
+                // perf task doubles as a benchmark record (examples/
+                // scale-stress's baseline table reads these numbers).
+                var report = new Dictionary<string, object?>();
+                var actual = RunCheck(run, check, task, report);
                 var ok = ValuesEqual(expected, actual);
                 if (!ok) behaviourPassed = false;
-                behaviourChecks.Add(new Dictionary<string, object?>
+                var entry = new Dictionary<string, object?>
                 {
                     ["type"] = check.GetProperty("type").GetString(),
                     ["expected"] = expected,
                     ["actual"] = actual,
                     ["ok"] = ok
-                });
+                };
+                if (check.TryGetProperty("field", out var field) && field.ValueKind == JsonValueKind.String)
+                    entry["field"] = field.GetString();
+                if (report.TryGetValue("measured", out var measured)) entry["measured"] = measured;
+                behaviourChecks.Add(entry);
             }
 
             result["checks"] = behaviourChecks;
@@ -448,7 +457,8 @@ public static class TaskGrader
     private sealed record SessionRun(DebugSession Session, double ElapsedMs, int TicksExecuted);
 
     /// <summary>Computes one check's actual value at the task's stop state.</summary>
-    private static JsonElement RunCheck(SessionRun run, JsonElement check, TaskSpec task)
+    private static JsonElement RunCheck(
+        SessionRun run, JsonElement check, TaskSpec task, Dictionary<string, object?>? report = null)
     {
         var session = run.Session;
         var type = RequireString(check, "type", task);
@@ -471,13 +481,16 @@ public static class TaskGrader
             {
                 var filter = OptionalString(check, "eventType");
                 var source = OptionalString(check, "source");
-                return Element(session.Events(limit: null, filter, source).Count);
+                // Explicit unbounded limit: the debug surface defaults to a
+                // bounded 50 rows, and a count must never be silently capped
+                // (caught by examples/scale-stress's 400-event check).
+                return Element(session.Events(limit: int.MaxValue, filter, source).Count);
             }
 
             case "visibility":
             {
-                var report = session.WhyNotVisible(RequireString(check, "entity", task));
-                return Element((bool)report["drawn"]! ? "drawn" : report["code"]);
+                var why = session.WhyNotVisible(RequireString(check, "entity", task));
+                return Element((bool)why["drawn"]! ? "drawn" : why["code"]);
             }
 
             case "pixel":
@@ -496,10 +509,12 @@ public static class TaskGrader
                 var value = Convert.ToDouble(
                     session.Query(RequireString(check, "path", task))["value"],
                     CultureInfo.InvariantCulture);
+                report?["measured"] = value;
                 return Element(CompareOp(RequireString(check, "op", task), value, check.GetProperty("value").GetDouble(), task));
             }
 
             case "duration":
+                report?["measured"] = run.ElapsedMs;
                 return Element(CompareOp(
                     RequireString(check, "op", task),
                     run.ElapsedMs,
@@ -511,6 +526,7 @@ public static class TaskGrader
                 var ticksPerSecond = run.ElapsedMs <= 0.0
                     ? double.PositiveInfinity
                     : run.TicksExecuted * 1000.0 / run.ElapsedMs;
+                report?["measured"] = ticksPerSecond;
                 return Element(CompareOp(
                     RequireString(check, "op", task),
                     ticksPerSecond,
@@ -522,7 +538,8 @@ public static class TaskGrader
             {
                 var filter = OptionalString(check, "eventType");
                 var source = OptionalString(check, "source");
-                var count = session.Events(limit: null, filter, source).Count;
+                var count = session.Events(limit: int.MaxValue, filter, source).Count;
+                report?["measured"] = count;
                 return Element(CompareOp(
                     RequireString(check, "op", task),
                     count,
@@ -537,6 +554,7 @@ public static class TaskGrader
                 if (!stats.TryGetValue(field, out var raw) || raw is null)
                     throw new InvalidDataException($"{task.Source}: frame-stats has no field '{field}'");
                 var value = Convert.ToDouble(raw, CultureInfo.InvariantCulture);
+                report?["measured"] = value;
                 return Element(CompareOp(
                     RequireString(check, "op", task),
                     value,

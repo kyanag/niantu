@@ -1112,6 +1112,16 @@ internal static class Program
         AssertNear(6f, pushX, "tilemap minimal escape (tie breaks x)");
         AssertNear(0f, pushY, "tilemap push y");
         Assert(!Collision.AabbTilemap(new RectF(0f, 0f, 4f, 4f), map, out _, out _), "tilemap empty tile");
+
+        // Edge-touch is not overlap (half-open rects) at every coordinate. The
+        // old subtract-epsilon nudge was lost to float32 rounding beyond ~64,
+        // so a solid tile's exact edge read as a hit and free movement stopped
+        // early (caught by examples/map-switch).
+        var big = new TilemapData(20, 11, 16f);
+        big.SetTile(11, 5, 1);
+        Assert(!Collision.AabbTilemap(new RectF(168f, 84f, 8f, 8f), big, out _, out _), "tile edge touch at 176 is not a hit");
+        Assert(Collision.AabbTilemap(new RectF(172f, 84f, 8f, 8f), big, out _, out _), "tile overlap at 176 is a hit");
+        Assert(!Collision.AabbTilemap(new RectF(168f, 84f, 0f, 8f), big, out _, out _), "zero-width rect touches nothing");
     }
 
     private static void OneWayLanding()

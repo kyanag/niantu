@@ -1,0 +1,9 @@
+﻿{
+  "id": "replay-mapswitch",
+  "kind": "behavior",
+  "game": "example.mapswitch",
+  "prompt": "切换序列回放校验（多图约定验证，docs/requirements-breakdown.md 差距表 #1）：tasks/fixtures/roundtrip.replay.json 是 example.mapswitch 在 seed 42 下含两趟地图切换 + 翻土改格的录制（每 30 tick 一个检查点）；重新模拟逐检查点比对哈希应全部一致——地图切换序列不改写确定性合同。",
+  "checks": [
+    { "type": "replay", "path": "fixtures/roundtrip.replay.json", "expect": true }
+  ]
+}

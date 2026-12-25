@@ -1,0 +1,23 @@
+﻿{
+  "id": "behavior-mapswitch-mine",
+  "kind": "behavior",
+  "game": "example.mapswitch",
+  "prompt": "单程进矿洞（多图约定验证，docs/requirements-breakdown.md 差距表 #1）：example.mapswitch 在 seed 42 + inputs（farm→mine 切换 + 两下 act 敲碎 rock1 + 撞墙柱）下跑满 tick 130 应固定哈希。验收点：rock1.Hp=0、rock2.Hp=2（就近选择正确）、rock.broken 恰 1 次；farm 的作物在玩家全程身处矿洞时仍生长（crop1.Growth.Ticks=130）；终态在 mine——farm 实体 crop1 因 MapId 过滤隐藏（Invisible，不漏画）、矿洞瓦片拥有像素 (204,44)、墙柱 tile.1.11.5 拥有像素 (184,88)、玩家被墙柱挡住后拥有像素 (172,88)、m1 巡逻可见（drawn）。",
+  "seed": 42,
+  "untilTick": 130,
+  "inputs": "fixtures/mine.inputs.json",
+  "checks": [
+    { "type": "final-hash", "expect": "e203531e0df4f344" },
+    { "type": "query", "path": "map", "expect": 1 },
+    { "type": "query", "path": "rock1.Rock.Hp", "expect": 0 },
+    { "type": "query", "path": "rock2.Rock.Hp", "expect": 2 },
+    { "type": "query", "path": "crop1.Growth.Ticks", "expect": 130 },
+    { "type": "events", "eventType": "rock.broken", "expect": 1 },
+    { "type": "events", "eventType": "map.entered", "expect": 1 },
+    { "type": "visibility", "entity": "crop1", "expect": "Invisible" },
+    { "type": "visibility", "entity": "m1", "expect": "drawn" },
+    { "type": "pixel", "x": 204, "y": 44, "expect": "tile.0.12.2" },
+    { "type": "pixel", "x": 184, "y": 88, "expect": "tile.1.11.5" },
+    { "type": "pixel", "x": 172, "y": 88, "expect": "player" }
+  ]
+}

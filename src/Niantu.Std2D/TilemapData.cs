@@ -50,13 +50,23 @@ public sealed class TilemapData
     public RectF TileRect(int tileX, int tileY) =>
         new(tileX * TileSize, tileY * TileSize, TileSize, TileSize);
 
-    /// <summary>Every tile coordinate the rect touches (including empty and out-of-bounds ones).</summary>
+    /// <summary>
+    /// Every tile coordinate the rect touches (including empty and out-of-bounds
+    /// ones). Half-open like AabbAabb: a rect whose right/bottom edge lands
+    /// exactly on a tile boundary does not touch the next tile. The bounds are
+    /// computed by exact boundary arithmetic — a subtract-epsilon nudge is lost
+    /// to float32 rounding at coordinates beyond ~64 and turns edge touches
+    /// into false hits (caught by examples/map-switch).
+    /// </summary>
     public IEnumerable<(int X, int Y)> OverlappingTiles(RectF bounds)
     {
+        if (bounds.Right <= bounds.X || bounds.Bottom <= bounds.Y)
+            yield break;
+
         var minX = (int)MathF.Floor(bounds.X / TileSize);
         var minY = (int)MathF.Floor(bounds.Y / TileSize);
-        var maxX = (int)MathF.Floor((bounds.Right - 1e-6f) / TileSize);
-        var maxY = (int)MathF.Floor((bounds.Bottom - 1e-6f) / TileSize);
+        var maxX = (int)MathF.Ceiling(bounds.Right / TileSize) - 1;
+        var maxY = (int)MathF.Ceiling(bounds.Bottom / TileSize) - 1;
 
         for (var tileY = minY; tileY <= maxY; tileY++)
         {

@@ -59,6 +59,36 @@ jobs:
           echo "$out"
           echo "$out" | jq -e '.failed == 0 and .passed == .total and .total > 0 and .errors == 0 and .unanswered == 0' >/dev/null
 
+      # examples/map-switch is the multi-map convention spike (docs/
+      # requirements-breakdown.md gap #1), built out of solution like the
+      # external example. Its task set locks the convention: cross-map state
+      # preservation while the player is away, switch-sequence replay
+      # determinism, and render/collision isolation between maps that share
+      # one coordinate space (MapId filtering + visibility sync).
+      - name: Map-switch spike (out-of-solution build + regression)
+        shell: bash
+        run: |
+          set -uo pipefail
+          dotnet build examples/map-switch/MapSwitch.csproj -v m
+          out=$(dotnet run --project examples/map-switch/MapSwitch.csproj --no-build -- eval examples/map-switch/tasks --json) || true
+          echo "$out"
+          echo "$out" | jq -e '.failed == 0 and .passed == .total and .total > 0 and .errors == 0 and .unanswered == 0' >/dev/null
+
+      # examples/scale-stress is the scale baseline benchmark (docs/
+      # requirements-breakdown.md gap #2), built out of solution like the
+      # external example. Its behaviour + replay locks are blocking; the perf
+      # budget reports only until v3-plan tightens it to the 16.6ms contract
+      # (CI machine variance is still being observed).
+      - name: Scale-stress benchmark (locks blocking, perf reporting)
+        shell: bash
+        run: |
+          set -uo pipefail
+          dotnet build examples/scale-stress/ScaleStress.csproj -v m
+          out=$(dotnet run --project examples/scale-stress/ScaleStress.csproj --no-build -- eval examples/scale-stress/tasks --json) || true
+          echo "$out" | jq '{total, passed, failed, results: [.results[] | {id, status, checks: [.checks[]? | select(.measured != null) | {type, field, measured}]}]}'
+          echo "$out" | jq -e '[.results[] | select(.id != "perf-scalestress")] | length > 0 and all(.status == "passed")' >/dev/null
+          echo "$out" | jq -e '[.results[] | select(.id == "perf-scalestress")] | all(.status == "passed")' >/dev/null || echo "::warning::scale-stress perf budget not met (reporting only until v3-plan)"
+
       # The project skeleton from `niantu new-game --external` must build and
       # run out of the box from the packed feed (design.md §8.2 acceptance
       # line walked on a generated project). Explicit registration also means

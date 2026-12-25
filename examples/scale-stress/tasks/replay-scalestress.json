@@ -1,0 +1,9 @@
+﻿{
+  "id": "replay-scalestress",
+  "kind": "behavior",
+  "game": "example.scalestress",
+  "prompt": "规模快照/回放锁（差距表 #2）：tasks/fixtures/scalestress.replay.json 是 example.scalestress 在 seed 42 下跑满 tick 1200 的录制（每 300 tick 一个检查点，起始快照含 281 实体 + 128×128 双层瓦片）；重新模拟逐检查点比对哈希应全部一致——规模下快照编解码零漂移。",
+  "checks": [
+    { "type": "replay", "path": "fixtures/scalestress.replay.json", "expect": true }
+  ]
+}

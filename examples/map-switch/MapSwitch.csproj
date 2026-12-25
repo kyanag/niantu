@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The map-switch spike (docs/requirements-breakdown.md gap #1): a
+       standalone exe outside Niantu.slnx, same shape as examples/external.
+       It verifies the game-side multi-map convention: all maps live in one
+       World (state always simulated, always in the snapshot), switching =
+       teleport + submit only the current map's tile layers. The eval task set
+       is the regression lock (cross-map state preservation, switch-sequence
+       determinism, render/collision isolation). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Niantu.GameApi\Niantu.GameApi.csproj" />
+    <ProjectReference Include="..\..\src\Niantu.Core\Niantu.Core.csproj" />
+    <ProjectReference Include="..\..\src\Niantu.Std2D\Niantu.Std2D.csproj" />
+    <ProjectReference Include="..\..\src\Niantu.Cli\Niantu.Cli.csproj" />
+    <ProjectReference Include="..\..\src\Niantu.Debug\Niantu.Debug.csproj" />
+    <ProjectReference Include="..\..\src\Niantu.CodeGen\Niantu.CodeGen.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>

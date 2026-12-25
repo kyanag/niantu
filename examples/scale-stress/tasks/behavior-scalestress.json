@@ -1,0 +1,15 @@
+﻿{
+  "id": "behavior-scalestress",
+  "kind": "behavior",
+  "game": "example.scalestress",
+  "prompt": "规模确定性锁（差距表 #2，规格口径 §3：80 怪 + 200 掉落 + 128×128 地牢全上限）：example.scalestress 在 seed 42 + 走位 inputs 下跑满 tick 1200 应固定哈希。验收点：掉落 churn 事件恰 400（Ttl 600 × 1200 tick × 200 件，可推导）、战斗 hit 事件 218 与 m00.Monster.Hp=2 落值确定；快照含 281 实体 + 128×128 双层瓦片，规模下哈希不漂移。本任务的 400 计数同时是 eval 事件计数截断缺陷的回归线（修复前被静默截在 50）。",
+  "seed": 42,
+  "untilTick": 1200,
+  "inputs": "fixtures/walk.inputs.json",
+  "checks": [
+    { "type": "final-hash", "expect": "dc376dd86a6ae2e6" },
+    { "type": "events", "eventType": "loot.expired", "expect": 400 },
+    { "type": "events", "eventType": "hit", "expect": 218 },
+    { "type": "query", "path": "m00.Monster.Hp", "expect": 2 }
+  ]
+}
