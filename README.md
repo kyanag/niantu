@@ -490,8 +490,9 @@ dotnet src\Niantu.Cli.App\bin\Debug\net10.0\niantu.dll new-game my.asteroids --e
   hit-test 与焦点导航（键盘/手柄）、`UiElement`/`UiFocus`——对话框、菜单、物品栏、tooltip
   由游戏侧组合（demo: `examples/ui.scenario.json`）；完整差距对照见 [docs/scope.md](docs/scope.md) 附录。
 - **宿主资产挂载**（工作目录，CLI / `niantu-play` / `niantu-debug` 同式）：
-  `textures/` 图像、`fonts/` 图集字体（`<名>.json` + 同名图）、`audio/<cue>.wav` 音效。
-- **音频**：播放 WAV（`audio/<cue>.wav`），暂无 OGG/MP3 等压缩格式。
+  `textures/` 图像、`fonts/` 图集字体（`<名>.json` + 同名图）、`audio/<cue>.(wav|ogg|mp3)` 音效。
+- **音频**：播放 WAV/OGG Vorbis/MP3（`audio/<cue>.wav|.ogg|.mp3`，无扩展名按 wav→ogg→mp3 定序解析；
+  BGM 流式解码、循环无缝重绕；解码层见 `Niantu.Assets.AudioLoader`）。
 - **渲染**：CPU 光栅化 + SDL 呈现，默认逻辑视口 320×180（大小由场景给定，SDL 窗口整数缩放）。
 - **旋转/翻转是渲染层能力**：碰撞仍是轴对齐；遮挡剔除对旋转体保守跳过。
 - **y-sort 已支持**：`YSort` 组件在同 `Layer` 内按脚底（`Position.Y + Size.H`）或自定义 `Key`

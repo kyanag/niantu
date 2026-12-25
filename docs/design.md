@@ -5,7 +5,7 @@
 > 状态（2026-12-21）：M0/M1 无窗口垂直切片已落地，M2 第一步（SDL3 平台适配器尖刺）已落地，
 > M3（source generator、零反射、常驻调试服务 + MCP、崩溃包）已落地，
 > M4 标准库第一片（碰撞/空间哈希/瓦片/相机/动画）与评测任务集（可配置场景 + `niantu eval` + 36 任务）已落地，
-> 文本命令（内置点阵字体）与音频命令（`PlayCue` 管道 + SDL3 WAV 后端）已落地，
+> 文本命令（内置点阵字体）与音频命令（`PlayCue` 管道 + WAV/OGG/MP3 解码后端）已落地，
 > 纹理与精灵表（`Niantu.Assets` 多格式图像解码 + 双渲染器最近邻采样逐像素一致）已落地。
 > 补间（7 通道 + 10 种缓动）、旋转/翻转（SAT 统一软件光栅化）与 Tiled 薄导入（含翻转 tile→D4 朝向）已落地，契约见 §4.7–§4.9。
 > 项目位于 `F:\projects\Niantu\`。
@@ -91,7 +91,8 @@ AI 写游戏代码通常不缺语法能力，缺的是观察和验证手段。�
 
 能力分层："成熟库在线以下，语义归自己所有"：
 
-- **线下**（只做能力）：SDL3（窗口/输入/音频）、`StbImageSharp`、`FontStashSharp`、`ppy.SDL3-CS`
+- **线下**（只做能力）：SDL3（窗口/输入/音频）、`StbImageSharp`、`FontStashSharp`、`ppy.SDL3-CS`、
+  `NVorbis`（OGG Vorbis 解码）、`NLayer`（MP3 解码）
   或 `edwardgushchin/SDL3-CS` 绑定、`System.Text.Json`、`MemoryPack`（后续二进制快照）。
 - **线上**（自研语义）：组件与 schema、系统顺序、快照/回放格式、事件因果模型、查询/watch 语言、
   draw list 与未绘制原因、诊断命令与错误码。**不为一个库发明 DSL，也不把语义泄漏给库。**
@@ -306,6 +307,7 @@ Niantu/
     Niantu.Abstractions/         IPlatform, IInputSource, IAudio, IFileSystem, IRenderer + DrawList DTO、
                                  BitmapFont、TextureStore/TextureData、TilesetAtlas、TileOrientations
     Niantu.Assets/               资产管线：TextureLoader（StbImageSharp 图像解码，PNG/JPEG/BMP/TGA/GIF/PSD/HDR/PNM）；
+                                 AudioLoader（WAV/OGG/MP3 → S16LE，NVorbis/NLayer，流式 + 内容嗅探）；
                                  TiledMap（轻量 .tmx 导入：csv/base64 图层、外部 .tsx、object 层、翻转→D4 朝向）
     Niantu.Core/                 Entity, World, ComponentCatalog, Schedule, InputState, SimRng,
                                  EventTrace, SimMath（确定性 SinDegrees/CosDegrees）, WatchExpression,
@@ -533,7 +535,7 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
 | --- | --- | --- |
 | Schema 来源 | `Niantu.CodeGen`（Roslyn source generator）为 `[Component]` struct 生成 schema、规范 JSON 编解码与字段访问器；Core 自带 `Name` 手写编解码 | 零反射已完成；字段类型暂限 bool/string/数值原语（不支持时报 NIANTU001–003）；"文档"（字段注释进 describe）待做 |
 | 快照序列化 | 规范 JSON 信封手写编解码 + 组件/资源走 codec；字节与反射时代**逐字节一致**（冻结测试锁定） | 规范字节与 FNV-1a 哈希算法一起版本化；未来可加 MemoryPack 二进制快照作为第二格式 |
-| 平台能力 | `Niantu.Platform.SDL3`（窗口、键盘/手柄/鼠标/触摸 → 动作与指针、事件泵、WAV 音频）+ `Niantu.Input` 设备中立输入策略层 + `Niantu.Play` 窗口宿主；`Niantu.Headless` 仍是无窗口路径 | 听感/手感/字形均已经真机验证通过（2026-12-22，自检模式 `niantu-play --audio-check` / `--gamepad-check`；该验证还抓到并修复了字形镜像 bug）；SDL 类型只出现在适配器内，Core 零平台依赖不变 |
+| 平台能力 | `Niantu.Platform.SDL3`（窗口、键盘/手柄/鼠标/触摸 → 动作与指针、事件泵、WAV/OGG/MP3 音频）+ `Niantu.Input` 设备中立输入策略层 + `Niantu.Play` 窗口宿主；`Niantu.Headless` 仍是无窗口路径 | 听感/手感/字形均已经真机验证通过（2026-12-22，自检模式 `niantu-play --audio-check` / `--gamepad-check`；该验证还抓到并修复了字形镜像 bug）；SDL 类型只出现在适配器内，Core 零平台依赖不变 |
 | 调试形态 | 常驻 `niantu-debug`：stdio 或 TCP（`--tcp PORT`，多客户端共享会话注册表）JSON-RPC 2.0（`debug/*`，含 `sessions`/`close` 多会话路由）+ MCP 工具层（21 工具）+ 崩溃包；断点：watch（`&&` 合取）+ 事件断点（`stopOnEvent`）+ `untilTick`；一次性 CLI 仍在 | 尚无调试 UI、条件命中断点（忽略次数等）；编辑器将来也只是这套协议的客户端 |
 | 事件日志 | **已销账（2026-12-22）**：内存列表，环形上限 10 万（`DroppedCount` 如实汇报丢弃数），不进快照；`run --events-out` 落盘（规范 JSON + FNV-1a 日志哈希 + byType/bySource 聚合）、`run --events-in` 回灌校验（首个分歧 tick 即报，exit 3 `events_mismatch`）、`niantu events` 离线聚合/过滤（`--type`/`--source`/`--tick-from`/`--tick-to`/`--limit`） | 崩溃包落盘、事件分页尚未做 |
 | 标准库 | `Niantu.Std2D`：通用组件（Position/Size/Sprite/Velocity/Camera/Animator/Text/TextureRef/Rotation/Flip/TweenX/Y/W/H/Alpha/Color/Rotation）、确定性碰撞（AABB/圆/瓦片 + 最小推出、平局固定轴序）、`SpatialHash`（查询结果排序去重，与插入序无关）、瓦片资源（含快照 codec）、相机帧提取 + 瓦片直通（每个可见 tile 一条命令，`TilesetAtlas`/`TileOrientations`，Tiled 翻转→D4 朝向）、旋转/翻转变换（SAT 像素覆盖 + 先镜像后旋转，θ=0 走原快路径）、文本命令（内置点阵字体，全渲染器共享字形展开、帧级逐像素一致）、纹理与精灵表（零依赖 PNG 解码 + 最近邻采样双渲染器逐像素一致）、音频命令（`TickContext.PlayCue` → 会话 drain → `IAudio`，瞬态不进哈希）、`MovementSystem`/`AnimationSystem`/`ParticleSystem`（生命周期 + 速度推进）/`TweenSystem`（每通道补间：10 种多项式缓动 + Once/Loop/Yoyo + `Tweens` 门面，值语义与快照契约见 §4.7）、动画帧/完成/tween.finished 事件；字段注释进 `describe`；Demo 已迁移到标准库组件（哈希零漂移） | PNG 解码已升级 `Niantu.Assets`/StbImageSharp（全位面/灰度/16位/交错 + JPEG/BMP/TGA/GIF/PSD/HDR/PNM）；音频听感与 SDL3 后端已真机验证通过（2026-12-22 自检）；Tiled 导入是薄层（多 tileset/hex 旋转标志/无限地图明确报错） |
@@ -675,6 +677,12 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
    （8 向禁拐角切割）、整数代价 10/14（Manhattan / Octile 启发式）、平局裁决全确定
    （f → h → y → x → 入队序，严格全序）、`GridPathOptions` 8 向开关 + 展开预算，与
    `TilemapLayers` 碰撞合成对接；无状态不进快照，"同地图同起终点 → 同路径"入确定性合同。
+3. **⑧ 音频格式面**（✅ 已完成 2026-12-25）：`Niantu.Assets.AudioLoader` 统一 WAV（自研 RIFF 解析，
+   PCM 8/16/24/32 位 + IEEE float）/OGG Vorbis（NVorbis）/MP3（NLayer）→ 交错 S16LE（`PcmAudio`），
+   **内容嗅探**而非扩展名定格式（照 TextureLoader 判决）；cue 全量解码缓存、**BGM 流式解码**
+   （`IPcmStream` 逐块拉取、内存恒定）+ 循环无缝重绕（`LoopingPcmStream`）；cue 解析定序
+   wav→ogg→mp3 写进合同。瞬态命令、踪迹语义与确定性合同零波及。实施记录见
+   [audio-gaps-plan.md](audio-gaps-plan.md)。
 
 ## 9. 设计决策记录（简版）
 
@@ -771,3 +779,8 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
     CI 矩阵、分发 RID、承诺面**均不含 macOS**，后续路线也不排 macOS——不等容量、不等条件，
     就是不做。2026-12-22 首跑曾在 macOS arm64 实测冻结哈希逐位一致，该数据降级为历史记录，
     不构成任何承诺（[compatibility.md](compatibility.md) §1 同步）。web/wasm 维持不做。
+23. **音频格式面 = 内容嗅探 + 流式音乐**（2026-12-25，缺口⑧拍板）：解码进 `Niantu.Assets`
+    （`AudioLoader`，照 TextureLoader 的"内容定格式"判决，扩展名只做解析定序 wav→ogg→mp3）；
+    WAV 自研 RIFF 解析、OGG/MP3 用纯托管库（NVorbis/NLayer，MIT，照 StbImageSharp 先例）；
+    cue 全量解码缓存、**BGM 流式解码**（`IPcmStream` 逐块 + `LoopingPcmStream` 循环重绕，内存恒定，
+    用户拍板不走整轨解码）。`IAudio` 端口、瞬态命令、踪迹语义、确定性合同零波及。
