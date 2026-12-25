@@ -561,3 +561,8 @@ dotnet src\Niantu.Cli.App\bin\Debug\net10.0\niantu.dll new-game my.asteroids --e
 | [docs/device-checklist.md](docs/device-checklist.md) | 真机验证清单（听感/手感/触控/笔压） |
 | [docs/eval-discrimination.md](docs/eval-discrimination.md) | 评测体系与区分力（给 agent 出题/验收时看） |
 | [docs/migration-plan.md](docs/migration-plan.md) | 交付形态迁移（B 派）：外部游戏注册的实施切片、决策与验收线 |
+| [docs/engine-gaps-plan.md](docs/engine-gaps-plan.md) | 缺口④⑤实施记录（多层瓦片 + 确定性 A*） |
+| [docs/input-gaps-plan.md](docs/input-gaps-plan.md) | 输入层差距与实施记录（Godot 基准，A/B 两档） |
+| [docs/audio-gaps-plan.md](docs/audio-gaps-plan.md) | 缺口⑧实施记录（WAV/OGG/MP3 解码面 + 流式 BGM） |
+| [docs/kinematics-gaps-plan.md](docs/kinematics-gaps-plan.md) | 缺口⑥实施记录（平台运动学惯例件） |
+| [docs/content-gaps-plan.md](docs/content-gaps-plan.md) | 缺口⑦实施记录（内容表模式 + 类型特化三原则） |

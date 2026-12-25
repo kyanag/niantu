@@ -2,12 +2,16 @@
 
 > 名字：**Niantu = 粘土**，即粘土引擎。寓意像小时候玩粘土游戏一样——先捏起来、能玩，再把"为什么坏了"查清楚。
 >
-> 状态（2026-12-21）：M0/M1 无窗口垂直切片已落地，M2 第一步（SDL3 平台适配器尖刺）已落地，
+> 状态（2026-12-25，包版本 0.8.0）：M0/M1 无窗口垂直切片已落地，M2 第一步（SDL3 平台适配器尖刺）已落地，
 > M3（source generator、零反射、常驻调试服务 + MCP、崩溃包）已落地，
 > M4 标准库第一片（碰撞/空间哈希/瓦片/相机/动画）与评测任务集（可配置场景 + `niantu eval` + 36 任务）已落地，
 > 文本命令（内置点阵字体）与音频命令（`PlayCue` 管道 + WAV/OGG/MP3 解码后端）已落地，
 > 纹理与精灵表（`Niantu.Assets` 多格式图像解码 + 双渲染器最近邻采样逐像素一致）已落地。
 > 补间（7 通道 + 10 种缓动）、旋转/翻转（SAT 统一软件光栅化）与 Tiled 薄导入（含翻转 tile→D4 朝向）已落地，契约见 §4.7–§4.9。
+> **共性缺口 ①–⑧ 全部销账**（④ 多层瓦片、⑤ 确定性 A*、⑧ 音频格式面、⑥ 平台运动学惯例件、⑦ 内容数据约定 + 类型特化三原则 §9-25；
+> 实施记录见 [engine-gaps-plan.md](engine-gaps-plan.md) / [audio-gaps-plan.md](audio-gaps-plan.md) /
+> [kinematics-gaps-plan.md](kinematics-gaps-plan.md) / [content-gaps-plan.md](content-gaps-plan.md)），
+> 输入层 A/B 档已落地（[input-gaps-plan.md](input-gaps-plan.md)），B 派交付形态迁移已完成（[migration-plan.md](migration-plan.md)）。
 > 项目位于 `F:\projects\Niantu\`。
 >
 > 已实现且通过测试：固定步长 tick、World/ECS、组件 schema（**Roslyn source generator 生成**）、
@@ -551,7 +555,7 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
 
 | 项目 | 现状 | 影响 / 后续 |
 | --- | --- | --- |
-| Schema 来源 | `Niantu.CodeGen`（Roslyn source generator）为 `[Component]` struct 生成 schema、规范 JSON 编解码与字段访问器；Core 自带 `Name` 手写编解码 | 零反射已完成；字段类型暂限 bool/string/数值原语（不支持时报 NIANTU001–003）；"文档"（字段注释进 describe）待做 |
+| Schema 来源 | `Niantu.CodeGen`（Roslyn source generator）为 `[Component]` struct 生成 schema、规范 JSON 编解码与字段访问器；Core 自带 `Name` 手写编解码 | 零反射已完成；字段类型暂限 bool/string/数值原语（不支持时报 NIANTU001–003）；"文档"（字段注释进 describe）已落地（CodeGen 读字段 XML 注释进 codec `Fields[].Doc`） |
 | 快照序列化 | 规范 JSON 信封手写编解码 + 组件/资源走 codec；字节与反射时代**逐字节一致**（冻结测试锁定） | 规范字节与 FNV-1a 哈希算法一起版本化；未来可加 MemoryPack 二进制快照作为第二格式 |
 | 平台能力 | `Niantu.Platform.SDL3`（窗口、键盘/手柄/鼠标/触摸 → 动作与指针、事件泵、WAV/OGG/MP3 音频）+ `Niantu.Input` 设备中立输入策略层 + `Niantu.Play` 窗口宿主；`Niantu.Headless` 仍是无窗口路径 | 听感/手感/字形均已经真机验证通过（2026-12-22，自检模式 `niantu-play --audio-check` / `--gamepad-check`；该验证还抓到并修复了字形镜像 bug）；SDL 类型只出现在适配器内，Core 零平台依赖不变 |
 | 调试形态 | 常驻 `niantu-debug`：stdio 或 TCP（`--tcp PORT`，多客户端共享会话注册表）JSON-RPC 2.0（`debug/*`，含 `sessions`/`close` 多会话路由）+ MCP 工具层（21 工具）+ 崩溃包；断点：watch（`&&` 合取）+ 事件断点（`stopOnEvent`）+ `untilTick`；一次性 CLI 仍在 | 尚无调试 UI、条件命中断点（忽略次数等）；编辑器将来也只是这套协议的客户端 |
