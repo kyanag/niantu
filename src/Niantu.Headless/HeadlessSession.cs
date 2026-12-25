@@ -45,6 +45,7 @@ public sealed class HeadlessSession
     private readonly InputState _inputState = new();
     private readonly List<AudioCue> _pendingCues = new();
     private readonly List<MusicCommand> _pendingMusic = new();
+    private readonly List<RumbleCommand> _pendingRumbles = new();
 
     private const int MaxPendingCues = 4096;
 
@@ -156,6 +157,11 @@ public sealed class HeadlessSession
             if (_pendingMusic.Count >= MaxPendingCues) _pendingMusic.RemoveAt(0);
             _pendingMusic.Add(command);
         }
+        foreach (var rumble in context.Rumbles)
+        {
+            if (_pendingRumbles.Count >= MaxPendingCues) _pendingRumbles.RemoveAt(0);
+            _pendingRumbles.Add(rumble);
+        }
 
         Rng = new SimRng(context.Rng.State);
         Tick = nextTick;
@@ -181,6 +187,17 @@ public sealed class HeadlessSession
         var commands = _pendingMusic.ToArray();
         _pendingMusic.Clear();
         return commands;
+    }
+
+    /// <summary>
+    /// Rumble commands queued since the last drain. Hosts forward these to
+    /// <c>IHaptics</c>; transient like cues, never in snapshots.
+    /// </summary>
+    public IReadOnlyList<RumbleCommand> DrainRumbles()
+    {
+        var rumbles = _pendingRumbles.ToArray();
+        _pendingRumbles.Clear();
+        return rumbles;
     }
 
     public RunResult Run(RunOptions options)

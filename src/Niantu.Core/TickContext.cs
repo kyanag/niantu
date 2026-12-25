@@ -10,11 +10,19 @@ public readonly record struct AudioCue(string Cue, float Volume);
 /// </summary>
 public readonly record struct MusicCommand(string Track, float Volume, bool Loop, bool Stop);
 
+/// <summary>
+/// One haptic command queued by a system: a rumble pulse on one player slot's
+/// gamepad (or every pad) with low/high motor strengths, or a stop. Transient
+/// like sound cues -- never in the snapshot or state hash.
+/// </summary>
+public readonly record struct RumbleCommand(int Player, float Low, float High, int Milliseconds, bool Stop);
+
 public sealed class TickContext
 {
     private SimRng _rng;
     private readonly List<AudioCue> _cues = new();
     private readonly List<MusicCommand> _music = new();
+    private readonly List<RumbleCommand> _rumbles = new();
 
     public TickContext(int tick, InputState input, EventTrace events, SimRng rng)
     {
@@ -75,4 +83,42 @@ public sealed class TickContext
 
     /// <summary>Music commands queued during this tick, in call order.</summary>
     public IReadOnlyList<MusicCommand> Music => _music;
+
+    /// <summary>
+    /// Queues a gamepad rumble pulse on every connected pad: low/high motor
+    /// strengths 0..1 for the given milliseconds. Transient like cues: never
+    /// in the snapshot or state hash, and replaying queues the same commands.
+    /// </summary>
+    public void Rumble(float low, float high, int durationMs) => Rumble(-1, low, high, durationMs);
+
+    /// <summary>
+    /// Queues a gamepad rumble pulse (low/high motor strengths 0..1, duration
+    /// in milliseconds) on one player slot, or every connected pad when
+    /// <paramref name="player"/> is -1. Transient like cues.
+    /// </summary>
+    public void Rumble(int player, float low, float high, int durationMs)
+    {
+        if (low is < 0f or > 1f)
+            throw new ArgumentOutOfRangeException(nameof(low), "motor strength must be in [0, 1]");
+        if (high is < 0f or > 1f)
+            throw new ArgumentOutOfRangeException(nameof(high), "motor strength must be in [0, 1]");
+        if (durationMs < 0)
+            throw new ArgumentOutOfRangeException(nameof(durationMs), "duration must be >= 0");
+        if (player < -1 || player >= InputState.MaxPlayers)
+            throw new ArgumentOutOfRangeException(
+                nameof(player), $"player slot must be -1 (every pad) or in 0..{InputState.MaxPlayers - 1}");
+        _rumbles.Add(new RumbleCommand(player, low, high, durationMs, Stop: false));
+    }
+
+    /// <summary>Queues a rumble stop on one player slot (-1 = every pad).</summary>
+    public void StopRumble(int player = -1)
+    {
+        if (player < -1 || player >= InputState.MaxPlayers)
+            throw new ArgumentOutOfRangeException(
+                nameof(player), $"player slot must be -1 (every pad) or in 0..{InputState.MaxPlayers - 1}");
+        _rumbles.Add(new RumbleCommand(player, 0f, 0f, 0, Stop: true));
+    }
+
+    /// <summary>Rumble commands queued during this tick, in call order.</summary>
+    public IReadOnlyList<RumbleCommand> Rumbles => _rumbles;
 }

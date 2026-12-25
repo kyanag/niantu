@@ -9,6 +9,7 @@ public interface IPlatform
     string Name { get; }
     IInputSource Input { get; }
     IAudio Audio { get; }
+    IHaptics Haptics { get; }
     IFileSystem Files { get; }
 }
 
@@ -31,6 +32,17 @@ public interface IAudio
     void Pump();
 
     void StopAll();
+}
+
+/// <summary>
+/// Gamepad haptics. A rumble targets one player slot (0 = shared, 1..7 =
+/// gamepads) or every connected pad when the player is -1.
+/// </summary>
+public interface IHaptics
+{
+    void Rumble(int player, float low, float high, int durationMs);
+
+    void Stop(int player);
 }
 
 public interface IFileSystem

@@ -88,6 +88,7 @@ internal static class Program
             ("games: registry, deterministic runs and the sokoban solve", GameCatalogAndGames),
             ("games: sokoban steps one grid per press with slow auto-repeat", SokobanStepping),
             ("input: player slots, snapshot v2 and the replay player key", PlayerSlots),
+            ("input: rumble commands queue, drain and never touch state", RumbleCommands),
             ("registry: explicit games register and resolve", GameRegistryRegistration),
             ("registry: explicit games outrank built-ins", GameRegistryPriority),
             ("registry: duplicate ids fail fast within a section", GameRegistryDuplicateIds),
@@ -3354,6 +3355,64 @@ internal static class Program
         AssertEqual(0, parsedReplay.Inputs[1].Player, "player defaults to the shared slot");
         replay.Inputs.RemoveAt(0);
         Assert(!replay.ToJson().Contains("player"), "single-player replay bytes are unchanged");
+    }
+
+    private sealed class RumbleSystem : ISystem
+    {
+        public string Name => "rumble";
+
+        public void Tick(World world, TickContext ctx)
+        {
+            ctx.Rumble(1, 0.5f, 1f, 120);
+            ctx.StopRumble(2);
+        }
+    }
+
+    private static void RumbleCommands()
+    {
+        // Command queue: validated and transient like audio cues.
+        var ctx = new TickContext(1, new InputState(), new EventTrace(), new SimRng(0));
+        ctx.Rumble(1, 0.5f, 1f, 120);
+        ctx.StopRumble();
+        AssertEqual(2, ctx.Rumbles.Count, "commands queue in call order");
+        AssertEqual(1, ctx.Rumbles[0].Player, "slot targeted");
+        AssertNear(0.5f, ctx.Rumbles[0].Low, "low motor strength");
+        Assert(ctx.Rumbles[1].Stop, "stop command");
+        AssertEqual(-1, ctx.Rumbles[1].Player, "stop defaults to every pad");
+        AssertThrows<ArgumentOutOfRangeException>(() => ctx.Rumble(1.5f, 0f, 10), "strength range guard");
+        AssertThrows<ArgumentOutOfRangeException>(() => ctx.Rumble(0f, 0f, -1), "duration range guard");
+        AssertThrows<ArgumentOutOfRangeException>(() => ctx.Rumble(InputState.MaxPlayers, 0f, 0f, 10), "slot range guard");
+
+        // System -> tick context -> session drain -> host haptics port.
+        static World NewWorld()
+        {
+            var catalog = new ComponentCatalog();
+            catalog.Register(new PositionCodec());
+            return new World(catalog);
+        }
+        var session = new HeadlessSession(NewWorld(), new Schedule().Add(new RumbleSystem()), null, startTick: 0, seed: 0);
+        session.Step();
+        var rumbles = session.DrainRumbles();
+        AssertEqual(2, rumbles.Count, "one command set per tick");
+        Assert(!rumbles[0].Stop && rumbles[1].Stop, "pulse and stop drain in order");
+        AssertEqual(0, session.DrainRumbles().Count, "drain clears the queue");
+
+        // Rumble never touches state: same world, same ticks, same hash.
+        var quiet = new HeadlessSession(NewWorld(), new Schedule(), null, startTick: 0, seed: 0);
+        quiet.Run(new RunOptions { UntilTick = 3 });
+        var loud = new HeadlessSession(NewWorld(), new Schedule().Add(new RumbleSystem()), null, startTick: 0, seed: 0);
+        loud.Run(new RunOptions { UntilTick = 3 });
+        AssertEqual(
+            SnapshotSerializer.HashHex(quiet.ExportSnapshot()),
+            SnapshotSerializer.HashHex(loud.ExportSnapshot()),
+            "rumble commands never touch state");
+
+        // The host port records what it is told (headless haptics).
+        var haptics = new NullHaptics();
+        haptics.Rumble(1, 0.5f, 1f, 120);
+        haptics.Stop(2);
+        AssertEqual(2, haptics.Commands.Count, "haptics port records commands");
+        Assert(haptics.Commands[0].Milliseconds == 120 && haptics.Commands[1].Stop, "pulse and stop recorded");
     }
 
     private static void GameCatalogAndGames()

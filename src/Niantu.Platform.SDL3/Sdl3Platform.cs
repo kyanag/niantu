@@ -76,7 +76,7 @@ public sealed class Sdl3PlatformOptions
 /// by <see cref="Sdl3Renderer"/>, which draws the same DrawList the software
 /// renderer consumes headlessly.
 /// </summary>
-public sealed unsafe class Sdl3Platform : IPlatform, IDisposable
+public sealed unsafe class Sdl3Platform : IPlatform, IHaptics, IDisposable
 {
     private readonly Sdl3PlatformOptions _options;
     private readonly ActionInputSource _input = new();
@@ -97,6 +97,7 @@ public sealed unsafe class Sdl3Platform : IPlatform, IDisposable
     public string Name => "sdl3";
     public IInputSource Input => _input;
     public IAudio Audio => _audio;
+    public IHaptics Haptics => this;
     public IFileSystem Files { get; } = new SystemFileSystem();
 
     /// <summary>Logical simulation resolution the renderer letterboxes into the window.</summary>
@@ -529,6 +530,37 @@ public sealed unsafe class Sdl3Platform : IPlatform, IDisposable
         _padSlots[deviceId] = player;
         return deviceId;
     }
+
+    /// <summary>
+    /// Rumbles one player slot's gamepad (or every connected pad when the
+    /// player is -1): low/high motor strengths 0..1 for the given milliseconds.
+    /// Slots without a physical pad are silently skipped.
+    /// </summary>
+    public void Rumble(int player, float low, float high, int durationMs)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (player < -1 || player >= InputState.MaxPlayers)
+            throw new ArgumentOutOfRangeException(
+                nameof(player), $"player slot must be -1 (every pad) or in 0..{InputState.MaxPlayers - 1}");
+        if (low is < 0f or > 1f)
+            throw new ArgumentOutOfRangeException(nameof(low), "motor strength must be in [0, 1]");
+        if (high is < 0f or > 1f)
+            throw new ArgumentOutOfRangeException(nameof(high), "motor strength must be in [0, 1]");
+        if (durationMs < 0)
+            throw new ArgumentOutOfRangeException(nameof(durationMs), "duration must be >= 0");
+
+        var lowFrequency = (ushort)Math.Clamp((int)(low * 65535f + 0.5f), 0, 65535);
+        var highFrequency = (ushort)Math.Clamp((int)(high * 65535f + 0.5f), 0, 65535);
+        foreach (var pair in _padSlots)
+        {
+            if (player >= 0 && pair.Value != player) continue;
+            if (!_gamepads.TryGetValue(pair.Key, out var handle)) continue;
+            SdlApi.SDL_RumbleGamepad((SdlGamepad*)handle, lowFrequency, highFrequency, (uint)durationMs);
+        }
+    }
+
+    /// <summary>Stops rumble on one player slot (-1 = every pad).</summary>
+    public void Stop(int player) => Rumble(player, 0f, 0f, 0);
 
     /// <summary>
     /// Queues a synthetic pointer press/release at a logical viewport pixel.

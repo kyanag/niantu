@@ -1,4 +1,5 @@
 using Niantu.Abstractions;
+using Niantu.Core;
 
 namespace Niantu.Headless;
 
@@ -59,6 +60,17 @@ public sealed class NullAudio : IAudio
     }
 }
 
+/// <summary>Haptics that only records commands (headless hosts and tests).</summary>
+public sealed class NullHaptics : IHaptics
+{
+    public List<RumbleCommand> Commands { get; } = new();
+
+    public void Rumble(int player, float low, float high, int durationMs) =>
+        Commands.Add(new RumbleCommand(player, low, high, durationMs, Stop: false));
+
+    public void Stop(int player) => Commands.Add(new RumbleCommand(player, 0f, 0f, 0, Stop: true));
+}
+
 /// <summary>A complete platform with no window, no sound card and no OS input.</summary>
 public sealed class NullPlatform : IPlatform
 {
@@ -70,5 +82,6 @@ public sealed class NullPlatform : IPlatform
     public string Name => "headless";
     public IInputSource Input { get; } = new NullInputSource();
     public IAudio Audio { get; } = new NullAudio();
+    public IHaptics Haptics { get; } = new NullHaptics();
     public IFileSystem Files { get; }
 }

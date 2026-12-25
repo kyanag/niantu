@@ -385,6 +385,7 @@ public static class PlayHost
         Console.WriteLine("  swipes  : press, drag 24px+, release -> swipe.* one-tick pulse");
         Console.WriteLine("  pointer : the crosshair and coordinates follow the mouse");
         Console.WriteLine("  analogs : left stick / right trigger -> bars (pad needed)");
+        Console.WriteLine("  rumble  : press any gamepad button -> that pad pulses (pad needed)");
         Console.WriteLine("  keys    : WASD/arrows -> move.*; multi-touch needs a touch screen");
         Console.WriteLine("  Esc quits.");
 
@@ -405,6 +406,11 @@ public static class PlayHost
                 else held.Remove(transition.Action);
                 var slot = transition.Player == 0 ? "" : $"p{transition.Player}:";
                 Console.WriteLine($"{DateTime.Now:HH:mm:ss.fff}  {slot}{transition.Action,-12} {(transition.Down ? "DOWN" : "UP")}");
+
+                // A gamepad button press pulses that pad's rumble motors: the
+                // haptics channel is verified by feel (device checklist §1).
+                if (transition.Down && transition.Player != 0)
+                    platform.Haptics.Rumble(transition.Player, 0.4f, 0.8f, 120);
             }
             foreach (var swipe in frame.SwipePulses)
             {
@@ -536,6 +542,11 @@ public static class PlayHost
                 {
                     if (command.Stop) platform.Audio.StopMusic();
                     else platform.Audio.PlayMusic(command.Track, command.Volume, command.Loop);
+                }
+                foreach (var rumble in session.DrainRumbles())
+                {
+                    if (rumble.Stop) platform.Haptics.Stop(rumble.Player);
+                    else platform.Haptics.Rumble(rumble.Player, rumble.Low, rumble.High, rumble.Milliseconds);
                 }
                 platform.Audio.Pump();
                 if (untilTick is not null && session.Tick >= untilTick) return "tick-limit";
