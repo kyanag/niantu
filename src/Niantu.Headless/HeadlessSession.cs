@@ -69,7 +69,8 @@ public sealed class HeadlessSession
         int pointerY = 0,
         bool pointerDown = false,
         IReadOnlyDictionary<string, byte>? analogs = null,
-        IReadOnlyList<TouchSample>? touches = null)
+        IReadOnlyList<TouchSample>? touches = null,
+        IReadOnlyList<PlayerInputSnapshot>? players = null)
     {
         if (startTick < 0) throw new ArgumentOutOfRangeException(nameof(startTick));
         World = world;
@@ -77,12 +78,31 @@ public sealed class HeadlessSession
         _script = script ?? new InputScript();
         Tick = startTick;
         Rng = rng;
-        if (heldActions is not null) _inputState.Restore(heldActions);
-        _inputState.SetPointer(pointerX, pointerY, pointerDown);
-        if (analogs is not null)
+        if (players is { Count: > 0 })
         {
-            foreach (var pair in analogs) _inputState.SetAnalog(pair.Key, pair.Value);
+            // Snapshot v2: held actions and analogs rebuild per slot. The
+            // merged analog view is restored last (its last-writer values are
+            // not attributable to a slot).
+            foreach (var player in players)
+            {
+                _inputState.Restore(player.P, player.Held);
+                foreach (var pair in player.Analogs) _inputState.SetAnalog(player.P, pair.Key, pair.Value);
+            }
+            if (analogs is not null)
+            {
+                foreach (var pair in analogs) _inputState.RestoreAnalog(pair.Key, pair.Value);
+            }
         }
+        else
+        {
+            // Snapshot v1: one merged input stream, restored exactly as before.
+            if (heldActions is not null) _inputState.Restore(heldActions);
+            if (analogs is not null)
+            {
+                foreach (var pair in analogs) _inputState.SetAnalog(pair.Key, pair.Value);
+            }
+        }
+        _inputState.SetPointer(pointerX, pointerY, pointerDown);
         if (touches is not null)
         {
             foreach (var touch in touches) _inputState.SetTouch(touch.Id, touch.X, touch.Y, touch.Pressure);
@@ -113,7 +133,8 @@ public sealed class HeadlessSession
             snapshot.PointerY,
             snapshot.PointerDown,
             snapshot.Analogs,
-            snapshot.Touches);
+            snapshot.Touches,
+            snapshot.Players);
     }
 
     public void Step()
@@ -239,6 +260,25 @@ public sealed class HeadlessSession
         foreach (var channel in _inputState.AnalogChannels)
             snapshot.Analogs[channel] = _inputState.GetAnalog(channel);
         snapshot.Touches = _inputState.Touches.ToList();
+
+        // Per-player input state (snapshot v2) only when a gamepad slot beyond
+        // the shared one holds state. Every slot with state is written
+        // explicitly -- including slot 0, so held actions shared by several
+        // slots rebuild exactly -- and single-player snapshots keep their v1
+        // bytes untouched.
+        var slots = _inputState.Players;
+        if (slots.Any(player => player != 0))
+        {
+            snapshot.Version = 2;
+            foreach (var player in slots)
+            {
+                var entry = new PlayerInputSnapshot { P = player };
+                entry.Held.AddRange(_inputState.HeldActionsOf(player));
+                foreach (var channel in _inputState.AnalogChannelsOf(player))
+                    entry.Analogs[channel] = _inputState.GetAnalog(player, channel);
+                snapshot.Players.Add(entry);
+            }
+        }
         return snapshot;
     }
 }

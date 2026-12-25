@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Niantu.Core;
 
 namespace Niantu.Headless;
@@ -8,6 +9,10 @@ public sealed class InputEvent
     public int Tick { get; set; }
     public string Action { get; set; } = string.Empty;
     public bool Down { get; set; }
+    /// <summary>Input slot (0 = shared keyboard/mouse/touch, 1..7 = gamepads).
+    /// Omitted from JSON when 0, so single-player scripts keep their exact bytes.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Player { get; set; }
 }
 
 /// <summary>One pointer state change (logical viewport pixels).</summary>
@@ -25,6 +30,9 @@ public sealed class InputAnalogEvent
     public int Tick { get; set; }
     public string Channel { get; set; } = string.Empty;
     public byte Value { get; set; }
+    /// <summary>Input slot (0 = shared, 1..7 = gamepads). Omitted when 0.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Player { get; set; }
 }
 
 /// <summary>One touch point change (press/motion/lift), logical viewport pixels.</summary>
@@ -81,7 +89,7 @@ public sealed class InputScript
         {
             if (item.Tick <= tick)
             {
-                copy.Events.Add(new InputEvent { Tick = item.Tick, Action = item.Action, Down = item.Down });
+                copy.Events.Add(new InputEvent { Tick = item.Tick, Action = item.Action, Down = item.Down, Player = item.Player });
             }
         }
         foreach (var item in PointerEvents)
@@ -95,7 +103,7 @@ public sealed class InputScript
         {
             if (item.Tick <= tick)
             {
-                copy.AnalogEvents.Add(new InputAnalogEvent { Tick = item.Tick, Channel = item.Channel, Value = item.Value });
+                copy.AnalogEvents.Add(new InputAnalogEvent { Tick = item.Tick, Channel = item.Channel, Value = item.Value, Player = item.Player });
             }
         }
         foreach (var item in TouchEvents)
@@ -118,7 +126,7 @@ public sealed class InputScript
         state.BeginTick();
         foreach (var item in Events)
         {
-            if (item.Tick == tick) state.Set(item.Action, item.Down);
+            if (item.Tick == tick) state.Set(item.Player, item.Action, item.Down);
         }
         foreach (var item in PointerEvents)
         {
@@ -126,7 +134,7 @@ public sealed class InputScript
         }
         foreach (var item in AnalogEvents)
         {
-            if (item.Tick == tick) state.SetAnalog(item.Channel, item.Value);
+            if (item.Tick == tick) state.SetAnalog(item.Player, item.Channel, item.Value);
         }
         foreach (var item in TouchEvents)
         {
@@ -147,6 +155,8 @@ public sealed class InputScript
                 throw new InvalidDataException($"{source}: events[{i}].tick must be >= 1 (got {item.Tick})");
             if (string.IsNullOrWhiteSpace(item.Action))
                 throw new InvalidDataException($"{source}: events[{i}].action is required");
+            if (item.Player < 0 || item.Player >= InputState.MaxPlayers)
+                throw new InvalidDataException($"{source}: events[{i}].player must be in 0..{InputState.MaxPlayers - 1} (got {item.Player})");
         }
         for (var i = 0; i < PointerEvents.Count; i++)
         {
@@ -165,6 +175,8 @@ public sealed class InputScript
                 throw new InvalidDataException($"{source}: analogEvents[{i}].tick must be >= 1 (got {item.Tick})");
             if (string.IsNullOrWhiteSpace(item.Channel))
                 throw new InvalidDataException($"{source}: analogEvents[{i}].channel is required");
+            if (item.Player < 0 || item.Player >= InputState.MaxPlayers)
+                throw new InvalidDataException($"{source}: analogEvents[{i}].player must be in 0..{InputState.MaxPlayers - 1} (got {item.Player})");
         }
         for (var i = 0; i < TouchEvents.Count; i++)
         {

@@ -403,7 +403,8 @@ public static class PlayHost
             {
                 if (transition.Down) held.Add(transition.Action);
                 else held.Remove(transition.Action);
-                Console.WriteLine($"{DateTime.Now:HH:mm:ss.fff}  {transition.Action,-12} {(transition.Down ? "DOWN" : "UP")}");
+                var slot = transition.Player == 0 ? "" : $"p{transition.Player}:";
+                Console.WriteLine($"{DateTime.Now:HH:mm:ss.fff}  {slot}{transition.Action,-12} {(transition.Down ? "DOWN" : "UP")}");
             }
             foreach (var swipe in frame.SwipePulses)
             {
@@ -496,7 +497,7 @@ public static class PlayHost
 
             // Transitions take effect on the next tick the session will step.
             foreach (var transition in frame.Transitions)
-                recorder.Record(session.Tick + 1, transition.Action, transition.Down);
+                recorder.Record(session.Tick + 1, transition.Player, transition.Action, transition.Down);
             if (frame.Pointer is { } pointer)
                 recorder.RecordPointer(session.Tick + 1, pointer.X, pointer.Y, pointer.Down);
             foreach (var touch in frame.TouchChanges)
@@ -510,7 +511,7 @@ public static class PlayHost
                 recorder.Record(session.Tick + 2, pulse, false);
             }
             foreach (var change in frame.AnalogChanges)
-                recorder.RecordAnalog(session.Tick + 1, change.Channel, change.Value);
+                recorder.RecordAnalog(session.Tick + 1, change.Player, change.Channel, change.Value);
 
             var now = stopwatch.Elapsed.TotalSeconds;
             var ticks = turbo ? 1 : clock.Advance(now - lastSeconds);

@@ -19,9 +19,23 @@ public sealed class WorldSnapshot
     public Dictionary<string, byte> Analogs { get; set; } = new(StringComparer.Ordinal);
     /// <summary>Active touch points (finger or pen). Serialized only when non-empty.</summary>
     public List<TouchSample> Touches { get; set; } = new();
+    /// <summary>
+    /// Per-player input slot state (local multiplayer). Serialized -- and the
+    /// snapshot marked Version 2 -- only when a gamepad slot beyond the shared
+    /// one holds state; single-player snapshots keep their exact v1 bytes.
+    /// </summary>
+    public List<PlayerInputSnapshot> Players { get; set; } = new();
     public List<int> Generations { get; set; } = new();
     public List<EntitySnapshot> Entities { get; set; } = new();
     public List<ResourceSnapshot> Resources { get; set; } = new();
+}
+
+/// <summary>One input slot's held actions and analog channels (snapshot Version 2).</summary>
+public sealed class PlayerInputSnapshot
+{
+    public int P { get; set; }
+    public List<string> Held { get; set; } = new();
+    public Dictionary<string, byte> Analogs { get; set; } = new(StringComparer.Ordinal);
 }
 
 public sealed class EntitySnapshot
@@ -105,6 +119,35 @@ public static class SnapshotSerializer
                 writer.WriteEndArray();
             }
 
+            // Per-player input slot state (local multiplayer, snapshot v2):
+            // written only when the exporter filled it (a gamepad slot beyond
+            // the shared one holds state), so single-player snapshots keep
+            // their exact historical bytes.
+            if (snapshot.Players.Count > 0)
+            {
+                writer.WritePropertyName("Players");
+                writer.WriteStartArray();
+                foreach (var player in snapshot.Players.OrderBy(player => player.P))
+                {
+                    writer.WriteStartObject();
+                    writer.WriteNumber("P", player.P);
+                    writer.WritePropertyName("Held");
+                    writer.WriteStartArray();
+                    foreach (var action in player.Held) writer.WriteStringValue(action);
+                    writer.WriteEndArray();
+                    if (player.Analogs.Count > 0)
+                    {
+                        writer.WritePropertyName("Analogs");
+                        writer.WriteStartObject();
+                        foreach (var pair in player.Analogs.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+                            writer.WriteNumber(pair.Key, pair.Value);
+                        writer.WriteEndObject();
+                    }
+                    writer.WriteEndObject();
+                }
+                writer.WriteEndArray();
+            }
+
             writer.WritePropertyName("Generations");
             writer.WriteStartArray();
             foreach (var generation in snapshot.Generations) writer.WriteNumberValue(generation);
@@ -160,6 +203,11 @@ public static class SnapshotSerializer
 
             var snapshot = new WorldSnapshot();
             if (root.TryGetProperty("Version", out var version)) snapshot.Version = version.GetInt32();
+            // Version gate (compatibility.md §2): this reader handles v1 and v2
+            // (v2 = per-player input slots) and fails fast on anything newer.
+            if (snapshot.Version is < 1 or > 2)
+                throw new InvalidDataException(
+                    $"snapshot Version {snapshot.Version} is not supported (this reader handles 1 and 2)");
             if (root.TryGetProperty("Tick", out var tick)) snapshot.Tick = tick.GetInt32();
             if (root.TryGetProperty("RngState", out var rngState)) snapshot.RngState = rngState.GetUInt64();
 
@@ -190,6 +238,26 @@ public static class SnapshotSerializer
                         touch.GetProperty("X").GetInt32(),
                         touch.GetProperty("Y").GetInt32(),
                         touch.GetProperty("Pressure").GetByte()));
+                }
+            }
+
+            if (root.TryGetProperty("Players", out var players) && players.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var player in players.EnumerateArray())
+                {
+                    var item = new PlayerInputSnapshot();
+                    if (player.TryGetProperty("P", out var p)) item.P = p.GetInt32();
+                    if (player.TryGetProperty("Held", out var held) && held.ValueKind == JsonValueKind.Array)
+                    {
+                        foreach (var action in held.EnumerateArray()) item.Held.Add(action.GetString()!);
+                    }
+                    if (player.TryGetProperty("Analogs", out var playerAnalogs) &&
+                        playerAnalogs.ValueKind == JsonValueKind.Object)
+                    {
+                        foreach (var pair in playerAnalogs.EnumerateObject())
+                            item.Analogs[pair.Name] = pair.Value.GetByte();
+                    }
+                    snapshot.Players.Add(item);
                 }
             }
 

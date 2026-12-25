@@ -13,17 +13,24 @@ namespace Niantu.Input;
 public sealed class ActionInputSource : IInputSource
 {
     private readonly HashSet<string> _pressedKeys = new(StringComparer.OrdinalIgnoreCase);
-    private readonly HashSet<string> _pressedButtons = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<int, HashSet<string>> _pressedButtons = new();
     private readonly HashSet<string> _pressedMouseButtons = new(StringComparer.OrdinalIgnoreCase);
-    private readonly HashSet<string> _heldAxisDirections = new(StringComparer.Ordinal);
+    private readonly Dictionary<int, HashSet<string>> _heldAxisDirections = new();
     private readonly HashSet<string> _heldTouches = new(StringComparer.Ordinal);
+    private readonly Dictionary<int, Dictionary<string, bool>> _heldByPlayer = new();
     private readonly Dictionary<string, bool> _held = new(StringComparer.Ordinal);
 
     private readonly Dictionary<int, (int X, int Y)> _touches = new();
     private readonly Dictionary<int, (int X, int Y)> _touchOrigins = new();
-    private readonly Dictionary<string, byte> _analogValues = new(StringComparer.Ordinal);
+    private readonly Dictionary<int, Dictionary<string, byte>> _analogValues = new();
     private readonly List<string> _pendingPulses = new();
     private readonly List<AnalogChange> _pendingAnalogs = new();
+
+    private static HashSet<string> SlotSet(Dictionary<int, HashSet<string>> map, int player)
+    {
+        if (!map.TryGetValue(player, out var set)) map[player] = set = new HashSet<string>(StringComparer.Ordinal);
+        return set;
+    }
 
     private int _pointerX;
     private int _pointerY;
@@ -48,19 +55,24 @@ public sealed class ActionInputSource : IInputSource
         if (down) _pressedKeys.Add(keyName);
         else _pressedKeys.Remove(keyName);
 
-        return Apply(map, action);
+        return Apply(map, 0, action);
     }
 
-    /// <summary>Updates one gamepad button (device name such as "a", "dpleft").</summary>
-    public InputTransition? UpdateGamepadButton(ActionMap map, string button, bool down)
+    /// <summary>
+    /// Updates one gamepad button on one player slot (device name such as
+    /// "a", "dpleft"; slot 0 is synthetic/automation input, physical pads take
+    /// slots 1..7).
+    /// </summary>
+    public InputTransition? UpdateGamepadButton(ActionMap map, string button, bool down, int player = 0)
     {
         var action = map.ButtonActionFor(button);
         if (action is null) return null;
 
-        if (down) _pressedButtons.Add(button);
-        else _pressedButtons.Remove(button);
+        var buttons = SlotSet(_pressedButtons, player);
+        if (down) buttons.Add(button);
+        else buttons.Remove(button);
 
-        return Apply(map, action);
+        return Apply(map, player, action);
     }
 
     /// <summary>
@@ -77,7 +89,7 @@ public sealed class ActionInputSource : IInputSource
         if (down) _pressedMouseButtons.Add(button);
         else _pressedMouseButtons.Remove(button);
 
-        return Apply(map, action);
+        return Apply(map, 0, action);
     }
 
     /// <summary>
@@ -92,21 +104,24 @@ public sealed class ActionInputSource : IInputSource
     }
 
     /// <summary>
-    /// Applies one gamepad axis sample (normalized to -1..1) and returns the
-    /// action transitions it caused. A direction presses at the binding
-    /// threshold and releases below its release threshold (hysteresis), so a
-    /// wobbling stick near the edge cannot flap. Analog channel changes are
-    /// queued separately (drain with <see cref="TakeAnalogChanges"/>).
+    /// Applies one gamepad axis sample (normalized to -1..1) on one player
+    /// slot and returns the action transitions it caused. A direction presses
+    /// at the binding threshold and releases below its release threshold
+    /// (hysteresis), so a wobbling stick near the edge cannot flap. Analog
+    /// channel changes are queued separately (drain with
+    /// <see cref="TakeAnalogChanges"/>).
     /// </summary>
-    public IReadOnlyList<InputTransition> UpdateGamepadAxis(ActionMap map, string axis, float value)
+    public IReadOnlyList<InputTransition> UpdateGamepadAxis(ActionMap map, string axis, float value, int player = 0)
     {
+        if (!_analogValues.TryGetValue(player, out var values))
+            _analogValues[player] = values = new Dictionary<string, byte>(StringComparer.Ordinal);
         foreach (var analog in map.Analogs)
         {
             if (!string.Equals(analog.Axis, axis, StringComparison.OrdinalIgnoreCase)) continue;
             var quantized = Quantize(analog, value);
-            if (_analogValues.TryGetValue(analog.Channel, out var previous) && previous == quantized) continue;
-            _analogValues[analog.Channel] = quantized;
-            _pendingAnalogs.Add(new AnalogChange(analog.Channel, quantized));
+            if (values.TryGetValue(analog.Channel, out var previous) && previous == quantized) continue;
+            values[analog.Channel] = quantized;
+            _pendingAnalogs.Add(new AnalogChange(analog.Channel, quantized, player));
         }
 
         var binding = map.AxisBindingFor(axis);
@@ -114,20 +129,21 @@ public sealed class ActionInputSource : IInputSource
 
         List<InputTransition>? transitions = null;
         var axisBinding = binding.Value;
+        var directions = SlotSet(_heldAxisDirections, player);
 
         void ApplyDirection(string directionKey, string? action, bool positive)
         {
             if (action is null) return;
-            var held = _heldAxisDirections.Contains(directionKey);
+            var held = directions.Contains(directionKey);
             var now = positive
                 ? value >= (held ? axisBinding.Release : axisBinding.Threshold)
                 : value <= -(held ? axisBinding.Release : axisBinding.Threshold);
             if (now == held) return;
 
-            if (now) _heldAxisDirections.Add(directionKey);
-            else _heldAxisDirections.Remove(directionKey);
+            if (now) directions.Add(directionKey);
+            else directions.Remove(directionKey);
 
-            var transition = Apply(map, action);
+            var transition = Apply(map, player, action);
             if (transition is not null) (transitions ??= new List<InputTransition>()).Add(transition.Value);
         }
 
@@ -278,7 +294,7 @@ public sealed class ActionInputSource : IInputSource
                      .OrderBy(action => action, StringComparer.Ordinal).ToList())
         {
             _heldTouches.Remove(action);
-            var transition = Apply(map, action);
+            var transition = Apply(map, 0, action);
             if (transition is not null) Emit(transition.Value);
         }
 
@@ -286,35 +302,57 @@ public sealed class ActionInputSource : IInputSource
                      .OrderBy(action => action, StringComparer.Ordinal))
         {
             _heldTouches.Add(action);
-            var transition = Apply(map, action);
+            var transition = Apply(map, 0, action);
             if (transition is not null) Emit(transition.Value);
         }
 
         return (IReadOnlyList<InputTransition>?)transitions ?? Array.Empty<InputTransition>();
     }
 
-    private InputTransition? Apply(ActionMap map, string action)
+    private InputTransition? Apply(ActionMap map, int player, string action)
     {
-        var down = IsDown(map, action);
-        var was = _held.TryGetValue(action, out var held) && held;
+        var down = IsDown(map, player, action);
+        if (!_heldByPlayer.TryGetValue(player, out var held))
+            _heldByPlayer[player] = held = new Dictionary<string, bool>(StringComparer.Ordinal);
+        var was = held.TryGetValue(action, out var slotHeld) && slotHeld;
         if (was == down) return null;
 
-        if (down) _held[action] = true;
+        if (down) held[action] = true;
+        else held.Remove(action);
+
+        // The merged view (SampleActions) is the union across slots.
+        var merged = false;
+        foreach (var pair in _heldByPlayer)
+        {
+            if (pair.Value.TryGetValue(action, out var value) && value) { merged = true; break; }
+        }
+        if (merged) _held[action] = true;
         else _held.Remove(action);
-        return new InputTransition(action, down);
+
+        return new InputTransition(action, down, player);
     }
 
-    private bool IsDown(ActionMap map, string action)
+    private bool IsDown(ActionMap map, int player, string action)
     {
-        foreach (var pair in map.Bindings)
-            if (pair.Value == action && _pressedKeys.Contains(pair.Key)) return true;
-        foreach (var pair in map.Buttons)
-            if (pair.Value == action && _pressedButtons.Contains(pair.Key)) return true;
-        foreach (var pair in map.MouseButtons)
-            if (pair.Value == action && _pressedMouseButtons.Contains(pair.Key)) return true;
-        foreach (var direction in _heldAxisDirections)
-            if (map.AxisDirectionAction(direction) == action) return true;
-        return _heldTouches.Contains(action);
+        if (player == 0)
+        {
+            foreach (var pair in map.Bindings)
+                if (pair.Value == action && _pressedKeys.Contains(pair.Key)) return true;
+            foreach (var pair in map.MouseButtons)
+                if (pair.Value == action && _pressedMouseButtons.Contains(pair.Key)) return true;
+            if (_heldTouches.Contains(action)) return true;
+        }
+        if (_pressedButtons.TryGetValue(player, out var buttons))
+        {
+            foreach (var pair in map.Buttons)
+                if (pair.Value == action && buttons.Contains(pair.Key)) return true;
+        }
+        if (_heldAxisDirections.TryGetValue(player, out var directions))
+        {
+            foreach (var direction in directions)
+                if (map.AxisDirectionAction(direction) == action) return true;
+        }
+        return false;
     }
 
     public IReadOnlyDictionary<string, bool> SampleActions() => _held;
@@ -326,6 +364,7 @@ public sealed class ActionInputSource : IInputSource
         _pressedMouseButtons.Clear();
         _heldAxisDirections.Clear();
         _heldTouches.Clear();
+        _heldByPlayer.Clear();
         _held.Clear();
         _touches.Clear();
         _touchOrigins.Clear();
@@ -338,5 +377,6 @@ public sealed class ActionInputSource : IInputSource
     }
 }
 
-/// <summary>One quantized analog channel change (0..255).</summary>
-public readonly record struct AnalogChange(string Channel, byte Value);
+/// <summary>One quantized analog channel change (0..255) for one input slot
+/// (0 = shared, 1..7 = gamepads; 0 keeps single-player streams unchanged).</summary>
+public readonly record struct AnalogChange(string Channel, byte Value, int Player = 0);

@@ -1,4 +1,5 @@
 using Niantu.Abstractions;
+using Niantu.Core;
 using Niantu.Headless;
 using Niantu.Input;
 using SdlApi = global::SDL.SDL3;
@@ -80,6 +81,9 @@ public sealed unsafe class Sdl3Platform : IPlatform, IDisposable
     private readonly Sdl3PlatformOptions _options;
     private readonly ActionInputSource _input = new();
     private readonly Dictionary<SdlJoystickID, nint> _gamepads = new();
+    /// <summary>Gamepad device to player slot (1..7); slot 0 is the shared
+    /// keyboard/mouse/touch stream. Slots free up on unplug.</summary>
+    private readonly Dictionary<SdlJoystickID, int> _padSlots = new();
     private readonly Sdl3Audio _audio = new();
     private readonly SdlWindow* _window;
     private bool _disposed;
@@ -188,32 +192,56 @@ public sealed unsafe class Sdl3Platform : IPlatform, IDisposable
                     break;
 
                 case SdlEventType.SDL_EVENT_GAMEPAD_ADDED:
+                {
                     var pad = SdlApi.SDL_OpenGamepad(sdlEvent.gdevice.which);
-                    if (pad is not null) _gamepads[sdlEvent.gdevice.which] = (nint)pad;
+                    if (pad is null) break;
+                    // Gamepads take the lowest free player slot 1..7 (slot 0
+                    // is the shared keyboard/mouse/touch stream); a pad beyond
+                    // that is opened no further and ignored.
+                    var slot = -1;
+                    for (var candidate = 1; candidate < InputState.MaxPlayers; candidate++)
+                    {
+                        if (!_padSlots.ContainsValue(candidate)) { slot = candidate; break; }
+                    }
+                    if (slot < 0)
+                    {
+                        SdlApi.SDL_CloseGamepad(pad);
+                        break;
+                    }
+                    _padSlots[sdlEvent.gdevice.which] = slot;
+                    _gamepads[sdlEvent.gdevice.which] = (nint)pad;
                     break;
+                }
 
                 case SdlEventType.SDL_EVENT_GAMEPAD_REMOVED:
+                    _padSlots.Remove(sdlEvent.gdevice.which);
                     if (_gamepads.Remove(sdlEvent.gdevice.which, out var handle))
                         SdlApi.SDL_CloseGamepad((SdlGamepad*)handle);
                     break;
 
                 case SdlEventType.SDL_EVENT_GAMEPAD_BUTTON_DOWN:
                 case SdlEventType.SDL_EVENT_GAMEPAD_BUTTON_UP:
+                {
+                    if (!_padSlots.TryGetValue(sdlEvent.gbutton.which, out var player)) break;
                     var buttonName = SdlApi.SDL_GetGamepadStringForButton((SdlGamepadButton)sdlEvent.gbutton.button);
                     if (string.IsNullOrEmpty(buttonName)) break;
 
                     var buttonTransition =
-                        _input.UpdateGamepadButton(_options.Actions, buttonName, sdlEvent.gbutton.down);
+                        _input.UpdateGamepadButton(_options.Actions, buttonName, sdlEvent.gbutton.down, player);
                     if (buttonTransition is not null) transitions.Add(buttonTransition.Value);
                     break;
+                }
 
                 case SdlEventType.SDL_EVENT_GAMEPAD_AXIS_MOTION:
+                {
+                    if (!_padSlots.TryGetValue(sdlEvent.gaxis.which, out var player)) break;
                     var axisName = SdlApi.SDL_GetGamepadStringForAxis((SdlGamepadAxis)sdlEvent.gaxis.axis);
                     if (string.IsNullOrEmpty(axisName)) break;
 
                     transitions.AddRange(
-                        _input.UpdateGamepadAxis(_options.Actions, axisName, sdlEvent.gaxis.value / 32767f));
+                        _input.UpdateGamepadAxis(_options.Actions, axisName, sdlEvent.gaxis.value / 32767f, player));
                     break;
+                }
 
                 // Pointer channel: mouse and touch feed the same logical-pixel
                 // pointer state; touch regions become held actions while the
@@ -442,8 +470,9 @@ public sealed unsafe class Sdl3Platform : IPlatform, IDisposable
     /// Queues a synthetic gamepad button event (SDL name such as "a" or
     /// "dpadleft"). Automation and tests use this to drive a session without a
     /// physical pad; <see cref="PumpEvents"/> translates it like a real press.
+    /// The player slot defaults to the shared slot 0 (historical behavior).
     /// </summary>
-    public void PushGamepadButton(string button, bool down)
+    public void PushGamepadButton(string button, bool down, int player = 0)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -455,7 +484,7 @@ public sealed unsafe class Sdl3Platform : IPlatform, IDisposable
         sdlEvent.gbutton.type = down
             ? SdlEventType.SDL_EVENT_GAMEPAD_BUTTON_DOWN
             : SdlEventType.SDL_EVENT_GAMEPAD_BUTTON_UP;
-        sdlEvent.gbutton.which = (SdlJoystickID)1;
+        sdlEvent.gbutton.which = RegisterSyntheticPad(player);
         sdlEvent.gbutton.button = (byte)buttonEnum;
         sdlEvent.gbutton.down = down;
 
@@ -466,9 +495,10 @@ public sealed unsafe class Sdl3Platform : IPlatform, IDisposable
     /// <summary>
     /// Queues a synthetic gamepad axis sample (SDL axis name such as "leftx",
     /// value normalized to -1..1). <see cref="PumpEvents"/> applies the
-    /// ActionMap's threshold/hysteresis like a real stick.
+    /// ActionMap's threshold/hysteresis like a real stick. The player slot
+    /// defaults to the shared slot 0 (historical behavior).
     /// </summary>
-    public void PushGamepadAxis(string axis, float value)
+    public void PushGamepadAxis(string axis, float value, int player = 0)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (value < -1f || value > 1f)
@@ -480,12 +510,24 @@ public sealed unsafe class Sdl3Platform : IPlatform, IDisposable
 
         SdlEvent sdlEvent = default;
         sdlEvent.gaxis.type = SdlEventType.SDL_EVENT_GAMEPAD_AXIS_MOTION;
-        sdlEvent.gaxis.which = (SdlJoystickID)1;
+        sdlEvent.gaxis.which = RegisterSyntheticPad(player);
         sdlEvent.gaxis.axis = (byte)axisEnum;
         sdlEvent.gaxis.value = (short)Math.Clamp((int)MathF.Round(value * 32767f), short.MinValue, short.MaxValue);
 
         if (!SdlApi.SDL_PushEvent(&sdlEvent))
             throw new InvalidOperationException($"SDL_PushEvent failed: {SdlApi.SDL_GetError()}");
+    }
+
+    private const int SyntheticDeviceBase = 10000;
+
+    /// <summary>Maps a synthetic automation device onto a player slot (0 = shared).</summary>
+    private SdlJoystickID RegisterSyntheticPad(int player)
+    {
+        if (player < 0 || player >= InputState.MaxPlayers)
+            throw new ArgumentOutOfRangeException(nameof(player), $"player slot must be in 0..{InputState.MaxPlayers - 1}");
+        var deviceId = (SdlJoystickID)(SyntheticDeviceBase + player);
+        _padSlots[deviceId] = player;
+        return deviceId;
     }
 
     /// <summary>

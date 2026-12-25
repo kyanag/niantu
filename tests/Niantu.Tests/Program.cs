@@ -87,6 +87,7 @@ internal static class Program
             ("events: export, import verification and offline aggregate", EventsLogRoundtrip),
             ("games: registry, deterministic runs and the sokoban solve", GameCatalogAndGames),
             ("games: sokoban steps one grid per press with slow auto-repeat", SokobanStepping),
+            ("input: player slots, snapshot v2 and the replay player key", PlayerSlots),
             ("registry: explicit games register and resolve", GameRegistryRegistration),
             ("registry: explicit games outrank built-ins", GameRegistryPriority),
             ("registry: duplicate ids fail fast within a section", GameRegistryDuplicateIds),
@@ -3250,6 +3251,109 @@ internal static class Program
         var session = new HeadlessSession(world, game.CreateSchedule(), script, startTick: 0, seed: 0);
         session.Run(new RunOptions { UntilTick = untilTick });
         return (int)game.Summary(world)["moves"]!;
+    }
+
+    private static void PlayerSlots()
+    {
+        // Slots: shared 0 plus per-gamepad slots; union reads merge them.
+        var state = new InputState();
+        state.Set(0, "move.left", true);
+        state.Set(2, "move.left", true);
+        Assert(state.IsDown("move.left"), "union read sees any slot");
+        Assert(state.IsDown(0, "move.left") && state.IsDown(2, "move.left"), "both slots hold");
+        Assert(!state.IsDown(1, "move.left"), "slot 1 stays idle");
+        state.Set(0, "move.left", false);
+        Assert(state.IsDown("move.left"), "union stays down while slot 2 holds");
+        Assert(!state.IsDown(0, "move.left"), "slot 0 released");
+        state.Set(2, "move.left", false);
+        Assert(!state.IsDown("move.left"), "union up when the last slot releases");
+
+        // Edges are per slot and union-wide.
+        state.BeginTick();
+        state.Set(2, "jump", true);
+        Assert(state.Pressed("jump") && state.Pressed(2, "jump") && !state.Pressed(1, "jump"),
+            "press edge is union-wide and per slot");
+        state.BeginTick();
+        state.Set(2, "jump", false);
+        Assert(state.Released("jump") && state.Released(2, "jump"), "release edge per slot");
+
+        // Analog channels: merged keeps last-writer, per-slot reads stay clean.
+        state.SetAnalog(1, "stick.x", 200);
+        state.SetAnalog(2, "stick.x", 100);
+        AssertEqual((byte)100, state.GetAnalog("stick.x"), "merged analog is last writer");
+        AssertEqual((byte)200, state.GetAnalog(1, "stick.x"), "per-slot analog stays attributed");
+        AssertEqual((byte)100, state.GetAnalog(2, "stick.x"), "per-slot analog for slot 2");
+        AssertThrows<ArgumentOutOfRangeException>(
+            () => state.Set(InputState.MaxPlayers, "jump", true), "slot range guard");
+
+        // Two gamepads on one action: each slot keeps its own transitions.
+        var map = ActionMap.Default();
+        var pads = new ActionInputSource();
+        var pad1Down = pads.UpdateGamepadButton(map, "a", true, 1);
+        Assert(pad1Down is not null && pad1Down.Value.Down && pad1Down.Value.Player == 1, "pad 1 press carries its slot");
+        var pad2Down = pads.UpdateGamepadButton(map, "a", true, 2);
+        Assert(pad2Down is not null && pad2Down.Value.Player == 2, "pad 2 press carries its slot");
+        var pad1Up = pads.UpdateGamepadButton(map, "a", false, 1);
+        Assert(pad1Up is not null && !pad1Up.Value.Down && pads.SampleActions().ContainsKey("jump"),
+            "pad 1 release leaves the union held by pad 2");
+        var pad2Up = pads.UpdateGamepadButton(map, "a", false, 2);
+        Assert(pad2Up is not null && !pads.SampleActions().ContainsKey("jump"), "pad 2 release empties the union");
+
+        // Snapshot v2: per-player input state round-trips through JSON.
+        var game = GameCatalog.Find("niantu.games.sokoban");
+        var world = game.CreateWorld();
+        game.Populate(world);
+        var script = new InputScript();
+        script.Events.Add(new InputEvent { Tick = 1, Action = "move.right", Down = true, Player = 2 });
+        var session = new HeadlessSession(world, game.CreateSchedule(), script, startTick: 0, seed: 0);
+        session.Run(new RunOptions { UntilTick = 3 });
+        var snapshot = session.ExportSnapshot();
+        AssertEqual(2, snapshot.Version, "multiplayer input marks the snapshot v2");
+        AssertEqual(1, snapshot.Players.Count, "one occupied slot beyond the shared one");
+        AssertEqual(2, snapshot.Players[0].P, "slot 2 recorded");
+        AssertEqual("move.right", snapshot.Players[0].Held.Single(), "held action recorded per slot");
+
+        var json = SnapshotSerializer.ToJson(snapshot);
+        Assert(json.Contains("\"Players\""), "v2 JSON carries the Players block");
+        var restored = SnapshotSerializer.FromJson(json);
+        AssertEqual(json, SnapshotSerializer.ToJson(restored), "v2 snapshot round-trips byte-stable");
+        var world2 = game.CreateWorld();
+        game.Populate(world2);
+        var resumed = HeadlessSession.FromSnapshot(world2, game.CreateSchedule(), restored);
+        AssertEqual(json, SnapshotSerializer.ToJson(resumed.ExportSnapshot()),
+            "a restored session re-exports the same state");
+
+        // v1 stays byte-stable and player-less; the version gate fails fast.
+        var plainWorld = game.CreateWorld();
+        game.Populate(plainWorld);
+        var plain = new HeadlessSession(plainWorld, game.CreateSchedule(), new InputScript(), startTick: 0, seed: 0);
+        plain.Run(new RunOptions { UntilTick = 3 });
+        var plainJson = SnapshotSerializer.ToJson(plain.ExportSnapshot());
+        AssertEqual(1, plain.ExportSnapshot().Version, "single-player snapshots stay v1");
+        Assert(!plainJson.Contains("Players"), "v1 JSON omits the Players block");
+        AssertThrows<InvalidDataException>(
+            () => SnapshotSerializer.FromJson(plainJson.Replace("\"Version\":1", "\"Version\":3")),
+            "unknown snapshot version fails fast");
+
+        // Replay scripts carry the optional player key and omit it for slot 0.
+        var replay = new ReplayFile
+        {
+            Game = game.Id,
+            Seed = 0,
+            StartTick = 0,
+            FinalTick = 3,
+            FinalHash = "0000000000000000",
+            Inputs = new List<InputEvent>
+            {
+                new() { Tick = 1, Action = "move.right", Down = true, Player = 2 },
+                new() { Tick = 2, Action = "move.left", Down = true }
+            }
+        };
+        var parsedReplay = ReplayFile.FromJson(replay.ToJson());
+        AssertEqual(2, parsedReplay.Inputs[0].Player, "player key round-trips");
+        AssertEqual(0, parsedReplay.Inputs[1].Player, "player defaults to the shared slot");
+        replay.Inputs.RemoveAt(0);
+        Assert(!replay.ToJson().Contains("player"), "single-player replay bytes are unchanged");
     }
 
     private static void GameCatalogAndGames()
