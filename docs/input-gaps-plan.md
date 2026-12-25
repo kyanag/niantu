@@ -16,7 +16,7 @@
 | 4 | 手柄震动 | 完全没有 | `TickContext.Rumble` 瞬态命令 + `IHaptics` 端口（照音频队列模式） |
 | 5 | 玩家槽（多手柄可分辨） | 所有手柄混进一条流 | 共享槽 0 = 键鼠触笔；手柄按插入取 1..7 最低空槽；每槽独立动作/模拟通道状态 |
 
-### B 档（特定玩法才要）——下期
+### B 档（特定玩法才要）——已落地（2026-12-25，见 §4）
 
 6. 双击标记；7. 修饰键 + 组合绑定（Shift+A）；8. 鼠标捕获 + 相对位移；
 9. 动作强度（半推摇杆=半速）；10. 键盘文本输入（IME）；11. 按键 echo。
@@ -77,3 +77,20 @@
   修复题）。**A 档全程零行为基线重冻结**。
 
 B 档（双击/组合键/鼠标捕获/动作强度/文本输入/echo）待做，做完在本节续记。
+
+- **2026-12-25 B 档切片 1–2**（`dba1399`）：双击一 tick 脉冲（`BindDoubleClick`，源侧
+  500ms 窗口 `DoubleClickWindowMs` 可调，复用滑动脉冲管线）+ 组合键（`BindChord`，
+  Ctrl+A 式；修饰键连带翻转动作，`UpdateKey` 返回按动作名稳定序的转换列表）。
+- **B 档切片 3**（`79b26a8`）：动作强度——`InputState.GetStrength`（按住默认 255，模拟
+  源给量级）、`strengthInputs` 录制通道、快照 `Players[].Strengths` ⇒ **Version 3**、
+  版本门扩到接受 1|2|3（PlayerSlots 里"Version 3 fail fast"的断言随之改为 4，属显式
+  演进）。数字源一按即满格（255 不落事件），松开即清。
+- **B 档切片 4–6**（`318ac18`）：相对位移（`relativeInputs` + `SetMouseCapture`，位移按
+  窗口→逻辑像素折算、分数累积成帧取整）；文本输入（`textInputs` 含 IME 提交 +
+  `SetTextInput`）；按键 echo（`Echoed` 边沿 + 回放可缺省 `echo` 键，repeat 不再丢弃而是
+  标记）。三者逐 tick 瞬态、不进快照（同边沿语义）。
+- **B 档切片 7**（本笔）：文档收口（compatibility §2 v3 规则与 `Strengths`、§3 七通道
+  与 `echo` 键；design §9-22；device-checklist §1 补 5 判据行）、`--input-check` 新增
+  双击/组合键/捕获(C)/文本(T)/ECHO 显示、包版本 0.4.0 → 0.5.0。
+
+至此 A/B 两档全部落地；C 档（陀螺仪/笔倾斜/双指缩放/OS 光标）维持不做。

@@ -22,6 +22,11 @@ niantu-play --input-check
 | 多手柄 | 双手柄各按一键 | 事件各带槽号（`p1:...` / `p2:...`），互不串流 |
 | 多点触控 | 双指同时按屏 | 两个触点同时在位、抬起各自归零 |
 | 手写笔 | 笔尖轻触/重压 | pressure 0..255 随压力连续变化 |
+| 双击 | 左键快速双击 | 打印 `PULSE debug.doubleclick`（一 tick 脉冲） |
+| 组合键 | 按住左 Ctrl + A | `debug.chord` 动作位亮起（松任一键归零） |
+| 相对位移 | 按 `C` 捕获后移动鼠标 | 光标隐藏锁定；打印 `RELATIVE dx=.. dy=..` |
+| 文本输入 | 按 `T` 后打字/用输入法 | 打印 `TEXT "…"`（含 IME 提交） |
+| 按键 echo | 长按任意键 | 重复触发显示为 `ECHO`（hold-to-repeat 由游戏读 `Echoed`） |
 
 任何通道不亮或跳变，用 `niantu-play --input-check --record out\device.replay.json`
 录一段并附到 issue（回放文件即证据，`niantu replay` 可复现）。

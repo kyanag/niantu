@@ -12,7 +12,9 @@
          0.2.0 = engine gaps ④⑤ additive surface (docs/engine-gaps-plan.md).
          0.3.0 = InputState.Pressed press-edge API (docs/design.md §9-20).
          0.4.0 = input layer A-tier: Released edge, mouse buttons, wheel,
-                 gamepad rumble, player slots (docs/input-gaps-plan.md). -->
-    <Version>0.4.0</Version>
+                 gamepad rumble, player slots (docs/input-gaps-plan.md).
+         0.5.0 = input layer B-tier: double-click, chords, action strength,
+                 relative motion + capture, text input, key echo. -->
+    <Version>0.5.0</Version>
   </PropertyGroup>
 </Project>

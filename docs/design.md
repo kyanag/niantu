@@ -758,6 +758,15 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
     快照新增条件字段 `Players` 并随附**版本门**（`Version` 1|2、其余 fail fast；无玩家槽
     状态时逐字节保持 v1）。**零行为基线重冻结**（输入状态不进哈希）。包版本 0.3.0 →
     **0.4.0**。差距全景与 B/C 档见 [input-gaps-plan.md](input-gaps-plan.md)。
+22. **输入层 B 档补齐（2026-12-25）**：双击一 tick 脉冲（`BindDoubleClick`，500ms 窗口可调）；
+    组合键（`BindChord`，修饰键连带翻转动作）；**动作强度**（`GetStrength` 0..255，半推
+    摇杆 = 半速，`strengthInputs` 录制通道 + 快照 `Strengths` ⇒ **快照 Version 3**，版本门
+    扩到 1|2|3）；相对位移 + 鼠标捕获（`relativeInputs` 通道 + `SetMouseCapture`，捕获是
+    宿主/自动化策略，模拟只见位移）；文本输入（`textInputs` 通道含 IME 提交 + `SetTextInput`）；
+    按键 echo（`Echoed` 边沿 + 回放可缺省 `echo` 键）。三路新通道照旧全走录制/回放合同
+    （回放映进规则允许可缺省新键，`ReplayFormatFrozen` 冻结键序）；相对/文本/echo 是逐
+    tick 瞬态（同边沿语义，不进快照），强度是持久输入状态（走快照 v3）。`--input-check`
+    新增双击/组合键/捕获(C)/文本(T)/echo 判据。包版本 0.4.0 → **0.5.0**。C 档维持不做。
 19. **平台支持面 = Windows / Linux；macOS 不支持、无支持计划**（2026-12-24，明示判决）：
     CI 矩阵、分发 RID、承诺面**均不含 macOS**，后续路线也不排 macOS——不等容量、不等条件，
     就是不做。2026-12-22 首跑曾在 macOS arm64 实测冻结哈希逐位一致，该数据降级为历史记录，

@@ -394,6 +394,7 @@ public static class PlayHost
         Console.WriteLine("  chords  : hold Left Ctrl + A -> debug.chord holds");
         Console.WriteLine("  capture : C -> cursor captured, motion prints dx/dy (C again frees)");
         Console.WriteLine("  text    : T -> type or use IME -> composed text prints here");
+        Console.WriteLine("  echo    : hold a key -> the repeat shows as ECHO");
         Console.WriteLine("  keys    : WASD/arrows -> move.*; multi-touch needs a touch screen");
         Console.WriteLine("  Esc quits.");
 
@@ -415,7 +416,8 @@ public static class PlayHost
                 if (transition.Down) held.Add(transition.Action);
                 else held.Remove(transition.Action);
                 var slot = transition.Player == 0 ? "" : $"p{transition.Player}:";
-                Console.WriteLine($"{DateTime.Now:HH:mm:ss.fff}  {slot}{transition.Action,-12} {(transition.Down ? "DOWN" : "UP")}");
+                var state = transition.Echo ? "ECHO" : transition.Down ? "DOWN" : "UP";
+                Console.WriteLine($"{DateTime.Now:HH:mm:ss.fff}  {slot}{transition.Action,-12} {state}");
 
                 // A gamepad button press pulses that pad's rumble motors: the
                 // haptics channel is verified by feel (device checklist §1).
