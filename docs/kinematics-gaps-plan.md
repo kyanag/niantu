@@ -72,3 +72,9 @@
   垂直隐式载人 = 调度序合同、水平载人留游戏侧）；scope.md 缺口⑥销账 + 尾注更新；
   包版本 0.6.0 → **0.7.0**。全量测试 + eval 基线不红；快照/回放格式、确定性合同、
   行为哈希锁零改动（新组件纯加性扩展）。
+- **2026-12-25 迁层**（分层纪律落地，design §9-26 / [layering.md](layering.md)）：四件从
+  `Niantu.Std2D` 迁入层 2 `Niantu.Genres.Platformer`（namespace 同名）——`OneWaySolid` /
+  `AutoMover` / `MoverSystem` 平移，`Collision.OneWayLand` 更名
+  `PlatformerCollision.OneWayLand`（层 2 的碰撞语义不挂层 1 的 `Collision` 门面）。
+  实现逐字节平移、语义与合同零改动（codec 标识/字段序/推送规则原样）；README 示例与库表行、
+  测试调用点同步；包版本 → **0.9.0**。`niantu-games` 两个小样用的是游戏侧自写实现，不受影响。

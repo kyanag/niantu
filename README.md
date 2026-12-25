@@ -69,12 +69,12 @@ if (GridPathfinder.FindPath(tiles, fromX, fromY, toX, toY, route, new GridPathOp
 }
 ```
 
-平台跳跃的惯例件（单向平台 + 移动平台载人，游戏侧实证过的写法沉淀进标准库）：
+平台跳跃的惯例件（单向平台 + 移动平台载人，游戏侧实证过的写法沉淀进类型通用件 `Niantu.Genres.Platformer`）：
 
 ```csharp
 // 单向平台（下方跳穿、顶面承载）：标记组件 + 纯函数解析，永不横向阻挡
 world.Set(lift, new OneWaySolid());
-if (Collision.OneWayLand(riderRect, platformRect, velocity.Y, out var pushY))
+if (PlatformerCollision.OneWayLand(riderRect, platformRect, velocity.Y, out var pushY))
 {
     position.Y += pushY;        // 落顶：脚底贴平台顶面（上升中的身体整体穿过）
     velocity.Y = 0f;
@@ -491,12 +491,12 @@ dotnet src\Niantu.Cli.App\bin\Debug\net10.0\niantu.dll new-game my.asteroids --e
 | 库 | 你用它做什么 |
 | --- | --- |
 | `Niantu.Core` | `World` / `ISystem` / `TickContext` / `SimRng` / 事件——模拟骨架，你的系统只通过它读写 |
-| `Niantu.Std2D` | 2D 组件（`Position`/`Size`/`Sprite`/`Velocity`/`Camera`/`Animator`/`Text`/`TextureRef`/`Rotation`/`Flip`/`Tween*`）、碰撞（AABB/圆/瓦片 + 最小推出）、`SpatialHash`、`TilemapData`、`TilemapLayers`（多层瓦片 + 逐层碰撞开关）、`GridPathfinder`（确定性网格 A*）、平台运动学惯例件（`OneWaySolid`/`AutoMover` 组件 + `Collision.OneWayLand` + `MoverSystem`）、`ParticleSystem`、`MovementSystem`/`AnimationSystem`/`TweenSystem` |
+| `Niantu.Std2D` | 2D 组件（`Position`/`Size`/`Sprite`/`Velocity`/`Camera`/`Animator`/`Text`/`TextureRef`/`Rotation`/`Flip`/`Tween*`）、碰撞（AABB/圆/瓦片 + 最小推出）、`SpatialHash`、`TilemapData`、`TilemapLayers`（多层瓦片 + 逐层碰撞开关）、`GridPathfinder`（确定性网格 A*）、`ParticleSystem`、`MovementSystem`/`AnimationSystem`/`TweenSystem` |
 | `Niantu.Assets` | 图像/纹理解码（PNG/JPEG/BMP/TGA/GIF/DDS/KTX……）、Tiled `.tmx` 地图导入、音频解码（WAV/OGG/MP3 + 流式 BGM） |
 | `Niantu.Content` | 数据驱动内容表（能力扩展包，零引擎依赖）：`ContentLoader`/`ContentTable<T>`/`ContentRow`——响亮校验的表加载 + id 查找，行形状游戏自定义 |
 | `Niantu.Input` | `ActionMap` 动作映射：键 / 手柄按钮 / 手柄轴 / 触摸区域 / 滑动手势 / 量化模拟轴 |
 | `Niantu.GameApi` | `IGame` / `GameRegistry` 合约——你的游戏实现它并显式注册（游戏特化代码 = 层 3，住仓库外项目或 `examples/games/`，见 docs/layering.md） |
-| `Niantu.Genres` | 游戏类型通用件（层 2）：某类型的业内通用做法的参数化抽象，按需引用 `Niantu.Genres.<Genre>` |
+| `Niantu.Genres` | 游戏类型通用件（层 2）：某类型的业内通用做法的参数化抽象，按需引用 `Niantu.Genres.<Genre>`——现有 `Niantu.Genres.Platformer`（`OneWaySolid`/`AutoMover` 组件 + `PlatformerCollision.OneWayLand` + `MoverSystem` 平台运动学惯例件） |
 | `Niantu.Abstractions` | 平台与渲染契约（自定义平台适配器/渲染器时才需要碰） |
 
 ## 对游戏开发者的承诺（稳定面）

@@ -357,7 +357,9 @@ Niantu/
     Niantu.Platform.SDL3/        Sdl3Platform（窗口/事件泵: 键盘/手柄/鼠标/触摸）, Sdl3Renderer（DrawList → SDL 渲染, 读回）,
                                  TickClock；唯一引用 ppy.SDL3-CS 与 unsafe 的地方
     Niantu.Genres/                 层 2 游戏类型通用件（见 layering.md）：Niantu.Genres.<Genre> 按类型分
-                                 子命名空间，只放"某类型的业内通用做法"（参数化机制），目前为空骨架
+                                 子命名空间，只放"某类型的业内通用做法"（参数化机制）；现有
+                                 Platformer（OneWaySolid/AutoMover/MoverSystem +
+                                 PlatformerCollision.OneWayLand 平台运动学惯例件）
     Niantu.Play/                   窗口宿主 niantu-play：固定 tick 循环 + 实时输入录制 + 回放文件输出
     Niantu.Debug/                  常驻调试服务 niantu-debug：JSON-RPC 2.0（debug/*）+ MCP 工具层 + 崩溃包
     Niantu.Eval/                  评测任务：TaskSpec（任务 JSON）+ TaskGrader（answer/behavior 判分）
@@ -726,7 +728,8 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
    `OneWaySolid` 标记 + `AutoMover` 巡航组件（`MoverSystem` 端点钳位翻转）、
    `Collision.OneWayLand` 纯函数（永不横向阻挡/永不阻挡上升者 + Y 最近面护栏）；
    垂直 mover 隐式载人（调度序：movers → 乘客解析）。手感常量/斜坡/水平载人留游戏侧。
-   实施记录见 [kinematics-gaps-plan.md](kinematics-gaps-plan.md)。
+   实施记录见 [kinematics-gaps-plan.md](kinematics-gaps-plan.md)。（2026-12-25 分层纪律落地：
+   四件全部迁入层 2 `Niantu.Genres.Platformer`，包版本 0.9.0。）
 5. **⑦ 内容数据约定**（✅ 已完成 2026-12-25，落为能力扩展包）：新包 `Niantu.Content`
    （**零引擎依赖**）——`ContentLoader`/`ContentTable<T>`/`ContentRow`，表形状
    `{ "rows": [...] }` + 非空唯一 `"id"`，响亮校验（缺/多/坏/重复 id 启动期报错 + 路径定位），
@@ -841,7 +844,8 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
     （端点钳位翻转）。**垂直 mover 隐式载人**（mover 先动、乘客解析后到即贴顶面）写成调度序
     合同而非 carry 状态；水平 mover 载人留游戏侧（"谁站在顶上"需精确相等或隐藏容差，前者
     浮点脆、后者违数学面纪律）。手感常量与斜坡明确不进引擎。见
-    [kinematics-gaps-plan.md](kinematics-gaps-plan.md)。
+    [kinematics-gaps-plan.md](kinematics-gaps-plan.md)。（落点后续由 §9-26 迁入
+    `Niantu.Genres.Platformer`。）
 25. **类型特化 = 类型通用 + 松耦合能力扩展包**（2026-12-25，缺口⑦拍板，后续一切类型特化的
     共同前提）：①**本体稳定**——`Abstractions`/`Core`（ECS、快照、确定性合同）只收与游戏类型
     无关的东西，类型特化永不回灌本体；②**特化按"类型通用"的粒度落**——动机可来自某一类游戏，
@@ -850,3 +854,11 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
     opt-in（注册/调度才生效），演进与本体解耦。先例：UI 原语（②）、平台运动学惯例件（⑥）；
     首个显式应用：`Niantu.Content`（⑦，零引擎依赖 = 最强单向依赖，架构锁测试机械锁死）。
     见 [content-gaps-plan.md](content-gaps-plan.md)。
+26. **三层分层纪律 = 引擎核心 / 类型通用件 / 游戏特化**（2026-12-25，[layering.md](layering.md)）：
+    层 1 与类型无关；层 2 = 某游戏类型的**业内通用做法**的参数化抽象（`Niantu.Genres.<Genre>`，
+    六类型命名）；层 3 = 个别游戏的设计决策，**只以 `examples/` 形态在库**、不进包面。
+    判据：换个同类型游戏还需要吗 / 机制 vs 内容 / **第二用户规则**（上提门槛）。依赖方向
+    `1 ← 2 ← 3` 由 `LayerBoundaries` 测试守门。本条细化 §9-25 ②：特化落点允许按类型
+    （"VN 对话框""平台运动学惯例件"可以是合法的层 2），但"单类型内容/规则留游戏侧"不变。
+    首个层 2 落件：平台运动学惯例件从 `Std2D` 迁入 `Niantu.Genres.Platformer`（`OneWaySolid`
+    / `AutoMover` / `MoverSystem` + `Collision.OneWayLand` 更名 `PlatformerCollision.OneWayLand`）。

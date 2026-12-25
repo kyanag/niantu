@@ -72,9 +72,12 @@
 
 ## 现状与口径的已知差异（待销账）
 
-- **平台运动学约定**（`OneWaySolid` / `AutoMover` / `Collision.OneWayLand` / `MoverSystem`，
-  Directory.Build.props 0.7.0）按本文口径属层 2，但目前住在 `Niantu.Std2D`（层 1）。
-  迁移涉及稳定面（design §3.2），暂不搬；搬到 `Niantu.Genres.Platformer` 时需走破坏性变更流程。
+- ~~**平台运动学约定**（`OneWaySolid` / `AutoMover` / `Collision.OneWayLand` / `MoverSystem`）
+  按本文口径属层 2，但住在 `Niantu.Std2D`（层 1）。~~ **已销账（2026-12-25，包版本 0.9.0）**：
+  四件迁入层 2 `Niantu.Genres.Platformer`；`Collision.OneWayLand` 更名
+  `PlatformerCollision.OneWayLand`（层 2 的类不挂在层 1 的 `Collision` 门面上）。
+  调用方更名 + 加 `using Niantu.Genres.Platformer;` 即可（`niantu-games` 用的是游戏侧自写实现，
+  不受影响）。
 - `niantu new-game`（in-repo 模式）生成的游戏落在 `examples/games/Niantu.Games/`，
   即层 3 的家；仓库外模板（`--external`）是层 3 的推荐形态。
 - 内置示例游戏（`niantu.demo.slimes` / `niantu.games.breakout` / `niantu.games.sokoban`）

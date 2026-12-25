@@ -14,4 +14,9 @@
 - **上提门槛（第二用户规则）**：从一款游戏里长出来的代码先按第 3 层对待，
   等第二个真实用例出现、或确证是业内标准做法，才上提进本项目。
 
-当前为空骨架：尚无已上提的类型件（2026-12-25）。
+当前已落件（2026-12-25，包版本 0.9.0）：
+
+- `Niantu.Genres.Platformer`（[Platformer/](Platformer/)）：`OneWaySolid` 单向平台标记 +
+  `AutoMover` 巡航组件 + `MoverSystem`（端点钳位翻转、id 序确定性）+
+  `PlatformerCollision.OneWayLand`（经典 one-way 落地规则 + Y 最近面护栏）；
+  垂直 mover 隐式载人 = 调度序合同（movers 先动、乘客解析后到），水平载人与手感常量留游戏侧。

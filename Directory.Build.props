@@ -23,7 +23,11 @@
          0.8.0 = engine gap 7 content data conventions: Niantu.Content
                  capability package (ContentLoader/ContentTable/ContentRow),
                  type-generic specialization principle (docs/design.md §9-25,
-                 docs/content-gaps-plan.md). -->
-    <Version>0.8.0</Version>
+                 docs/content-gaps-plan.md).
+         0.9.0 = layer taxonomy (docs/layering.md, design.md §9-26): the
+                 platformer kinematics conventions move from Niantu.Std2D to
+                 Niantu.Genres.Platformer (OneWaySolid/AutoMover/MoverSystem +
+                 Collision.OneWayLand renamed PlatformerCollision.OneWayLand). -->
+    <Version>0.9.0</Version>
   </PropertyGroup>
 </Project>

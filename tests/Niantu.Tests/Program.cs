@@ -15,6 +15,7 @@ using Niantu.Headless;
 using Niantu.Input;
 using Niantu.Demo;
 using Niantu.Generated;
+using Niantu.Genres.Platformer;
 using Niantu.Platform.SDL3;
 using Niantu.Std2D;
 
@@ -1119,30 +1120,30 @@ internal static class Program
 
         // Falling rider resting on the top face: land, push lifts feet to top.
         var rider = new RectF(5f, 6f, 8f, 6f);
-        Assert(Collision.OneWayLand(rider, platform, 3f, out var pushY), "falling rider lands");
+        Assert(PlatformerCollision.OneWayLand(rider, platform, 3f, out var pushY), "falling rider lands");
         AssertNear(-2f, pushY, "land push lifts rider bottom to platform top");
 
         // Resting rider (velocityY == 0) may land too (rides).
-        Assert(Collision.OneWayLand(rider, platform, 0f, out pushY), "resting rider lands");
+        Assert(PlatformerCollision.OneWayLand(rider, platform, 0f, out pushY), "resting rider lands");
         AssertNear(-2f, pushY, "resting land push");
 
         // Rising rider passes through entirely (jump through from below).
-        Assert(!Collision.OneWayLand(rider, platform, -3f, out _), "rising rider passes through");
+        Assert(!PlatformerCollision.OneWayLand(rider, platform, -3f, out _), "rising rider passes through");
 
         // Deep overlap from below (upward exit longer than downward): pass.
         var deep = new RectF(5f, 11f, 8f, 6f);
-        Assert(!Collision.OneWayLand(deep, platform, 2f, out _), "deep overlap passes through");
+        Assert(!PlatformerCollision.OneWayLand(deep, platform, 2f, out _), "deep overlap passes through");
 
         // Tie (equal exits) lands on top: deterministic.
         var tie = new RectF(5f, 10f, 8f, 4f); // feet 14, top 10 -> exitUp 4; bottom 14 - y 10 = exitDown 4
-        Assert(Collision.OneWayLand(tie, platform, 1f, out pushY), "tie exits land");
+        Assert(PlatformerCollision.OneWayLand(tie, platform, 1f, out pushY), "tie exits land");
         AssertNear(-4f, pushY, "tie land push");
 
         // No overlap: no landing.
-        Assert(!Collision.OneWayLand(new RectF(5f, 0f, 8f, 6f), platform, 2f, out _), "no overlap");
+        Assert(!PlatformerCollision.OneWayLand(new RectF(5f, 0f, 8f, 6f), platform, 2f, out _), "no overlap");
         // Horizontal-only overlap counts as overlap only with Y overlap; x misalignment still lands if y overlaps.
         var side = new RectF(30f, 6f, 8f, 6f);
-        Assert(!Collision.OneWayLand(side, platform, 2f, out _), "no x overlap no landing");
+        Assert(!PlatformerCollision.OneWayLand(side, platform, 2f, out _), "no x overlap no landing");
     }
 
     private static void AutoMoverCodecRoundtrip()
@@ -1188,7 +1189,7 @@ internal static class Program
                 if (!world.TryGet<Position>(platform, out var p)) continue;
                 if (!world.TryGet<Size>(platform, out var s)) continue;
                 var rect = new RectF(p.X, p.Y, s.W, s.H);
-                if (Collision.OneWayLand(new RectF(position.X, position.Y, size.W, size.H), rect, velocity.Y, out var pushY))
+                if (PlatformerCollision.OneWayLand(new RectF(position.X, position.Y, size.W, size.H), rect, velocity.Y, out var pushY))
                 {
                     position.Y += pushY;
                     velocity.Y = 0f;

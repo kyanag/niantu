@@ -343,37 +343,3 @@ public struct UiFocus
 {
 }
 
-/// <summary>
-/// Marks an entity's rect as a one-way platform (classic rules: never blocks
-/// horizontally, never blocks a rising body -- only landings and rides touch
-/// it, below can jump through). Resolve with
-/// <see cref="Collision.OneWayLand"/>; purely an entity-level semantic, tile
-/// collision stays the plain "0 = empty / non-0 = solid" rule.
-/// </summary>
-[Component("OneWaySolid")]
-public struct OneWaySolid
-{
-}
-
-/// <summary>
-/// Patrolling mover: the entity's <see cref="Position"/> advances along one
-/// axis at Speed per tick and bounces between Origin - Range and Origin +
-/// Range (endpoint is clamped, then Direction flips -- no overshoot). Axis is
-/// 0 = X, 1 = Y. Riders on a vertical mover are carried implicitly when the
-/// ride resolution runs after this system in the schedule (see
-/// <see cref="MoverSystem"/>); horizontal movers do not carry riders.
-/// </summary>
-[Component("AutoMover")]
-public struct AutoMover
-{
-    /// <summary>Centre of the patrol run on the mover's axis.</summary>
-    public float Origin;
-    /// <summary>Half-length of the patrol run; 0 = stationary.</summary>
-    public float Range;
-    /// <summary>Per-tick step along the axis (non-negative).</summary>
-    public float Speed;
-    /// <summary>+1 or -1; flips at the run endpoints.</summary>
-    public float Direction;
-    /// <summary>0 = X axis, 1 = Y axis.</summary>
-    public byte Axis;
-}
