@@ -47,6 +47,17 @@ public sealed class InputTouchEvent
     public bool Down { get; set; }
 }
 
+/// <summary>One action strength change (0..255): an analog-driven action's press magnitude while held.</summary>
+public sealed class InputStrengthEvent
+{
+    public int Tick { get; set; }
+    public string Action { get; set; } = string.Empty;
+    public byte Value { get; set; }
+    /// <summary>Input slot (0 = shared, 1..7 = gamepads). Omitted when 0.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Player { get; set; }
+}
+
 /// <summary>
 /// Action-level inputs keyed by absolute tick. This is both the replay log
 /// and the hand-written script format used to drive tests.
@@ -63,6 +74,7 @@ public sealed class InputScript
     public List<InputPointerEvent> PointerEvents { get; set; } = new();
     public List<InputAnalogEvent> AnalogEvents { get; set; } = new();
     public List<InputTouchEvent> TouchEvents { get; set; } = new();
+    public List<InputStrengthEvent> StrengthEvents { get; set; } = new();
 
     public static InputScript Load(string path) =>
         FromJson(File.ReadAllText(path), path);
@@ -106,6 +118,13 @@ public sealed class InputScript
                 copy.AnalogEvents.Add(new InputAnalogEvent { Tick = item.Tick, Channel = item.Channel, Value = item.Value, Player = item.Player });
             }
         }
+        foreach (var item in StrengthEvents)
+        {
+            if (item.Tick <= tick)
+            {
+                copy.StrengthEvents.Add(new InputStrengthEvent { Tick = item.Tick, Action = item.Action, Value = item.Value, Player = item.Player });
+            }
+        }
         foreach (var item in TouchEvents)
         {
             if (item.Tick <= tick)
@@ -136,6 +155,10 @@ public sealed class InputScript
         {
             if (item.Tick == tick) state.SetAnalog(item.Player, item.Channel, item.Value);
         }
+        foreach (var item in StrengthEvents)
+        {
+            if (item.Tick == tick) state.SetStrength(item.Player, item.Action, item.Value);
+        }
         foreach (var item in TouchEvents)
         {
             if (item.Tick != tick) continue;
@@ -165,6 +188,18 @@ public sealed class InputScript
                 throw new InvalidDataException($"{source}: pointerEvents[{i}] is null");
             if (item.Tick < 1)
                 throw new InvalidDataException($"{source}: pointerEvents[{i}].tick must be >= 1 (got {item.Tick})");
+        }
+        for (var i = 0; i < StrengthEvents.Count; i++)
+        {
+            var item = StrengthEvents[i];
+            if (item is null)
+                throw new InvalidDataException($"{source}: strengthEvents[{i}] is null");
+            if (item.Tick < 1)
+                throw new InvalidDataException($"{source}: strengthEvents[{i}].tick must be >= 1 (got {item.Tick})");
+            if (string.IsNullOrWhiteSpace(item.Action))
+                throw new InvalidDataException($"{source}: strengthEvents[{i}].action is required");
+            if (item.Player < 0 || item.Player >= InputState.MaxPlayers)
+                throw new InvalidDataException($"{source}: strengthEvents[{i}].player must be in 0..{InputState.MaxPlayers - 1} (got {item.Player})");
         }
         for (var i = 0; i < AnalogEvents.Count; i++)
         {

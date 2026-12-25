@@ -81,13 +81,14 @@ public sealed class HeadlessSession
         Rng = rng;
         if (players is { Count: > 0 })
         {
-            // Snapshot v2: held actions and analogs rebuild per slot. The
-            // merged analog view is restored last (its last-writer values are
-            // not attributable to a slot).
+            // Snapshot v2/v3: held actions, analogs and strengths rebuild per
+            // slot. The merged analog view is restored last (its last-writer
+            // values are not attributable to a slot).
             foreach (var player in players)
             {
                 _inputState.Restore(player.P, player.Held);
                 foreach (var pair in player.Analogs) _inputState.SetAnalog(player.P, pair.Key, pair.Value);
+                foreach (var pair in player.Strengths) _inputState.SetStrength(player.P, pair.Key, pair.Value);
             }
             if (analogs is not null)
             {
@@ -278,21 +279,25 @@ public sealed class HeadlessSession
             snapshot.Analogs[channel] = _inputState.GetAnalog(channel);
         snapshot.Touches = _inputState.Touches.ToList();
 
-        // Per-player input state (snapshot v2) only when a gamepad slot beyond
-        // the shared one holds state. Every slot with state is written
-        // explicitly -- including slot 0, so held actions shared by several
-        // slots rebuild exactly -- and single-player snapshots keep their v1
-        // bytes untouched.
+        // Per-player input state (snapshot v2 / v3) only when a gamepad slot
+        // beyond the shared one holds state or a press strength is non-default.
+        // Every slot with state is written explicitly -- including slot 0, so
+        // held actions shared by several slots rebuild exactly -- and
+        // single-player snapshots keep their v1 bytes untouched. Strengths
+        // mark the snapshot Version 3.
         var slots = _inputState.Players;
-        if (slots.Any(player => player != 0))
+        var hasStrength = slots.Any(player => _inputState.StrengthsOf(player).Count > 0);
+        if (slots.Any(player => player != 0) || hasStrength)
         {
-            snapshot.Version = 2;
+            snapshot.Version = hasStrength ? 3 : 2;
             foreach (var player in slots)
             {
                 var entry = new PlayerInputSnapshot { P = player };
                 entry.Held.AddRange(_inputState.HeldActionsOf(player));
                 foreach (var channel in _inputState.AnalogChannelsOf(player))
                     entry.Analogs[channel] = _inputState.GetAnalog(player, channel);
+                foreach (var pair in _inputState.StrengthsOf(player))
+                    entry.Strengths[pair.Key] = pair.Value;
                 snapshot.Players.Add(entry);
             }
         }
@@ -335,6 +340,7 @@ public sealed class ReplayFile
     public List<InputPointerEvent> PointerInputs { get; set; } = new();
     public List<InputAnalogEvent> AnalogInputs { get; set; } = new();
     public List<InputTouchEvent> TouchInputs { get; set; } = new();
+    public List<InputStrengthEvent> StrengthInputs { get; set; } = new();
     public List<ReplayCheckpoint> Checkpoints { get; set; } = new();
 
     public string ToJson() => JsonSerializer.Serialize(this, NiantuJsonContext.Indented.ReplayFile);
@@ -380,7 +386,8 @@ public sealed class ReplayFile
             Events = replay.Inputs,
             PointerEvents = replay.PointerInputs,
             AnalogEvents = replay.AnalogInputs,
-            TouchEvents = replay.TouchInputs
+            TouchEvents = replay.TouchInputs,
+            StrengthEvents = replay.StrengthInputs
         };
         script.Validate($"{source}: replay.inputs");
 
@@ -408,6 +415,7 @@ public sealed class ReplayFile
         Events = Inputs,
         PointerEvents = PointerInputs,
         AnalogEvents = AnalogInputs,
-        TouchEvents = TouchInputs
+        TouchEvents = TouchInputs,
+        StrengthEvents = StrengthInputs
     };
 }

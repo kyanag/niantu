@@ -61,6 +61,23 @@ public sealed class InputRecorder
         Script.AnalogEvents.Add(new InputAnalogEvent { Tick = tick, Channel = channel, Value = value, Player = player });
     }
 
+    /// <summary>Records one action strength change for the given tick.</summary>
+    public void RecordStrength(int tick, string action, byte value) =>
+        RecordStrength(tick, 0, action, value);
+
+    /// <summary>Records one action strength change for one input slot.</summary>
+    public void RecordStrength(int tick, int player, string action, byte value)
+    {
+        if (tick < 1)
+            throw new ArgumentOutOfRangeException(nameof(tick), "recorded tick must be >= 1");
+        if (player < 0 || player >= InputState.MaxPlayers)
+            throw new ArgumentOutOfRangeException(nameof(player), $"player slot must be in 0..{InputState.MaxPlayers - 1}");
+        if (string.IsNullOrWhiteSpace(action))
+            throw new ArgumentException("action name is required", nameof(action));
+
+        Script.StrengthEvents.Add(new InputStrengthEvent { Tick = tick, Action = action, Value = value, Player = player });
+    }
+
     /// <summary>Records one touch point change (press/motion/lift) for the given tick.</summary>
     public void RecordTouch(int tick, int id, int x, int y, byte pressure, bool down)
     {

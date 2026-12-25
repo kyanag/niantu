@@ -88,6 +88,7 @@ internal static class Program
             ("games: registry, deterministic runs and the sokoban solve", GameCatalogAndGames),
             ("games: sokoban steps one grid per press with slow auto-repeat", SokobanStepping),
             ("input: player slots, snapshot v2 and the replay player key", PlayerSlots),
+            ("input: action strength rides the analog pipeline", ActionStrength),
             ("input: rumble commands queue, drain and never touch state", RumbleCommands),
             ("registry: explicit games register and resolve", GameRegistryRegistration),
             ("registry: explicit games outrank built-ins", GameRegistryPriority),
@@ -854,7 +855,7 @@ internal static class Program
             keys.Add(property.Name);
         AssertEqual(
             "game,seed,startTick,startSnapshot,finalTick,stoppedBy,finalHash,systems," +
-            "inputs,pointerInputs,analogInputs,touchInputs,checkpoints",
+            "inputs,pointerInputs,analogInputs,touchInputs,strengthInputs,checkpoints",
             string.Join(",", keys),
             "replay envelope keys and order");
 
@@ -3379,7 +3380,7 @@ internal static class Program
         AssertEqual(1, plain.ExportSnapshot().Version, "single-player snapshots stay v1");
         Assert(!plainJson.Contains("Players"), "v1 JSON omits the Players block");
         AssertThrows<InvalidDataException>(
-            () => SnapshotSerializer.FromJson(plainJson.Replace("\"Version\":1", "\"Version\":3")),
+            () => SnapshotSerializer.FromJson(plainJson.Replace("\"Version\":1", "\"Version\":4")),
             "unknown snapshot version fails fast");
 
         // Replay scripts carry the optional player key and omit it for slot 0.
@@ -3412,6 +3413,88 @@ internal static class Program
             ctx.Rumble(1, 0.5f, 1f, 120);
             ctx.StopRumble(2);
         }
+    }
+
+    private static void ActionStrength()
+    {
+        // Held default is full strength; explicit values are analog magnitude.
+        var state = new InputState();
+        state.Set(0, "move.right", true);
+        AssertEqual((byte)255, state.GetStrength("move.right"), "digital hold is full strength");
+        AssertEqual((byte)0, state.GetStrength("move.left"), "up action has no strength");
+        state.SetStrength(0, "move.right", 153);
+        AssertEqual((byte)153, state.GetStrength("move.right"), "explicit analog strength");
+        AssertEqual((byte)153, state.GetStrength(0, "move.right"), "per-slot strength");
+        state.Set(2, "move.right", true);
+        state.SetStrength(2, "move.right", 64);
+        AssertEqual((byte)153, state.GetStrength("move.right"), "union read takes the strongest slot");
+        state.Set(0, "move.right", false);
+        AssertEqual((byte)64, state.GetStrength("move.right"), "releasing one slot leaves the other's strength");
+        state.Set(2, "move.right", false);
+        AssertEqual((byte)0, state.GetStrength("move.right"), "release clears strength");
+        state.Set(2, "move.right", true);
+        AssertEqual((byte)255, state.GetStrength(2, "move.right"), "re-press without an event is full again");
+
+        // Source: axis magnitude drives strength, digital sources snap to full.
+        var map = new ActionMap();
+        map.BindAxis("leftx", "move.left", "move.right");
+        map.BindButton("fire", "move.right");
+        var source = new ActionInputSource();
+        AssertEqual(1, source.UpdateGamepadAxis(map, "leftx", 0.6f, player: 1).Count, "axis press at threshold");
+        var atPress = source.TakeStrengthChanges();
+        AssertEqual(1, atPress.Count, "press strength follows the axis magnitude");
+        AssertEqual("move.right", atPress[0].Action, "strength action");
+        Assert(atPress[0].Value is > 140 and < 165, "strength is ~0.6 * 255");
+        source.UpdateGamepadAxis(map, "leftx", 0.9f, player: 1);
+        var onMove = source.TakeStrengthChanges();
+        AssertEqual(1, onMove.Count, "magnitude change emits strength without a transition");
+        Assert(onMove[0].Value is > 220, "strength is ~0.9 * 255");
+        source.UpdateGamepadButton(map, "fire", true, player: 1);
+        var snap = source.TakeStrengthChanges();
+        AssertEqual(1, snap.Count, "digital source snaps the strength to full");
+        AssertEqual((byte)255, snap[0].Value, "full strength event");
+        source.UpdateGamepadButton(map, "fire", false, player: 1);
+        var snapBack = source.TakeStrengthChanges();
+        AssertEqual(1, snapBack.Count, "releasing the digital source returns to the axis magnitude");
+        Assert(snapBack[0].Value is > 220, "back to the axis magnitude");
+        AssertEqual(1, source.UpdateGamepadAxis(map, "leftx", 0.2f, player: 1).Count, "axis release below the threshold");
+        AssertEqual(0, source.TakeStrengthChanges().Count, "release emits no strength (cleared with the hold)");
+
+        // Strength state round-trips through snapshot v3 and the replay key.
+        var game = GameCatalog.Find("niantu.games.sokoban");
+        var world = game.CreateWorld();
+        game.Populate(world);
+        var script = new InputScript();
+        script.Events.Add(new InputEvent { Tick = 1, Action = "move.right", Down = true, Player = 2 });
+        script.StrengthEvents.Add(new InputStrengthEvent { Tick = 1, Action = "move.right", Value = 153, Player = 2 });
+        var session = new HeadlessSession(world, game.CreateSchedule(), script, startTick: 0, seed: 0);
+        session.Run(new RunOptions { UntilTick = 3 });
+        var snapshot = session.ExportSnapshot();
+        AssertEqual(3, snapshot.Version, "strength state marks the snapshot v3");
+        AssertEqual((byte)153, snapshot.Players[0].Strengths["move.right"], "strength recorded per slot");
+        var json = SnapshotSerializer.ToJson(snapshot);
+        Assert(json.Contains("\"Strengths\""), "v3 JSON carries the strengths block");
+        var restored = SnapshotSerializer.FromJson(json);
+        AssertEqual(json, SnapshotSerializer.ToJson(restored), "v3 snapshot round-trips byte-stable");
+        var world2 = game.CreateWorld();
+        game.Populate(world2);
+        var resumed = HeadlessSession.FromSnapshot(world2, game.CreateSchedule(), restored);
+        AssertEqual(json, SnapshotSerializer.ToJson(resumed.ExportSnapshot()),
+            "a restored session re-exports the same state");
+
+        var replay = new ReplayFile
+        {
+            Game = game.Id,
+            Seed = 0,
+            StartTick = 0,
+            FinalTick = 3,
+            FinalHash = "0000000000000000",
+            Inputs = { new InputEvent { Tick = 1, Action = "move.right", Down = true, Player = 2 } },
+            StrengthInputs = { new InputStrengthEvent { Tick = 1, Action = "move.right", Value = 153, Player = 2 } }
+        };
+        var parsedReplay = ReplayFile.FromJson(replay.ToJson());
+        AssertEqual((byte)153, parsedReplay.StrengthInputs[0].Value, "strength key round-trips");
+        AssertEqual(2, parsedReplay.StrengthInputs[0].Player, "strength player round-trips");
     }
 
     private static void RumbleCommands()

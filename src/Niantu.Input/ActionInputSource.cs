@@ -23,8 +23,11 @@ public sealed class ActionInputSource : IInputSource
     private readonly Dictionary<int, (int X, int Y)> _touches = new();
     private readonly Dictionary<int, (int X, int Y)> _touchOrigins = new();
     private readonly Dictionary<int, Dictionary<string, byte>> _analogValues = new();
+    private readonly Dictionary<int, Dictionary<string, float>> _axisValues = new();
+    private readonly Dictionary<int, Dictionary<string, byte>> _emittedStrength = new();
     private readonly List<string> _pendingPulses = new();
     private readonly List<AnalogChange> _pendingAnalogs = new();
+    private readonly List<StrengthChange> _pendingStrengths = new();
 
     private static HashSet<string> SlotSet(Dictionary<int, HashSet<string>> map, int player)
     {
@@ -146,6 +149,9 @@ public sealed class ActionInputSource : IInputSource
     {
         if (!_analogValues.TryGetValue(player, out var values))
             _analogValues[player] = values = new Dictionary<string, byte>(StringComparer.Ordinal);
+        if (!_axisValues.TryGetValue(player, out var axisValues))
+            _axisValues[player] = axisValues = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);
+        axisValues[axis] = value;
         foreach (var analog in map.Analogs)
         {
             if (!string.Equals(analog.Axis, axis, StringComparison.OrdinalIgnoreCase)) continue;
@@ -180,6 +186,11 @@ public sealed class ActionInputSource : IInputSource
 
         ApplyDirection(axis + "-", axisBinding.NegativeAction, positive: false);
         ApplyDirection(axis + "+", axisBinding.PositiveAction, positive: true);
+
+        // Magnitude changes while held alter action strength without a
+        // transition (half-pushed stick = half speed).
+        UpdateStrength(map, player, axisBinding.NegativeAction);
+        UpdateStrength(map, player, axisBinding.PositiveAction);
 
         return (IReadOnlyList<InputTransition>?)transitions ?? Array.Empty<InputTransition>();
     }
@@ -274,6 +285,14 @@ public sealed class ActionInputSource : IInputSource
         return changes;
     }
 
+    /// <summary>Strength changes queued since the last drain.</summary>
+    public IReadOnlyList<StrengthChange> TakeStrengthChanges()
+    {
+        var changes = _pendingStrengths.ToArray();
+        _pendingStrengths.Clear();
+        return changes;
+    }
+
     private static string? SwipeDirection(int dx, int dy)
     {
         var ax = Math.Abs(dx);
@@ -346,10 +365,19 @@ public sealed class ActionInputSource : IInputSource
         if (!_heldByPlayer.TryGetValue(player, out var held))
             _heldByPlayer[player] = held = new Dictionary<string, bool>(StringComparer.Ordinal);
         var was = held.TryGetValue(action, out var slotHeld) && slotHeld;
-        if (was == down) return null;
+        if (was == down)
+        {
+            // No transition, but an analog magnitude may have moved.
+            if (down) UpdateStrength(map, player, action);
+            return null;
+        }
 
         if (down) held[action] = true;
-        else held.Remove(action);
+        else
+        {
+            held.Remove(action);
+            if (_emittedStrength.TryGetValue(player, out var emitted)) emitted.Remove(action);
+        }
 
         // The merged view (SampleActions) is the union across slots.
         var merged = false;
@@ -360,10 +388,23 @@ public sealed class ActionInputSource : IInputSource
         if (merged) _held[action] = true;
         else _held.Remove(action);
 
+        if (down) UpdateStrength(map, player, action);
         return new InputTransition(action, down, player);
     }
 
     private bool IsDown(ActionMap map, int player, string action)
+    {
+        if (HasDigitalSource(map, player, action)) return true;
+        if (_heldAxisDirections.TryGetValue(player, out var directions))
+        {
+            foreach (var direction in directions)
+                if (map.AxisDirectionAction(direction) == action) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Full-strength (digital) sources of the action on its slot.</summary>
+    private bool HasDigitalSource(ActionMap map, int player, string action)
     {
         if (player == 0)
         {
@@ -371,6 +412,8 @@ public sealed class ActionInputSource : IInputSource
                 if (pair.Value == action && _pressedKeys.Contains(pair.Key)) return true;
             foreach (var pair in map.MouseButtons)
                 if (pair.Value == action && _pressedMouseButtons.Contains(pair.Key)) return true;
+            foreach (var chord in map.Chords)
+                if (chord.Action == action && ChordHeld(chord)) return true;
             if (_heldTouches.Contains(action)) return true;
         }
         if (_pressedButtons.TryGetValue(player, out var buttons))
@@ -378,19 +421,53 @@ public sealed class ActionInputSource : IInputSource
             foreach (var pair in map.Buttons)
                 if (pair.Value == action && buttons.Contains(pair.Key)) return true;
         }
-        if (player == 0)
+        return false;
+    }
+
+    /// <summary>
+    /// Recomputes one held action's press strength (0..255) for one slot and
+    /// queues a change event when it moves. Digital sources hold 255 (the
+    /// implicit held default, never emitted), axis sources contribute their
+    /// magnitude; on release the value is cleared. Drained with
+    /// <see cref="TakeStrengthChanges"/>.
+    /// </summary>
+    private void UpdateStrength(ActionMap map, int player, string? action)
+    {
+        if (action is null) return;
+        if (!_heldByPlayer.TryGetValue(player, out var held) ||
+            !held.TryGetValue(action, out var down) || !down)
         {
-            foreach (var chord in map.Chords)
-            {
-                if (chord.Action == action && ChordHeld(chord)) return true;
-            }
+            if (_emittedStrength.TryGetValue(player, out var stale)) stale.Remove(action);
+            return;
         }
-        if (_heldAxisDirections.TryGetValue(player, out var directions))
+
+        byte strength = HasDigitalSource(map, player, action) ? (byte)255 : (byte)0;
+        if (strength < 255 &&
+            _heldAxisDirections.TryGetValue(player, out var directions) &&
+            _axisValues.TryGetValue(player, out var axisValues))
         {
             foreach (var direction in directions)
-                if (map.AxisDirectionAction(direction) == action) return true;
+            {
+                if (map.AxisDirectionAction(direction) != action) continue;
+                if (!axisValues.TryGetValue(direction[..^1], out var value)) continue;
+                var quantized = (byte)Math.Clamp((int)(MathF.Abs(value) * 255f + 0.5f), 0, 255);
+                if (quantized > strength) strength = quantized;
+            }
         }
-        return false;
+
+        if (!_emittedStrength.TryGetValue(player, out var emitted))
+            _emittedStrength[player] = emitted = new Dictionary<string, byte>(StringComparer.Ordinal);
+        if (emitted.TryGetValue(action, out var previous))
+        {
+            if (previous == strength) return;
+        }
+        else if (strength == 255)
+        {
+            // 255 is the implicit held default; emit only real deviations.
+            return;
+        }
+        emitted[action] = strength;
+        _pendingStrengths.Add(new StrengthChange(action, strength, player));
     }
 
     private bool ChordHeld(ActionMap.ChordBinding chord)
@@ -415,8 +492,11 @@ public sealed class ActionInputSource : IInputSource
         _touches.Clear();
         _touchOrigins.Clear();
         _analogValues.Clear();
+        _axisValues.Clear();
+        _emittedStrength.Clear();
         _pendingPulses.Clear();
         _pendingAnalogs.Clear();
+        _pendingStrengths.Clear();
         _lastClickMs.Clear();
         _pointerX = 0;
         _pointerY = 0;
@@ -427,3 +507,10 @@ public sealed class ActionInputSource : IInputSource
 /// <summary>One quantized analog channel change (0..255) for one input slot
 /// (0 = shared, 1..7 = gamepads; 0 keeps single-player streams unchanged).</summary>
 public readonly record struct AnalogChange(string Channel, byte Value, int Player = 0);
+
+/// <summary>
+/// One action strength change (0..255) for one input slot: an analog-driven
+/// action's press magnitude while held (half-pushed stick = half strength).
+/// Digital sources hold full strength and need no events.
+/// </summary>
+public readonly record struct StrengthChange(string Action, byte Value, int Player = 0);

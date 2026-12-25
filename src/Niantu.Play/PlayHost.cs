@@ -412,6 +412,12 @@ public static class PlayHost
                 if (transition.Down && transition.Player != 0)
                     platform.Haptics.Rumble(transition.Player, 0.4f, 0.8f, 120);
             }
+
+            foreach (var strength in frame.StrengthChanges)
+            {
+                var slot = strength.Player == 0 ? "" : $"p{strength.Player}:";
+                Console.WriteLine($"{DateTime.Now:HH:mm:ss.fff}  {slot}STRENGTH   {strength.Action} = {strength.Value}");
+            }
             foreach (var swipe in frame.SwipePulses)
             {
                 pulse = swipe;
@@ -518,6 +524,8 @@ public static class PlayHost
             }
             foreach (var change in frame.AnalogChanges)
                 recorder.RecordAnalog(session.Tick + 1, change.Player, change.Channel, change.Value);
+            foreach (var strength in frame.StrengthChanges)
+                recorder.RecordStrength(session.Tick + 1, strength.Player, strength.Action, strength.Value);
 
             var now = stopwatch.Elapsed.TotalSeconds;
             var ticks = turbo ? 1 : clock.Advance(now - lastSeconds);

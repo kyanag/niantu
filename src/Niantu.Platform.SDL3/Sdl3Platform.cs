@@ -32,7 +32,8 @@ public sealed class FrameInput
         PointerSample? pointer = null,
         IReadOnlyList<string>? swipePulses = null,
         IReadOnlyList<AnalogChange>? analogChanges = null,
-        IReadOnlyList<TouchChange>? touchChanges = null)
+        IReadOnlyList<TouchChange>? touchChanges = null,
+        IReadOnlyList<StrengthChange>? strengthChanges = null)
     {
         QuitRequested = quitRequested;
         Transitions = transitions;
@@ -40,6 +41,7 @@ public sealed class FrameInput
         SwipePulses = swipePulses ?? Array.Empty<string>();
         AnalogChanges = analogChanges ?? Array.Empty<AnalogChange>();
         TouchChanges = touchChanges ?? Array.Empty<TouchChange>();
+        StrengthChanges = strengthChanges ?? Array.Empty<StrengthChange>();
     }
 
     public bool QuitRequested { get; }
@@ -51,6 +53,7 @@ public sealed class FrameInput
     public IReadOnlyList<AnalogChange> AnalogChanges { get; }
     /// <summary>Touch point changes this pump (finger and pen, with pressure).</summary>
     public IReadOnlyList<TouchChange> TouchChanges { get; }
+    public IReadOnlyList<StrengthChange> StrengthChanges { get; }
 }
 
 public sealed class Sdl3PlatformOptions
@@ -386,7 +389,8 @@ public sealed unsafe class Sdl3Platform : IPlatform, IHaptics, IDisposable
             pointer,
             _input.TakeSwipePulses(),
             _input.TakeAnalogChanges(),
-            touchChanges);
+            touchChanges,
+            _input.TakeStrengthChanges());
     }
 
     private readonly Dictionary<int, byte> _penPressure = new();

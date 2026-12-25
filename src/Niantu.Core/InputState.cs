@@ -32,6 +32,9 @@ public sealed class InputState
     private readonly Dictionary<string, byte> _analogs = new(StringComparer.Ordinal);
     private readonly Dictionary<int, Dictionary<string, byte>> _analogsByPlayer = new();
 
+    /// <summary>Explicit press strengths per slot (analog-driven actions).</summary>
+    private readonly Dictionary<int, Dictionary<string, byte>> _strengths = new();
+
     private static void ValidatePlayer(int player)
     {
         if ((uint)player >= MaxPlayers)
@@ -108,6 +111,7 @@ public sealed class InputState
         else
         {
             if (held.Remove(action)) Slot(_released, player).Add(action);
+            if (_strengths.TryGetValue(player, out var strengths)) strengths.Remove(action);
         }
     }
 
@@ -145,6 +149,8 @@ public sealed class InputState
             foreach (var pair in _held)
                 if (pair.Value.Count > 0) slots.Add(pair.Key);
             foreach (var pair in _analogsByPlayer)
+                if (pair.Value.Count > 0) slots.Add(pair.Key);
+            foreach (var pair in _strengths)
                 if (pair.Value.Count > 0) slots.Add(pair.Key);
             return slots.ToArray();
         }
@@ -203,6 +209,67 @@ public sealed class InputState
             _analogsByPlayer[player] = channels = new Dictionary<string, byte>(StringComparer.Ordinal);
         channels[channel] = value;
         _analogs[channel] = value;
+    }
+
+    /// <summary>
+    /// Press strength of the action (0..255): 0 when up, 255 when held at
+    /// full force (digital sources), or the analog magnitude when an axis
+    /// drives the action (half-pushed stick = half strength). Union read:
+    /// the strongest slot wins.
+    /// </summary>
+    public byte GetStrength(string action)
+    {
+        byte strength = 0;
+        foreach (var pair in _held)
+        {
+            if (pair.Value.Contains(action))
+            {
+                var value = GetStrength(pair.Key, action);
+                if (value > strength) strength = value;
+            }
+        }
+        return strength;
+    }
+
+    /// <summary>Per-slot press strength (see <see cref="GetStrength(string)"/>).</summary>
+    public byte GetStrength(int player, string action)
+    {
+        if (!IsDown(player, action)) return 0;
+        return _strengths.TryGetValue(player, out var strengths) &&
+               strengths.TryGetValue(action, out var value)
+            ? value
+            : (byte)255;
+    }
+
+    /// <summary>Sets an explicit press strength on the shared slot 0.</summary>
+    public void SetStrength(string action, byte value) => SetStrength(0, action, value);
+
+    /// <summary>
+    /// Sets one slot's explicit press strength. The value lives until the
+    /// action releases (a held action without an explicit value reads 255).
+    /// </summary>
+    public void SetStrength(int player, string action, byte value)
+    {
+        if (string.IsNullOrWhiteSpace(action))
+            throw new ArgumentException("action name is required", nameof(action));
+        ValidatePlayer(player);
+        if (!_strengths.TryGetValue(player, out var strengths))
+            _strengths[player] = strengths = new Dictionary<string, byte>(StringComparer.Ordinal);
+        strengths[action] = value;
+    }
+
+    /// <summary>
+    /// Explicit strength values of one slot that differ from the held default
+    /// (255) -- the snapshot's per-player strengths (its writer sorts them).
+    /// </summary>
+    public IReadOnlyDictionary<string, byte> StrengthsOf(int player)
+    {
+        ValidatePlayer(player);
+        var result = new Dictionary<string, byte>(StringComparer.Ordinal);
+        if (!_strengths.TryGetValue(player, out var strengths)) return result;
+        foreach (var pair in strengths)
+            if (pair.Value != 255) result[pair.Key] = pair.Value;
+        return result;
     }
 
     /// <summary>Known analog channels in stable name order (merged view).</summary>
@@ -269,6 +336,7 @@ public sealed class InputState
         _released.Clear();
         _analogs.Clear();
         _analogsByPlayer.Clear();
+        _strengths.Clear();
         _touches.Clear();
         PointerX = 0;
         PointerY = 0;

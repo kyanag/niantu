@@ -21,8 +21,10 @@ public sealed class WorldSnapshot
     public List<TouchSample> Touches { get; set; } = new();
     /// <summary>
     /// Per-player input slot state (local multiplayer). Serialized -- and the
-    /// snapshot marked Version 2 -- only when a gamepad slot beyond the shared
-    /// one holds state; single-player snapshots keep their exact v1 bytes.
+    /// snapshot marked Version 2 (or 3 when strengths are present) -- only
+    /// when a gamepad slot beyond the shared one holds state or any press
+    /// strength is non-default; single-player snapshots keep their exact v1
+    /// bytes.
     /// </summary>
     public List<PlayerInputSnapshot> Players { get; set; } = new();
     public List<int> Generations { get; set; } = new();
@@ -30,12 +32,17 @@ public sealed class WorldSnapshot
     public List<ResourceSnapshot> Resources { get; set; } = new();
 }
 
-/// <summary>One input slot's held actions and analog channels (snapshot Version 2).</summary>
+/// <summary>
+/// One input slot's held actions, analog channels and strengths (snapshot
+/// Version 2 / 3).
+/// </summary>
 public sealed class PlayerInputSnapshot
 {
     public int P { get; set; }
     public List<string> Held { get; set; } = new();
     public Dictionary<string, byte> Analogs { get; set; } = new(StringComparer.Ordinal);
+    /// <summary>Press strengths differing from the held default (Version 3).</summary>
+    public Dictionary<string, byte> Strengths { get; set; } = new(StringComparer.Ordinal);
 }
 
 public sealed class EntitySnapshot
@@ -143,6 +150,14 @@ public static class SnapshotSerializer
                             writer.WriteNumber(pair.Key, pair.Value);
                         writer.WriteEndObject();
                     }
+                    if (player.Strengths.Count > 0)
+                    {
+                        writer.WritePropertyName("Strengths");
+                        writer.WriteStartObject();
+                        foreach (var pair in player.Strengths.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+                            writer.WriteNumber(pair.Key, pair.Value);
+                        writer.WriteEndObject();
+                    }
                     writer.WriteEndObject();
                 }
                 writer.WriteEndArray();
@@ -203,11 +218,12 @@ public static class SnapshotSerializer
 
             var snapshot = new WorldSnapshot();
             if (root.TryGetProperty("Version", out var version)) snapshot.Version = version.GetInt32();
-            // Version gate (compatibility.md §2): this reader handles v1 and v2
-            // (v2 = per-player input slots) and fails fast on anything newer.
-            if (snapshot.Version is < 1 or > 2)
+            // Version gate (compatibility.md §2): this reader handles v1, v2
+            // (per-player input slots) and v3 (press strengths) and fails fast
+            // on anything newer.
+            if (snapshot.Version is < 1 or > 3)
                 throw new InvalidDataException(
-                    $"snapshot Version {snapshot.Version} is not supported (this reader handles 1 and 2)");
+                    $"snapshot Version {snapshot.Version} is not supported (this reader handles 1, 2 and 3)");
             if (root.TryGetProperty("Tick", out var tick)) snapshot.Tick = tick.GetInt32();
             if (root.TryGetProperty("RngState", out var rngState)) snapshot.RngState = rngState.GetUInt64();
 
@@ -256,6 +272,12 @@ public static class SnapshotSerializer
                     {
                         foreach (var pair in playerAnalogs.EnumerateObject())
                             item.Analogs[pair.Name] = pair.Value.GetByte();
+                    }
+                    if (player.TryGetProperty("Strengths", out var playerStrengths) &&
+                        playerStrengths.ValueKind == JsonValueKind.Object)
+                    {
+                        foreach (var pair in playerStrengths.EnumerateObject())
+                            item.Strengths[pair.Name] = pair.Value.GetByte();
                     }
                     snapshot.Players.Add(item);
                 }
