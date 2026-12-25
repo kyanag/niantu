@@ -15,7 +15,7 @@
   **不入哈希**——渲染零入哈希是合同的一部分。
 - 哈希算法是合同的一部分：换算法 = 破坏性变更（所有冻结哈希基线同时失效，必须显式版本化）。
 
-## 2. 快照格式 v1（`WorldSnapshot` 规范化 JSON）
+## 2. 快照格式（`WorldSnapshot` 规范化 JSON，v1 / v2）
 
 信封键序**固定**（顺序即合同，逐字节冻结于 `CanonicalFormatFrozen` 守门测试）：
 
@@ -26,13 +26,20 @@
  "Resources":[{"Name":"score","Value":3}]}
 ```
 
-- `Version` 恒为 **1**（`Snapshot.Version`）。
+- `Version` = **1**；当 `Players`（玩家槽输入状态）出现时为 **2**。
+- 输入**条件字段**按键序插在 `HeldActions` 与 `Generations` 之间：`Pointer`、`Analogs`、
+  `Touches`、`Players`——**非默认才写**（指针在原点且无按压/无模拟量/无触点/无玩家槽状态时
+  整键省略），所以不碰这些通道的快照**逐字节不变**（对 v1/v2 同一规则）。
+- `Players[]` = `{"P":槽号,"Held":[...],"Analogs":{...}}`，按 `P` 升序、`Held` 按字典序。
+  仅当槽 ≥ 1 有输入状态时写出（此时 `Version`=2），且**含槽 0 的完整逐槽状态**——
+  同一动作被多槽并持也能精确重建。`HeldActions` 仍是全槽并集。
 - 实体 = `{Id, Generation, Components}`；组件按**名字**成键，值是该组件的规范化 JSON，
   组件字段序 = 类型声明序；`Generations` 与实体 `Generation` 一一对应。
 - `HeldActions` 按字典序；`Resources` 按名字排序。
 
 **演进规则**：键名、键序、字段序属于合同。新增/改名必须递增 `Version` 并保留 v1 读取路径
-（或提供迁移器）；读取方遇到 `Version > 1` 应当 fail fast（v2 引入时随附版本门）。
+（或提供迁移器）。**版本门已随 v2 落地（2026-12-25）**：读取方接受 `Version` 1|2、其余
+fail fast（`SnapshotSerializer.FromJson`）；v1 读取路径 = 无 `Players` 时全输入归共享槽 0。
 
 **资源值是增量面**：`Resources[].Value` 的规范 JSON 由各资源自己的 codec 定义（如
 `TilemapData` / `TilemapLayers`）。新增资源 codec 是**增量**（新资源名 + 新值形状，不改 v1
@@ -55,6 +62,9 @@
 | `systems` | 显式系统清单（空 = 游戏默认调度） |
 | `inputs` / `pointerInputs` / `analogInputs` / `touchInputs` | 输入脚本四通道 |
 | `checkpoints` | `[{tick, hash, snapshot}]`，逐点验哈希（可空） |
+
+输入事件（`inputs` / `analogInputs` 的元素）带**可缺省** `player` 键（0 = 共享键鼠触槽，
+省略不落字节——单人回放逐字节不变；1..7 = 手柄玩家槽，2026-12-25 起）。
 
 **演进规则**：键名与语义属于合同；新增键必须可缺省（旧回放仍能读），改名/删除 = 版本变更。
 

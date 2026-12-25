@@ -58,4 +58,22 @@
 
 ## 4. 实施记录
 
-（各片完成后填写。）
+- **2026-12-25 切片 1–3**（`405ff10`）：`InputState.Released` 松开边沿；鼠标右/中/X1/X2 键
+  → 动作绑定（默认右→`pointer.right`、中→`pointer.middle`，左键保留指针通道语义）；
+  滚轮四向 → 一 tick 动作脉冲（默认 `wheel.up/down/left/right`，复用滑动脉冲管线，
+  回放零格式变化）。
+- **切片 4**（`bd419da`）：玩家槽——槽 0 共享键鼠触笔、手柄按插入取 1..7 最低空槽；
+  `InputState` 逐槽状态 + 无参并集读法；`InputTransition`/`AnalogChange`/回放事件带
+  `player`（可缺省、`WhenWritingDefault` 不落字节）；快照条件字段 `Players` + `Version` 2
+  + 版本门（接受 1|2、其余 fail fast）。双手柄 / 快照 v2 往返 / 版本门 / 回放 `player`
+  键测试全绿，冻结锚点与行为基线零改动。
+- **切片 5**（`15be038`）：震动——`TickContext.Rumble`（`Rumble(player, low, high, ms)`，
+  -1 = 全体；另有省参重载）+ `StopRumble` 瞬态命令、`IHaptics` 端口（`NullHaptics` 留
+  踪迹、SDL3 过 `SDL_RumbleGamepad` 真手柄）、PlayHost 逐 tick 排水、`--input-check`
+  按手柄键震一下（真机判据）。“震动不碰状态”有测试钉住。
+- **切片 6**（本笔）：文档收口（compatibility §2 快照 v1/v2 + 版本门兑现、§3 回放
+  `player` 键；design §9-21；device-checklist §1 修“左/右键”文案并补滚轮/震动/多手柄
+  判据行）、包版本 0.3.0 → 0.4.0。全量 89/89、eval 基线 33/36（3 红 = 故意留 bug 的
+  修复题）。**A 档全程零行为基线重冻结**。
+
+B 档（双击/组合键/鼠标捕获/动作强度/文本输入/echo）待做，做完在本节续记。

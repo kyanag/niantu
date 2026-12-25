@@ -748,6 +748,16 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
     `sokoban-solve` `105393cbb96c4be3` → `eb7db06929694c96`——12 步标准解的 moves=12 / solved=1
     逐项不变（走法时序不变），仅快照新增 `stepCooldown` 资源；题库答案键零改动。包版本
     0.2.0 → **0.3.0**（`InputState.Pressed` 增量面）。
+21. **输入层 A 档补齐（Godot 基准对表，2026-12-25）**：`Released` 松开边沿（与 `Pressed`
+    成对）；鼠标右/中/X1/X2 键动作绑定（默认右→`pointer.right`、中→`pointer.middle`；
+    左键仍驱动指针通道）；滚轮四向一 tick 动作脉冲（默认 `wheel.up/down/left/right`，
+    复用滑动脉冲管线）；手柄震动（`TickContext.Rumble` 瞬态命令 + `IHaptics` 端口，
+    照音频队列模式）；**玩家槽**（槽 0 = 共享键鼠触笔，手柄按插入取 1..7 最低空槽；
+    无参读法 = 全槽并集，单人行为逐字节不变，本地多人可分辨）。格式演进均走合同的增量
+    路径：回放事件新增**可缺省** `player` 键（`WhenWritingDefault`，单人回放字节不变）；
+    快照新增条件字段 `Players` 并随附**版本门**（`Version` 1|2、其余 fail fast；无玩家槽
+    状态时逐字节保持 v1）。**零行为基线重冻结**（输入状态不进哈希）。包版本 0.3.0 →
+    **0.4.0**。差距全景与 B/C 档见 [input-gaps-plan.md](input-gaps-plan.md)。
 19. **平台支持面 = Windows / Linux；macOS 不支持、无支持计划**（2026-12-24，明示判决）：
     CI 矩阵、分发 RID、承诺面**均不含 macOS**，后续路线也不排 macOS——不等容量、不等条件，
     就是不做。2026-12-22 首跑曾在 macOS arm64 实测冻结哈希逐位一致，该数据降级为历史记录，

@@ -10,7 +10,9 @@
     <!-- Every package ships one unified version (docs/migration-plan.md §7):
          0.1.0 boots the pack/restore loop; 1.0.0 locks the surface later.
          0.2.0 = engine gaps ④⑤ additive surface (docs/engine-gaps-plan.md).
-         0.3.0 = InputState.Pressed press-edge API (docs/design.md §9-20). -->
-    <Version>0.3.0</Version>
+         0.3.0 = InputState.Pressed press-edge API (docs/design.md §9-20).
+         0.4.0 = input layer A-tier: Released edge, mouse buttons, wheel,
+                 gamepad rumble, player slots (docs/input-gaps-plan.md). -->
+    <Version>0.4.0</Version>
   </PropertyGroup>
 </Project>
