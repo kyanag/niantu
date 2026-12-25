@@ -27,6 +27,7 @@ public sealed class InputState
     private readonly Dictionary<int, HashSet<string>> _held = new();
     private readonly Dictionary<int, HashSet<string>> _pressed = new();
     private readonly Dictionary<int, HashSet<string>> _released = new();
+    private readonly Dictionary<int, HashSet<string>> _echoed = new();
 
     /// <summary>Merged analog channels (last writer wins): the no-argument read.</summary>
     private readonly Dictionary<string, byte> _analogs = new(StringComparer.Ordinal);
@@ -94,6 +95,32 @@ public sealed class InputState
     /// <summary>Per-slot release edge (see <see cref="Released(string)"/>).</summary>
     public bool Released(int player, string action) => Slot(_released, player).Contains(action);
 
+    /// <summary>
+    /// True on the tick a key-repeat (echo) lands for a held action in any
+    /// slot: hold-to-repeat UIs (menus, scroll lists) step on echoes instead
+    /// of counting presses. Clears with the press/release edges each tick.
+    /// </summary>
+    public bool Echoed(string action)
+    {
+        foreach (var pair in _echoed)
+            if (pair.Value.Contains(action)) return true;
+        return false;
+    }
+
+    /// <summary>Per-slot echo edge (see <see cref="Echoed(string)"/>).</summary>
+    public bool Echoed(int player, string action) => Slot(_echoed, player).Contains(action);
+
+    /// <summary>
+    /// Marks one echo edge (the input stream calls this for key-repeat
+    /// events). Only a held action echoes; a repeat after release is ignored.
+    /// </summary>
+    public void MarkEcho(int player, string action)
+    {
+        if (string.IsNullOrWhiteSpace(action))
+            throw new ArgumentException("action name is required", nameof(action));
+        if (Slot(_held, player).Contains(action)) Slot(_echoed, player).Add(action);
+    }
+
     /// <summary>Applies one action transition to the shared slot 0.</summary>
     public void Set(string action, bool down) => Set(0, action, down);
 
@@ -120,6 +147,10 @@ public sealed class InputState
     {
         foreach (var pair in _pressed) pair.Value.Clear();
         foreach (var pair in _released) pair.Value.Clear();
+        foreach (var pair in _echoed) pair.Value.Clear();
+        RelativeDx = 0;
+        RelativeDy = 0;
+        TextEntered = string.Empty;
     }
 
     /// <summary>Union of held actions across all slots, in stable name order.</summary>
@@ -166,6 +197,36 @@ public sealed class InputState
         PointerX = x;
         PointerY = y;
         PointerDown = down;
+    }
+
+    /// <summary>
+    /// Mouse motion delta for this tick in logical pixels (mouse-look and
+    /// drag-to-look input). Accumulates over the tick's motion events and
+    /// clears at the next <see cref="BeginTick"/>: transient like the edges,
+    /// never in the snapshot.
+    /// </summary>
+    public int RelativeDx { get; private set; }
+
+    /// <summary>Vertical companion of <see cref="RelativeDx"/>.</summary>
+    public int RelativeDy { get; private set; }
+
+    public void AddRelative(int dx, int dy)
+    {
+        RelativeDx += dx;
+        RelativeDy += dy;
+    }
+
+    /// <summary>
+    /// Text typed this tick (IME composition commits included), for name and
+    /// chat entry. Composes over the tick's text events and clears at the
+    /// next <see cref="BeginTick"/>: transient like the edges.
+    /// </summary>
+    public string TextEntered { get; private set; } = string.Empty;
+
+    public void AppendText(string text)
+    {
+        if (string.IsNullOrEmpty(text)) return;
+        TextEntered += text;
     }
 
     /// <summary>Merged analog channel value (0..255), 0 when unknown.</summary>

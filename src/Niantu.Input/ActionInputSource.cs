@@ -50,9 +50,11 @@ public sealed class ActionInputSource : IInputSource
     /// empty list when nothing changed (unbound key, or a second key of an
     /// action that is already held). A key change can flip chord actions too
     /// (the key may be one of their modifiers), so every affected action is
-    /// re-evaluated in stable action order.
+    /// re-evaluated in stable action order. An <paramref name="echo"/> repeat
+    /// changes no state: it only lands the per-tick echo edge on the held
+    /// actions.
     /// </summary>
-    public IReadOnlyList<InputTransition> UpdateKey(ActionMap map, string keyName, bool down)
+    public IReadOnlyList<InputTransition> UpdateKey(ActionMap map, string keyName, bool down, bool echo = false)
     {
         if (down) _pressedKeys.Add(keyName);
         else _pressedKeys.Remove(keyName);
@@ -65,6 +67,13 @@ public sealed class ActionInputSource : IInputSource
         List<InputTransition>? transitions = null;
         foreach (var action in actions)
         {
+            if (echo && down)
+            {
+                if (_heldByPlayer.TryGetValue(0, out var held) &&
+                    held.TryGetValue(action, out var heldNow) && heldNow)
+                    (transitions ??= new List<InputTransition>()).Add(new InputTransition(action, true, 0, Echo: true));
+                continue;
+            }
             var transition = Apply(map, 0, action);
             if (transition is not null) (transitions ??= new List<InputTransition>()).Add(transition.Value);
         }
@@ -293,6 +302,40 @@ public sealed class ActionInputSource : IInputSource
         return changes;
     }
 
+    private float _relativeDx;
+    private float _relativeDy;
+    private readonly System.Text.StringBuilder _text = new();
+
+    /// <summary>
+    /// Accumulates mouse motion in logical pixels (fractional deltas survive
+    /// until the drain rounds them). Drain with <see cref="TakeRelativeDelta"/>.
+    /// </summary>
+    public void MoveRelative(float dx, float dy)
+    {
+        _relativeDx += dx;
+        _relativeDy += dy;
+    }
+
+    /// <summary>Motion delta since the last drain, rounded to logical pixels.</summary>
+    public (int Dx, int Dy) TakeRelativeDelta()
+    {
+        var delta = ((int)MathF.Round(_relativeDx), (int)MathF.Round(_relativeDy));
+        _relativeDx = 0f;
+        _relativeDy = 0f;
+        return delta;
+    }
+
+    /// <summary>Accumulates typed text (drain with <see cref="TakeText"/>).</summary>
+    public void AppendText(string text) => _text.Append(text);
+
+    /// <summary>Text composed since the last drain (then cleared).</summary>
+    public string TakeText()
+    {
+        var text = _text.ToString();
+        _text.Clear();
+        return text;
+    }
+
     private static string? SwipeDirection(int dx, int dy)
     {
         var ax = Math.Abs(dx);
@@ -498,6 +541,9 @@ public sealed class ActionInputSource : IInputSource
         _pendingAnalogs.Clear();
         _pendingStrengths.Clear();
         _lastClickMs.Clear();
+        _relativeDx = 0f;
+        _relativeDy = 0f;
+        _text.Clear();
         _pointerX = 0;
         _pointerY = 0;
         _pointerDown = false;

@@ -89,6 +89,7 @@ internal static class Program
             ("games: sokoban steps one grid per press with slow auto-repeat", SokobanStepping),
             ("input: player slots, snapshot v2 and the replay player key", PlayerSlots),
             ("input: action strength rides the analog pipeline", ActionStrength),
+            ("input: relative motion, text and echo ride the stream", RelativeTextAndEcho),
             ("input: rumble commands queue, drain and never touch state", RumbleCommands),
             ("registry: explicit games register and resolve", GameRegistryRegistration),
             ("registry: explicit games outrank built-ins", GameRegistryPriority),
@@ -855,7 +856,7 @@ internal static class Program
             keys.Add(property.Name);
         AssertEqual(
             "game,seed,startTick,startSnapshot,finalTick,stoppedBy,finalHash,systems," +
-            "inputs,pointerInputs,analogInputs,touchInputs,strengthInputs,checkpoints",
+            "inputs,pointerInputs,analogInputs,touchInputs,strengthInputs,relativeInputs,textInputs,checkpoints",
             string.Join(",", keys),
             "replay envelope keys and order");
 
@@ -3495,6 +3496,79 @@ internal static class Program
         var parsedReplay = ReplayFile.FromJson(replay.ToJson());
         AssertEqual((byte)153, parsedReplay.StrengthInputs[0].Value, "strength key round-trips");
         AssertEqual(2, parsedReplay.StrengthInputs[0].Player, "strength player round-trips");
+    }
+
+    private static void RelativeTextAndEcho()
+    {
+        // Relative deltas and text compose per tick and clear at BeginTick.
+        var state = new InputState();
+        state.AddRelative(12, -3);
+        state.AddRelative(4, 2);
+        AssertEqual(16, state.RelativeDx, "deltas accumulate within the tick");
+        AssertEqual(-1, state.RelativeDy, "deltas can cancel");
+        state.AppendText("ni");
+        state.AppendText("an");
+        AssertEqual("nian", state.TextEntered, "text composes within the tick");
+        state.BeginTick();
+        AssertEqual(0, state.RelativeDx, "BeginTick clears the delta");
+        AssertEqual("", state.TextEntered, "BeginTick clears the text");
+
+        // Echo is a per-tick edge that only fires for held actions.
+        state.Set(0, "ui.down", true);
+        state.MarkEcho(0, "ui.down");
+        Assert(state.Echoed("ui.down") && state.Echoed(0, "ui.down"), "echo edge while held");
+        state.BeginTick();
+        Assert(!state.Echoed("ui.down"), "echo edge clears each tick");
+        state.MarkEcho(0, "ui.down");
+        Assert(state.Echoed("ui.down"), "held action echoes again next tick");
+        state.Set(0, "ui.down", false);
+        state.BeginTick();
+        state.MarkEcho(0, "ui.down");
+        Assert(!state.Echoed("ui.down"), "no echo for a released action");
+
+        // Script application carries all three channels (and echo events
+        // leave the held state untouched).
+        var script = new InputScript();
+        script.RelativeEvents.Add(new InputRelativeEvent { Tick = 1, Dx = 5, Dy = -2 });
+        script.TextEvents.Add(new InputTextEvent { Tick = 1, Text = "hi" });
+        script.Events.Add(new InputEvent { Tick = 1, Action = "ui.down", Down = true });
+        script.Events.Add(new InputEvent { Tick = 2, Action = "ui.down", Down = true, Echo = true });
+        var input = new InputState();
+        input.BeginTick();
+        script.Apply(input, 1);
+        AssertEqual(5, input.RelativeDx, "script applies relative deltas");
+        AssertEqual("hi", input.TextEntered, "script applies text");
+        input.BeginTick();
+        script.Apply(input, 2);
+        Assert(input.Echoed("ui.down"), "script applies echo edges");
+        Assert(input.IsDown("ui.down"), "echo does not change held state");
+
+        // The replay keys round-trip; a plain script keeps its bytes.
+        var replay = new ReplayFile
+        {
+            Game = "g",
+            Seed = 1,
+            StartTick = 0,
+            FinalTick = 2,
+            FinalHash = "0000000000000000",
+            Inputs = { new InputEvent { Tick = 2, Action = "ui.down", Down = true, Echo = true } },
+            RelativeInputs = { new InputRelativeEvent { Tick = 1, Dx = 5, Dy = -2 } },
+            TextInputs = { new InputTextEvent { Tick = 1, Text = "hi" } }
+        };
+        var parsed = ReplayFile.FromJson(replay.ToJson());
+        Assert(parsed.Inputs[0].Echo, "echo key round-trips");
+        AssertEqual(5, parsed.RelativeInputs[0].Dx, "relative key round-trips");
+        AssertEqual("hi", parsed.TextInputs[0].Text, "text key round-trips");
+        var plain = new ReplayFile
+        {
+            Game = "g",
+            Seed = 1,
+            StartTick = 0,
+            FinalTick = 2,
+            FinalHash = "0000000000000000",
+            Inputs = { new InputEvent { Tick = 1, Action = "ui.down", Down = true } }
+        };
+        Assert(!plain.ToJson().Contains("\"echo\""), "non-echo events keep their bytes");
     }
 
     private static void RumbleCommands()

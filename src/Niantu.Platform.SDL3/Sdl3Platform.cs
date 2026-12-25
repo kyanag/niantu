@@ -2,6 +2,7 @@ using Niantu.Abstractions;
 using Niantu.Core;
 using Niantu.Headless;
 using Niantu.Input;
+using System.Runtime.InteropServices;
 using SdlApi = global::SDL.SDL3;
 using SdlAudioDeviceID = global::SDL.SDL_AudioDeviceID;
 using SdlAudioFormat = global::SDL.SDL_AudioFormat;
@@ -33,7 +34,10 @@ public sealed class FrameInput
         IReadOnlyList<string>? swipePulses = null,
         IReadOnlyList<AnalogChange>? analogChanges = null,
         IReadOnlyList<TouchChange>? touchChanges = null,
-        IReadOnlyList<StrengthChange>? strengthChanges = null)
+        IReadOnlyList<StrengthChange>? strengthChanges = null,
+        int relativeDx = 0,
+        int relativeDy = 0,
+        string? text = null)
     {
         QuitRequested = quitRequested;
         Transitions = transitions;
@@ -42,6 +46,9 @@ public sealed class FrameInput
         AnalogChanges = analogChanges ?? Array.Empty<AnalogChange>();
         TouchChanges = touchChanges ?? Array.Empty<TouchChange>();
         StrengthChanges = strengthChanges ?? Array.Empty<StrengthChange>();
+        RelativeDx = relativeDx;
+        RelativeDy = relativeDy;
+        Text = text ?? string.Empty;
     }
 
     public bool QuitRequested { get; }
@@ -54,6 +61,11 @@ public sealed class FrameInput
     /// <summary>Touch point changes this pump (finger and pen, with pressure).</summary>
     public IReadOnlyList<TouchChange> TouchChanges { get; }
     public IReadOnlyList<StrengthChange> StrengthChanges { get; }
+    /// <summary>Mouse motion delta of the pump, in logical pixels.</summary>
+    public int RelativeDx { get; }
+    public int RelativeDy { get; }
+    /// <summary>Text composed during the pump (IME commits included).</summary>
+    public string Text { get; }
 }
 
 public sealed class Sdl3PlatformOptions
@@ -180,8 +192,6 @@ public sealed unsafe class Sdl3Platform : IPlatform, IHaptics, IDisposable
 
                 case SdlEventType.SDL_EVENT_KEY_DOWN:
                 case SdlEventType.SDL_EVENT_KEY_UP:
-                    if (sdlEvent.key.repeat) break;
-
                     var keyName = SdlApi.SDL_GetScancodeName(sdlEvent.key.scancode);
                     if (string.IsNullOrEmpty(keyName)) break;
 
@@ -191,8 +201,10 @@ public sealed unsafe class Sdl3Platform : IPlatform, IHaptics, IDisposable
                         break;
                     }
 
-                    var transition = _input.UpdateKey(_options.Actions, keyName, sdlEvent.key.down);
-                    if (transition.Count > 0) transitions.AddRange(transition);
+                    // Key repeats are echo markers (hold-to-repeat UIs), not
+                    // state changes.
+                    transitions.AddRange(_input.UpdateKey(
+                        _options.Actions, keyName, sdlEvent.key.down, echo: sdlEvent.key.repeat));
                     break;
 
                 case SdlEventType.SDL_EVENT_GAMEPAD_ADDED:
@@ -255,6 +267,9 @@ public sealed unsafe class Sdl3Platform : IPlatform, IHaptics, IDisposable
                         _options.Actions,
                         ToLogicalX(sdlEvent.motion.x),
                         ToLogicalY(sdlEvent.motion.y)));
+                    _input.MoveRelative(
+                        ToLogicalScale(sdlEvent.motion.xrel),
+                        ToLogicalScale(sdlEvent.motion.yrel));
                     pointer = _input.Pointer;
                     break;
 
@@ -300,6 +315,15 @@ public sealed unsafe class Sdl3Platform : IPlatform, IHaptics, IDisposable
                     else if (y < 0f) _input.WheelPulse(_options.Actions, "down");
                     if (x > 0f) _input.WheelPulse(_options.Actions, "right");
                     else if (x < 0f) _input.WheelPulse(_options.Actions, "left");
+                    break;
+                }
+
+                // Committed text (IME composition included) feeds the text
+                // channel for name and chat entry.
+                case SdlEventType.SDL_EVENT_TEXT_INPUT:
+                {
+                    var typed = Marshal.PtrToStringUTF8((nint)sdlEvent.text.text);
+                    if (!string.IsNullOrEmpty(typed)) _input.AppendText(typed);
                     break;
                 }
 
@@ -383,6 +407,8 @@ public sealed unsafe class Sdl3Platform : IPlatform, IHaptics, IDisposable
             }
         }
 
+        var relative = _input.TakeRelativeDelta();
+        var text = _input.TakeText();
         return new FrameInput(
             quit,
             transitions,
@@ -390,7 +416,18 @@ public sealed unsafe class Sdl3Platform : IPlatform, IHaptics, IDisposable
             _input.TakeSwipePulses(),
             _input.TakeAnalogChanges(),
             touchChanges,
-            _input.TakeStrengthChanges());
+            _input.TakeStrengthChanges(),
+            relative.Dx,
+            relative.Dy,
+            text);
+    }
+
+    /// <summary>Window pixels to logical pixels (relative motion deltas).</summary>
+    private float ToLogicalScale(float windowPixels)
+    {
+        int width, height;
+        SdlApi.SDL_GetWindowSize(_window, &width, &height);
+        return width > 0 ? windowPixels * _options.LogicalWidth / width : windowPixels;
     }
 
     private readonly Dictionary<int, byte> _penPressure = new();
@@ -565,6 +602,29 @@ public sealed unsafe class Sdl3Platform : IPlatform, IHaptics, IDisposable
 
     /// <summary>Stops rumble on one player slot (-1 = every pad).</summary>
     public void Stop(int player) => Rumble(player, 0f, 0f, 0);
+
+    /// <summary>
+    /// Captures the mouse (cursor hidden, motion stays in the relative delta
+    /// channel) for mouse-look games. Hosts and automation toggle it; the
+    /// simulation only ever sees the relative deltas.
+    /// </summary>
+    public void SetMouseCapture(bool capture)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (!SdlApi.SDL_SetWindowRelativeMouseMode(_window, capture))
+            throw new InvalidOperationException($"SDL_SetWindowRelativeMouseMode failed: {SdlApi.SDL_GetError()}");
+    }
+
+    /// <summary>
+    /// Enables or disables OS text input (IME popups included) for the text
+    /// channel. Hosts and automation toggle it.
+    /// </summary>
+    public void SetTextInput(bool enabled)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (enabled) SdlApi.SDL_StartTextInput(_window);
+        else SdlApi.SDL_StopTextInput(_window);
+    }
 
     /// <summary>
     /// Queues a synthetic pointer press/release at a logical viewport pixel.

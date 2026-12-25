@@ -369,6 +369,10 @@ public static class PlayHost
         map.BindAnalog("stick.x", "leftx", "signed");
         map.BindAnalog("stick.y", "lefty", "signed");
         map.BindAnalog("trigger", "righttrigger", "unsigned");
+        map.BindDoubleClick("left", "debug.doubleclick");
+        map.BindChord("A", "debug.chord", "Left Ctrl");
+        map.Bind("C", "debug.capture");
+        map.Bind("T", "debug.text");
         return map;
     }
 
@@ -386,11 +390,17 @@ public static class PlayHost
         Console.WriteLine("  pointer : the crosshair and coordinates follow the mouse");
         Console.WriteLine("  analogs : left stick / right trigger -> bars (pad needed)");
         Console.WriteLine("  rumble  : press any gamepad button -> that pad pulses (pad needed)");
+        Console.WriteLine("  double  : double-click -> debug.doubleclick one-tick pulse");
+        Console.WriteLine("  chords  : hold Left Ctrl + A -> debug.chord holds");
+        Console.WriteLine("  capture : C -> cursor captured, motion prints dx/dy (C again frees)");
+        Console.WriteLine("  text    : T -> type or use IME -> composed text prints here");
         Console.WriteLine("  keys    : WASD/arrows -> move.*; multi-touch needs a touch screen");
         Console.WriteLine("  Esc quits.");
 
         var held = new SortedSet<string>(StringComparer.Ordinal);
         var analogs = new SortedDictionary<string, byte>(StringComparer.Ordinal);
+        var capture = false;
+        var textInput = false;
         PointerSample? cursor = null;
         var pulse = "";
         var pulseAt = DateTime.MinValue;
@@ -411,6 +421,20 @@ public static class PlayHost
                 // haptics channel is verified by feel (device checklist §1).
                 if (transition.Down && transition.Player != 0)
                     platform.Haptics.Rumble(transition.Player, 0.4f, 0.8f, 120);
+
+                // Debug toggles: capture (mouse-look) and OS text input.
+                if (transition.Down && transition.Action == "debug.capture")
+                {
+                    capture = !capture;
+                    platform.SetMouseCapture(capture);
+                    Console.WriteLine($"{DateTime.Now:HH:mm:ss.fff}  CAPTURE     {(capture ? "on" : "off")}");
+                }
+                if (transition.Down && transition.Action == "debug.text")
+                {
+                    textInput = !textInput;
+                    platform.SetTextInput(textInput);
+                    Console.WriteLine($"{DateTime.Now:HH:mm:ss.fff}  TEXT INPUT  {(textInput ? "on" : "off")}");
+                }
             }
 
             foreach (var strength in frame.StrengthChanges)
@@ -418,6 +442,11 @@ public static class PlayHost
                 var slot = strength.Player == 0 ? "" : $"p{strength.Player}:";
                 Console.WriteLine($"{DateTime.Now:HH:mm:ss.fff}  {slot}STRENGTH   {strength.Action} = {strength.Value}");
             }
+
+            if (frame.RelativeDx != 0 || frame.RelativeDy != 0)
+                Console.WriteLine($"{DateTime.Now:HH:mm:ss.fff}  RELATIVE    dx={frame.RelativeDx} dy={frame.RelativeDy}");
+            if (frame.Text.Length > 0)
+                Console.WriteLine($"{DateTime.Now:HH:mm:ss.fff}  TEXT        \"{frame.Text}\"");
             foreach (var swipe in frame.SwipePulses)
             {
                 pulse = swipe;
@@ -526,6 +555,10 @@ public static class PlayHost
                 recorder.RecordAnalog(session.Tick + 1, change.Player, change.Channel, change.Value);
             foreach (var strength in frame.StrengthChanges)
                 recorder.RecordStrength(session.Tick + 1, strength.Player, strength.Action, strength.Value);
+            if (frame.RelativeDx != 0 || frame.RelativeDy != 0)
+                recorder.RecordRelative(session.Tick + 1, frame.RelativeDx, frame.RelativeDy);
+            if (frame.Text.Length > 0)
+                recorder.RecordText(session.Tick + 1, frame.Text);
 
             var now = stopwatch.Elapsed.TotalSeconds;
             var ticks = turbo ? 1 : clock.Advance(now - lastSeconds);

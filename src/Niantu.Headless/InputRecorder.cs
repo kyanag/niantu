@@ -78,6 +78,26 @@ public sealed class InputRecorder
         Script.StrengthEvents.Add(new InputStrengthEvent { Tick = tick, Action = action, Value = value, Player = player });
     }
 
+    /// <summary>Records one mouse motion delta for the given tick (logical pixels).</summary>
+    public void RecordRelative(int tick, int dx, int dy)
+    {
+        if (tick < 1)
+            throw new ArgumentOutOfRangeException(nameof(tick), "recorded tick must be >= 1");
+
+        Script.RelativeEvents.Add(new InputRelativeEvent { Tick = tick, Dx = dx, Dy = dy });
+    }
+
+    /// <summary>Records one text composition commit for the given tick.</summary>
+    public void RecordText(int tick, string text)
+    {
+        if (tick < 1)
+            throw new ArgumentOutOfRangeException(nameof(tick), "recorded tick must be >= 1");
+        if (string.IsNullOrEmpty(text))
+            throw new ArgumentException("text must not be empty", nameof(text));
+
+        Script.TextEvents.Add(new InputTextEvent { Tick = tick, Text = text });
+    }
+
     /// <summary>Records one touch point change (press/motion/lift) for the given tick.</summary>
     public void RecordTouch(int tick, int id, int x, int y, byte pressure, bool down)
     {
