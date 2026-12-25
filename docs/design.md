@@ -683,6 +683,12 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
    （`IPcmStream` 逐块拉取、内存恒定）+ 循环无缝重绕（`LoopingPcmStream`）；cue 解析定序
    wav→ogg→mp3 写进合同。瞬态命令、踪迹语义与确定性合同零波及。实施记录见
    [audio-gaps-plan.md](audio-gaps-plan.md)。
+4. **⑥ 平台运动学惯例件**（✅ 已完成 2026-12-25，降级为可选惯例件）：游戏侧已实证可行
+   （`niantu-games/Platformer`：one-way 碰撞 + 载人移动平台），引擎只沉淀写法——
+   `OneWaySolid` 标记 + `AutoMover` 巡航组件（`MoverSystem` 端点钳位翻转）、
+   `Collision.OneWayLand` 纯函数（永不横向阻挡/永不阻挡上升者 + Y 最近面护栏）；
+   垂直 mover 隐式载人（调度序：movers → 乘客解析）。手感常量/斜坡/水平载人留游戏侧。
+   实施记录见 [kinematics-gaps-plan.md](kinematics-gaps-plan.md)。
 
 ## 9. 设计决策记录（简版）
 
@@ -784,3 +790,11 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
     WAV 自研 RIFF 解析、OGG/MP3 用纯托管库（NVorbis/NLayer，MIT，照 StbImageSharp 先例）；
     cue 全量解码缓存、**BGM 流式解码**（`IPcmStream` 逐块 + `LoopingPcmStream` 循环重绕，内存恒定，
     用户拍板不走整轨解码）。`IAudio` 端口、瞬态命令、踪迹语义、确定性合同零波及。
+24. **平台运动学 = 可选惯例件**（2026-12-25，缺口⑥拍板）：游戏侧已实证 one-way 碰撞 +
+    载人移动平台纯靠现有原语可行（`niantu-games/Platformer`），引擎只沉淀写法不添底座——
+    `OneWaySolid` 标记 + `AutoMover` 巡航组件、`Collision.OneWayLand` 纯函数（经典规则：
+    永不横向阻挡、永不阻挡上升者；Y 最近面护栏防"从下方深叠被瞬移上顶"）、`MoverSystem`
+    （端点钳位翻转）。**垂直 mover 隐式载人**（mover 先动、乘客解析后到即贴顶面）写成调度序
+    合同而非 carry 状态；水平 mover 载人留游戏侧（"谁站在顶上"需精确相等或隐藏容差，前者
+    浮点脆、后者违数学面纪律）。手感常量与斜坡明确不进引擎。见
+    [kinematics-gaps-plan.md](kinematics-gaps-plan.md)。

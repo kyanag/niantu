@@ -69,6 +69,22 @@ if (GridPathfinder.FindPath(tiles, fromX, fromY, toX, toY, route, new GridPathOp
 }
 ```
 
+平台跳跃的惯例件（单向平台 + 移动平台载人，游戏侧实证过的写法沉淀进标准库）：
+
+```csharp
+// 单向平台（下方跳穿、顶面承载）：标记组件 + 纯函数解析，永不横向阻挡
+world.Set(lift, new OneWaySolid());
+if (Collision.OneWayLand(riderRect, platformRect, velocity.Y, out var pushY))
+{
+    position.Y += pushY;        // 落顶：脚底贴平台顶面（上升中的身体整体穿过）
+    velocity.Y = 0f;
+}
+
+// 移动平台：AutoMover 巡航折返（端点钳位不越界），MoverSystem 在乘客解析之前跑
+world.Set(lift, new AutoMover { Origin = 100f, Range = 32f, Speed = 1f, Direction = -1f, Axis = 1 });
+var schedule = new Schedule().Add(new MoverSystem()) /* ... */ .Add(new RideSystem()); // 载人 = 这个顺序
+```
+
 系统排序、快照格式、事件因果、查询语言等细节见 [docs/design.md](docs/design.md)。
 
 ## 快速开始：做 / 修 / 查一个游戏
@@ -462,7 +478,7 @@ dotnet src\Niantu.Cli.App\bin\Debug\net10.0\niantu.dll new-game my.asteroids --e
 | 库 | 你用它做什么 |
 | --- | --- |
 | `Niantu.Core` | `World` / `ISystem` / `TickContext` / `SimRng` / 事件——模拟骨架，你的系统只通过它读写 |
-| `Niantu.Std2D` | 2D 组件（`Position`/`Size`/`Sprite`/`Velocity`/`Camera`/`Animator`/`Text`/`TextureRef`/`Rotation`/`Flip`/`Tween*`）、碰撞（AABB/圆/瓦片 + 最小推出）、`SpatialHash`、`TilemapData`、`TilemapLayers`（多层瓦片 + 逐层碰撞开关）、`GridPathfinder`（确定性网格 A*）、`ParticleSystem`、`MovementSystem`/`AnimationSystem`/`TweenSystem` |
+| `Niantu.Std2D` | 2D 组件（`Position`/`Size`/`Sprite`/`Velocity`/`Camera`/`Animator`/`Text`/`TextureRef`/`Rotation`/`Flip`/`Tween*`）、碰撞（AABB/圆/瓦片 + 最小推出）、`SpatialHash`、`TilemapData`、`TilemapLayers`（多层瓦片 + 逐层碰撞开关）、`GridPathfinder`（确定性网格 A*）、平台运动学惯例件（`OneWaySolid`/`AutoMover` 组件 + `Collision.OneWayLand` + `MoverSystem`）、`ParticleSystem`、`MovementSystem`/`AnimationSystem`/`TweenSystem` |
 | `Niantu.Assets` | 图像/纹理解码（PNG/JPEG/BMP/TGA/GIF/DDS/KTX……）、Tiled `.tmx` 地图导入 |
 | `Niantu.Input` | `ActionMap` 动作映射：键 / 手柄按钮 / 手柄轴 / 触摸区域 / 滑动手势 / 量化模拟轴 |
 | `Niantu.Games` | `IGame` / `GameCatalog` 注册——你的游戏在这里登记 |

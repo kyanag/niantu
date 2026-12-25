@@ -52,6 +52,9 @@ internal static class Program
             ("mcp: initialize, tools/list and tools/call map onto debug methods", McpTools),
             ("crash bundle: snapshot, inputs, events and version in one object", CrashBundleContents),
             ("collision: overlap tests and minimal push vectors", CollisionRules),
+            ("collision: one-way platform landing passes rising bodies and rests riders on top", OneWayLanding),
+            ("movers: AutoMover codec writes canonical JSON and roundtrips", AutoMoverCodecRoundtrip),
+            ("movers: patrol advance, endpoint bounce and implicit rider carry", MoverPatrolAndRiding),
             ("spatial hash: canonical queries independent of insertion order", SpatialHashRules),
             ("tilemap: tile queries and resource codec roundtrip", TilemapRules),
             ("tilemap: multi-layer composition, per-layer collision and codec roundtrip", TilemapLayersRules),
@@ -1105,6 +1108,179 @@ internal static class Program
         AssertNear(6f, pushX, "tilemap minimal escape (tie breaks x)");
         AssertNear(0f, pushY, "tilemap push y");
         Assert(!Collision.AabbTilemap(new RectF(0f, 0f, 4f, 4f), map, out _, out _), "tilemap empty tile");
+    }
+
+    private static void OneWayLanding()
+    {
+        var platform = new RectF(0f, 10f, 20f, 4f);
+
+        // Falling rider resting on the top face: land, push lifts feet to top.
+        var rider = new RectF(5f, 6f, 8f, 6f);
+        Assert(Collision.OneWayLand(rider, platform, 3f, out var pushY), "falling rider lands");
+        AssertNear(-2f, pushY, "land push lifts rider bottom to platform top");
+
+        // Resting rider (velocityY == 0) may land too (rides).
+        Assert(Collision.OneWayLand(rider, platform, 0f, out pushY), "resting rider lands");
+        AssertNear(-2f, pushY, "resting land push");
+
+        // Rising rider passes through entirely (jump through from below).
+        Assert(!Collision.OneWayLand(rider, platform, -3f, out _), "rising rider passes through");
+
+        // Deep overlap from below (upward exit longer than downward): pass.
+        var deep = new RectF(5f, 11f, 8f, 6f);
+        Assert(!Collision.OneWayLand(deep, platform, 2f, out _), "deep overlap passes through");
+
+        // Tie (equal exits) lands on top: deterministic.
+        var tie = new RectF(5f, 10f, 8f, 4f); // feet 14, top 10 -> exitUp 4; bottom 14 - y 10 = exitDown 4
+        Assert(Collision.OneWayLand(tie, platform, 1f, out pushY), "tie exits land");
+        AssertNear(-4f, pushY, "tie land push");
+
+        // No overlap: no landing.
+        Assert(!Collision.OneWayLand(new RectF(5f, 0f, 8f, 6f), platform, 2f, out _), "no overlap");
+        // Horizontal-only overlap counts as overlap only with Y overlap; x misalignment still lands if y overlaps.
+        var side = new RectF(30f, 6f, 8f, 6f);
+        Assert(!Collision.OneWayLand(side, platform, 2f, out _), "no x overlap no landing");
+    }
+
+    private static void AutoMoverCodecRoundtrip()
+    {
+        var json = WriteComponent(new AutoMoverCodec(), new AutoMover
+        {
+            Origin = 100f, Range = 32f, Speed = 1f, Direction = -1f, Axis = 1
+        });
+        using var doc = JsonDocument.Parse(json);
+        var keys = doc.RootElement.EnumerateObject().Select(p => p.Name).ToArray();
+        AssertEqual("Origin,Range,Speed,Direction,Axis", string.Join(",", keys), "AutoMover canonical field order");
+        var roundtrip = new AutoMoverCodec().Read(doc.RootElement);
+        AssertNear(100f, roundtrip.Origin, "codec roundtrip Origin");
+        AssertNear(32f, roundtrip.Range, "codec roundtrip Range");
+        AssertNear(1f, roundtrip.Speed, "codec roundtrip Speed");
+        AssertNear(-1f, roundtrip.Direction, "codec roundtrip Direction");
+        AssertEqual(1, (int)roundtrip.Axis, "codec roundtrip Axis");
+
+        var marker = WriteComponent(new OneWaySolidCodec(), new OneWaySolid());
+        AssertEqual("{}", marker, "empty component JSON");
+    }
+
+    /// <summary>
+    /// Game-side shaped ride resolution (like the platformer sample): gravity,
+    /// then one-way landing against every OneWaySolid, scheduled after movers.
+    /// </summary>
+    private sealed class RideResolveSystem : ISystem
+    {
+        public string Name => "ride-resolve";
+
+        public void Tick(World world, TickContext ctx)
+        {
+            var rider = world.FindByName("rider");
+            if (rider.IsNone) return;
+            world.TryGet<Position>(rider, out var position);
+            world.TryGet<Size>(rider, out var size);
+            world.TryGet<Velocity>(rider, out var velocity);
+
+            velocity.Y += 1f; // gravity
+            position.Y += velocity.Y;
+            foreach (var platform in world.Query<OneWaySolid>())
+            {
+                if (!world.TryGet<Position>(platform, out var p)) continue;
+                if (!world.TryGet<Size>(platform, out var s)) continue;
+                var rect = new RectF(p.X, p.Y, s.W, s.H);
+                if (Collision.OneWayLand(new RectF(position.X, position.Y, size.W, size.H), rect, velocity.Y, out var pushY))
+                {
+                    position.Y += pushY;
+                    velocity.Y = 0f;
+                }
+            }
+
+            world.Set(rider, position);
+            world.Set(rider, velocity);
+        }
+    }
+
+    private static void MoverPatrolAndRiding()
+    {
+        // Patrol: advance, clamp at the endpoint (no overshoot) and flip.
+        var catalog = new ComponentCatalog();
+        catalog.Register(new PositionCodec());
+        catalog.Register(new SizeCodec());
+        catalog.Register(new VelocityCodec());
+        catalog.Register(new AutoMoverCodec());
+        catalog.Register(new OneWaySolidCodec());
+        var world = new World(catalog);
+
+        var mover = world.Create();
+        world.Set(mover, new Name { Value = "mover" });
+        world.Set(mover, new Position { X = 100f, Y = 0f });
+        world.Set(mover, new AutoMover { Origin = 100f, Range = 10f, Speed = 2f, Direction = 1f, Axis = 0 });
+
+        // Pinned mover: Range 0 stays on its origin.
+        var pinned = world.Create();
+        world.Set(pinned, new Name { Value = "pinned" });
+        world.Set(pinned, new Position { X = 50f, Y = 50f });
+        world.Set(pinned, new AutoMover { Origin = 50f, Range = 0f, Speed = 5f, Direction = 1f, Axis = 0 });
+
+        // Vertical platform riding: movers run first, ride resolution after.
+        var lift = world.Create();
+        world.Set(lift, new Name { Value = "lift" });
+        world.Set(lift, new Position { X = 0f, Y = 100f });
+        world.Set(lift, new Size { W = 32f, H = 8f });
+        world.Set(lift, new OneWaySolid());
+        world.Set(lift, new AutoMover { Origin = 100f, Range = 20f, Speed = 1f, Direction = -1f, Axis = 1 });
+
+        var rider = world.Create();
+        world.Set(rider, new Name { Value = "rider" });
+        world.Set(rider, new Position { X = 8f, Y = 90f });
+        world.Set(rider, new Size { W = 8f, H = 8f });
+        world.Set(rider, new Velocity { X = 0f, Y = 0f });
+
+        var schedule = new Schedule().Add(new MoverSystem()).Add(new RideResolveSystem());
+        var session = new HeadlessSession(world, schedule, null, startTick: 0, seed: 0);
+
+        for (var i = 0; i < 5; i++) session.Step();
+        AssertNear(110f, world.Get<Position>(mover).X, "advance to the endpoint");
+        AssertNear(-1f, world.Get<AutoMover>(mover).Direction, "endpoint flips direction");
+        AssertNear(50f, world.Get<Position>(pinned).X, "range 0 pins the mover");
+
+        for (var i = 0; i < 10; i++) session.Step();
+        AssertNear(90f, world.Get<Position>(mover).X, "clamped at the far endpoint (no overshoot)");
+        AssertNear(1f, world.Get<AutoMover>(mover).Direction, "far endpoint flips direction");
+
+        // The rider landed on the lift and rides it upward: feet exactly on
+        // the platform top, body above the start height.
+        var liftPos = world.Get<Position>(lift);
+        var riderPos = world.Get<Position>(rider);
+        AssertNear(liftPos.Y, riderPos.Y + 8f, "rider feet rest on the lift top");
+        Assert(riderPos.Y < 90f, "rider rode the lift upward");
+        AssertNear(0f, world.Get<Velocity>(rider).Y, "landing zeroes the fall");
+
+        // The whole schedule is deterministic: a fresh identical world steps
+        // to identical state (id-order traversal, pure float math).
+        var freshWorld = new World(catalog);
+        var freshMover = freshWorld.Create();
+        freshWorld.Set(freshMover, new Name { Value = "mover" });
+        freshWorld.Set(freshMover, new Position { X = 100f, Y = 0f });
+        freshWorld.Set(freshMover, new AutoMover { Origin = 100f, Range = 10f, Speed = 2f, Direction = 1f, Axis = 0 });
+        var freshPinned = freshWorld.Create();
+        freshWorld.Set(freshPinned, new Name { Value = "pinned" });
+        freshWorld.Set(freshPinned, new Position { X = 50f, Y = 50f });
+        freshWorld.Set(freshPinned, new AutoMover { Origin = 50f, Range = 0f, Speed = 5f, Direction = 1f, Axis = 0 });
+        var freshLift = freshWorld.Create();
+        freshWorld.Set(freshLift, new Name { Value = "lift" });
+        freshWorld.Set(freshLift, new Position { X = 0f, Y = 100f });
+        freshWorld.Set(freshLift, new Size { W = 32f, H = 8f });
+        freshWorld.Set(freshLift, new OneWaySolid());
+        freshWorld.Set(freshLift, new AutoMover { Origin = 100f, Range = 20f, Speed = 1f, Direction = -1f, Axis = 1 });
+        var freshRider = freshWorld.Create();
+        freshWorld.Set(freshRider, new Name { Value = "rider" });
+        freshWorld.Set(freshRider, new Position { X = 8f, Y = 90f });
+        freshWorld.Set(freshRider, new Size { W = 8f, H = 8f });
+        freshWorld.Set(freshRider, new Velocity { X = 0f, Y = 0f });
+        var freshSession = new HeadlessSession(freshWorld, schedule, null, startTick: 0, seed: 0);
+        for (var i = 0; i < 15; i++) freshSession.Step();
+
+        AssertNear(world.Get<Position>(mover).X, freshWorld.Get<Position>(freshMover).X, "mover deterministic");
+        AssertNear(world.Get<Position>(lift).Y, freshWorld.Get<Position>(freshLift).Y, "lift deterministic");
+        AssertNear(riderPos.Y, freshWorld.Get<Position>(freshRider).Y, "rider deterministic");
     }
 
     private static void SpatialHashRules()
