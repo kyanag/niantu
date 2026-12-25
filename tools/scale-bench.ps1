@@ -35,14 +35,17 @@ foreach ($check in $perf.checks) {
     }
 }
 
-$tickMs = 1000.0 / $measurements['throughput']
-$submitMs = $measurements['frame-stats.submitMs']
-$combined = $tickMs + $submitMs
+# frame-budget（M13，design §9-28）就是合同线口径：measured = 合计/帧
+# （均 tick + 帧提交），同一 check 条目带 tickMs / submitMs 分项。
+$budget = $perf.checks | Where-Object { $_.type -eq 'frame-budget' }
+if (-not $budget) { throw 'frame-budget check not found in the perf task' }
+$tickMs = [double]$budget.tickMs
+$submitMs = [double]$budget.submitMs
+$combined = [double]$budget.measured
 $fixture = Get-Item (Join-Path $tasks 'fixtures\scalestress.replay.json')
 
 "Niantu 规模基准（差距表 #2；负载 = 80 怪 + 200 掉落 + 128×128 双层地牢，tick 1200）"
-"  模拟吞吐     {0,10:N1} tick/s（均 tick {1:N3} ms）" -f $measurements['throughput'], $tickMs
-"  模拟总时长   {0,10:N1} ms" -f $measurements['duration']
+"  均 tick       {0,10:N3} ms（换算吞吐 {1:N0} tick/s）" -f $tickMs, (1000.0 / $tickMs)
 "  draw calls   {0,10:N0}" -f $measurements['frame-stats.drawCalls']
 "  渲染提交     {0,10:N3} ms" -f $submitMs
 "  事件总量     {0,10:N0}" -f $measurements['event-budget']

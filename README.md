@@ -15,7 +15,7 @@ Niantu 是一个面向游戏开发者的 2D 游戏引擎（.NET 10 / C#），目
 - **随时问"为什么"**：按路径查状态、看事件因果链、按像素问"这里画的是谁"——不靠 print 猜；
 - **agent 可代劳**：CLI、JSON-RPC/MCP 调试服务是给机器的一等接口，AI agent 能自主走完"写游戏 → 复现 bug → 修复 → 验证"闭环。
 
-当前状态：v2.2.0，已可写完整 2D 游戏（内置 Demo / Breakout / Sokoban / 平台跳跃 / 视觉小说五款可玩示例）。
+当前状态：v2.3.0，已可写完整 2D 游戏（内置 Demo / Breakout / Sokoban / 平台跳跃 / 视觉小说五款可玩示例）；规模性能预算（16.6ms/帧 合同线）已 CI 阻塞守门。
 引擎的技术设计与路线图见 [docs/design.md](docs/design.md)。
 
 ## 写游戏的编程模型
@@ -557,7 +557,7 @@ dotnet src\Niantu.Cli.App\bin\Debug\net10.0\niantu.dll new-game my.asteroids --e
 - **代码分层纪律（2026-12-25）**：三层结构落地（[docs/layering.md](docs/layering.md)）——
   引擎核心（层 1）/ 游戏类型通用件（层 2，`Niantu.Genres.<Genre>`）/ 游戏特化（层 3，**只以
   `examples/` 形态在库**）。内置示例游戏搬 `examples/games/`，`Niantu.Genres` 首件 = 平台运动学
-  惯例件（`Platformer`），依赖方向由 CI 守门测试执法；包版本 **0.9.0**。后续新类型的通用做法
+  惯例件（`Platformer`），依赖方向由 CI 守门测试执法；包版本 **0.9.1**。后续新类型的通用做法
   按"第二用户规则"上提（从一款游戏长出的代码先按层 3 对待）。
 - **缺口发现口径（2026-12-25 修订）**：缺口靠**需求拆解表**自顶向下发现——把目标游戏类型拆到
   系统级逐项对账（[docs/requirements-breakdown.md](docs/requirements-breakdown.md)），

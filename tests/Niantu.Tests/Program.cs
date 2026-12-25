@@ -2729,6 +2729,38 @@ internal static class Program
 
             var fixedReport = TaskGrader.Grade(new[] { TaskSpec.LoadFile(taskPath) });
             AssertEqual("passed", TaskStatus(fixedReport, 0), "fixing the bug turns the task green");
+
+            // frame-budget = the 60fps per-frame contract (design §9-28,
+            // v3-plan M13): measured = average tick + one frame submit per
+            // frame, with the tickMs/submitMs split reported alongside. The
+            // tick half is pinned to the scale-bench definition (1000 /
+            // throughput of the same run).
+            var budgetPath = Path.Combine(temp, "budget.json");
+            File.WriteAllText(budgetPath,
+                "{\"id\":\"budget\",\"kind\":\"behavior\",\"seed\":42,\"untilTick\":60,\"checks\":[" +
+                "{\"type\":\"frame-budget\",\"op\":\"<=\",\"value\":16.6,\"expect\":true}," +
+                "{\"type\":\"throughput\",\"op\":\">\",\"value\":0,\"expect\":true}]}");
+            var budgetReport = TaskGrader.Grade(new[] { TaskSpec.LoadFile(budgetPath) });
+            AssertEqual("passed", TaskStatus(budgetReport, 0), "frame budget passes under the contract line");
+            var budgetChecks = (List<object?>)((Dictionary<string, object?>)((List<object?>)budgetReport["results"]!)[0]!)["checks"]!;
+            var budget = (Dictionary<string, object?>)budgetChecks[0]!;
+            var tickMs = (double)budget["tickMs"]!;
+            var submitMs = (double)budget["submitMs"]!;
+            var combined = (double)budget["measured"]!;
+            Assert(Math.Abs(tickMs + submitMs - combined) <= 0.01, "frame-budget measured = tick + submit");
+            Assert(submitMs > 0, "submit half is a real measurement");
+            var throughput = (Dictionary<string, object?>)budgetChecks[1]!;
+            AssertNear((float)(1000.0 / (double)throughput["measured"]!), (float)tickMs,
+                "tick half = 1000/throughput (scale-bench definition)");
+
+            // A zero budget can never be met (there is always a measured
+            // cost): the contract check fails loudly -- that failure is the CI
+            // red light when a real budget is breached.
+            File.WriteAllText(budgetPath,
+                "{\"id\":\"budget\",\"kind\":\"behavior\",\"seed\":42,\"untilTick\":60,\"checks\":[" +
+                "{\"type\":\"frame-budget\",\"op\":\"<=\",\"value\":0,\"expect\":true}]}");
+            var overReport = TaskGrader.Grade(new[] { TaskSpec.LoadFile(budgetPath) });
+            AssertEqual("failed", TaskStatus(overReport, 0), "frame budget over the line fails");
         }
         finally
         {

@@ -403,9 +403,11 @@ public static class TaskGrader
             {
                 var expected = RequireExpect(check, task);
                 // Op checks (throughput/duration/frame-stats/...) also report
-                // the raw measurement next to their pass/fail verdict, so a
-                // perf task doubles as a benchmark record (examples/
-                // scale-stress's baseline table reads these numbers).
+                // raw measurements next to their pass/fail verdict -- the
+                // measured value plus, where it helps, the split (frame-budget
+                // reports tickMs/submitMs) -- so a perf task doubles as a
+                // benchmark record (examples/scale-stress's baseline table
+                // reads these numbers).
                 var report = new Dictionary<string, object?>();
                 var actual = RunCheck(run, check, task, report);
                 var ok = ValuesEqual(expected, actual);
@@ -419,7 +421,8 @@ public static class TaskGrader
                 };
                 if (check.TryGetProperty("field", out var field) && field.ValueKind == JsonValueKind.String)
                     entry["field"] = field.GetString();
-                if (report.TryGetValue("measured", out var measured)) entry["measured"] = measured;
+                foreach (var pair in report)
+                    entry[pair.Key] = pair.Value;
                 behaviourChecks.Add(entry);
             }
 
@@ -530,6 +533,28 @@ public static class TaskGrader
                 return Element(CompareOp(
                     RequireString(check, "op", task),
                     ticksPerSecond,
+                    check.GetProperty("value").GetDouble(),
+                    task));
+            }
+
+            case "frame-budget":
+            {
+                // The 60fps per-frame contract (design §9-28): one tick + one
+                // frame submit per frame. Average tick from the run wall clock
+                // plus the reference frame's submit = the "combined per frame"
+                // tools/scale-bench.ps1 puts against the 16.6ms line. The
+                // tickMs/submitMs split rides along so a budget failure points
+                // at the regressed half.
+                var tickMs = run.TicksExecuted <= 0 ? 0.0 : run.ElapsedMs / run.TicksExecuted;
+                var submitMs = Convert.ToDouble(
+                    run.Session.FrameStats()["submitMs"], CultureInfo.InvariantCulture);
+                report?["tickMs"] = Math.Round(tickMs, 3);
+                report?["submitMs"] = submitMs;
+                var combined = Math.Round(tickMs + submitMs, 3);
+                report?["measured"] = combined;
+                return Element(CompareOp(
+                    RequireString(check, "op", task),
+                    combined,
                     check.GetProperty("value").GetDouble(),
                     task));
             }

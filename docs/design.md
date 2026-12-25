@@ -2,7 +2,7 @@
 
 > 名字：**Niantu = 粘土**，即粘土引擎。寓意像小时候玩粘土游戏一样——先捏起来、能玩，再把"为什么坏了"查清楚。
 >
-> 状态（2026-12-25，包版本 0.8.0）：M0/M1 无窗口垂直切片已落地，M2 第一步（SDL3 平台适配器尖刺）已落地，
+> 状态（2026-12-25，包版本 0.9.1）：M0/M1 无窗口垂直切片已落地，M2 第一步（SDL3 平台适配器尖刺）已落地，
 > M3（source generator、零反射、常驻调试服务 + MCP、崩溃包）已落地，
 > M4 标准库第一片（碰撞/空间哈希/瓦片/相机/动画）与评测任务集（可配置场景 + `niantu eval` + 36 任务）已落地，
 > 文本命令（内置点阵字体）与音频命令（`PlayCue` 管道 + WAV/OGG/MP3 解码后端）已落地，
@@ -14,7 +14,7 @@
 > 输入层 A/B 档已落地（[input-gaps-plan.md](input-gaps-plan.md)），B 派交付形态迁移已完成（[migration-plan.md](migration-plan.md)）；
 > **三层分层纪律已落地**（§9-26 / [layering.md](layering.md)，2026-12-25）：示例游戏搬 `examples/games/`（层 3 只以
 > examples 形态在库、不进包面），层 2 `Niantu.Genres` 首件 = 平台运动学惯例件（`Niantu.Genres.Platformer`），
-> 依赖方向 `1 ← 2 ← 3` 由 `LayerBoundaries` 守门；包版本 0.9.0。
+> 依赖方向 `1 ← 2 ← 3` 由 `LayerBoundaries` 守门；包版本 0.9.1。
 > 项目位于 `F:\projects\Niantu\`。
 >
 > 已实现且通过测试：固定步长 tick、World/ECS、组件 schema（**Roslyn source generator 生成**）、
@@ -451,10 +451,11 @@ niantu-play [--game ID] [--seed N] [--ticks N] [--record FILE] [--snapshot-out F
 - **任务 JSON**：`{ id, kind: "answer"|"behavior"|"session", prompt, seed, inputs, scenario, untilTick,
   stopWhen, checks: [...] }`。文件引用（inputs/scenario/回放 fixture）按任务文件所在目录解析；
   任务目录扫描只取顶层 `*.json`（`scenarios/`、`fixtures/` 是被引用的资料，不是任务）。
-- **check 体系**（17 种）：运行态 9 种——`watch-stop`（停点 tick）、`query`（路径值）、
+- **check 体系**（18 种）：运行态 9 种——`watch-stop`（停点 tick）、`query`（路径值）、
   `event-chain`（why-died 类型序列）、`events`（计数）、`visibility`（`drawn` 或原因码）、
   `pixel`（实体名）、`final-hash`、`state`（`path op value` 断言）、`replay`（`hashMatches`）；
-  性能预算 4 种——`duration`（墙钟 ms）、`throughput`（tick/s）、`event-budget`（事件数预算，
+  性能预算 5 种——`duration`（墙钟 ms）、`throughput`（tick/s）、`frame-budget`（每帧合同预算 =
+  均 tick + 帧提交合计，60fps 合同线 16.6ms，附 tickMs/submitMs 分项）、`event-budget`（事件数预算，
   确定性）、`frame-stats`（渲染诊断字段 `op value`，drawCalls 等计数确定性、submitMs 墙钟）；
   会话轨迹 4 种——`used-methods`（用过哪些工具）、`call-order`（调用顺序子序列）、
   `call-budget`（调用次数预算=效率）、`last-result`（最后一次指定调用的结果字段值）。
@@ -582,7 +583,7 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
 | 调试形态 | 常驻 `niantu-debug`：stdio 或 TCP（`--tcp PORT`，多客户端共享会话注册表）JSON-RPC 2.0（`debug/*`，含 `sessions`/`close` 多会话路由）+ MCP 工具层（21 工具）+ 崩溃包；断点：watch（`&&` 合取）+ 事件断点（`stopOnEvent`）+ `untilTick`；一次性 CLI 仍在 | 尚无调试 UI、条件命中断点（忽略次数等）；编辑器将来也只是这套协议的客户端 |
 | 事件日志 | **已销账（2026-12-22）**：内存列表，环形上限 10 万（`DroppedCount` 如实汇报丢弃数），不进快照；`run --events-out` 落盘（规范 JSON + FNV-1a 日志哈希 + byType/bySource 聚合）、`run --events-in` 回灌校验（首个分歧 tick 即报，exit 3 `events_mismatch`）、`niantu events` 离线聚合/过滤（`--type`/`--source`/`--tick-from`/`--tick-to`/`--limit`） | 崩溃包落盘、事件分页尚未做 |
 | 标准库 | `Niantu.Std2D`：通用组件（Position/Size/Sprite/Velocity/Camera/Animator/Text/TextureRef/Rotation/Flip/TweenX/Y/W/H/Alpha/Color/Rotation）、确定性碰撞（AABB/圆/瓦片 + 最小推出、平局固定轴序）、`SpatialHash`（查询结果排序去重，与插入序无关）、瓦片资源（含快照 codec）、相机帧提取 + 瓦片直通（每个可见 tile 一条命令，`TilesetAtlas`/`TileOrientations`，Tiled 翻转→D4 朝向）、旋转/翻转变换（SAT 像素覆盖 + 先镜像后旋转，θ=0 走原快路径）、文本命令（内置点阵字体，全渲染器共享字形展开、帧级逐像素一致）、纹理与精灵表（零依赖 PNG 解码 + 最近邻采样双渲染器逐像素一致）、音频命令（`TickContext.PlayCue` → 会话 drain → `IAudio`，瞬态不进哈希）、`MovementSystem`/`AnimationSystem`/`ParticleSystem`（生命周期 + 速度推进）/`TweenSystem`（每通道补间：10 种多项式缓动 + Once/Loop/Yoyo + `Tweens` 门面，值语义与快照契约见 §4.7）、动画帧/完成/tween.finished 事件；字段注释进 `describe`；Demo 已迁移到标准库组件（哈希零漂移） | PNG 解码已升级 `Niantu.Assets`/StbImageSharp（全位面/灰度/16位/交错 + JPEG/BMP/TGA/GIF/PSD/HDR/PNM）；音频听感与 SDL3 后端已真机验证通过（2026-12-22 自检）；Tiled 导入是薄层（多 tileset/hex 旋转标志/无限地图明确报错） |
-| 内容与评测 | 可配置场景（`Scenario` = 规范快照 + 系统列表，`run --scenario`）+ `niantu eval` 任务判分（answer/behavior/session 三类、17 种 check：运行态 + 性能预算 + 会话轨迹）+ 自带 36 任务（12 answer / 21 behavior / 3 session，含 Breakout/Sokoban 游戏任务与 3 个修复题）与修复闭环验证 | 场景不带随机生成器（RNG 状态随快照给定）；墙钟类 check（duration/throughput）是宽松容错，机器间会有波动 |
+| 内容与评测 | 可配置场景（`Scenario` = 规范快照 + 系统列表，`run --scenario`）+ `niantu eval` 任务判分（answer/behavior/session 三类、18 种 check：运行态 + 性能预算 + 会话轨迹）+ 自带 36 任务（12 answer / 21 behavior / 3 session，含 Breakout/Sokoban 游戏任务与 3 个修复题）与修复闭环验证 | 场景不带随机生成器（RNG 状态随快照给定）；墙钟类 check（duration/throughput）是宽松容错，机器间会有波动；`frame-budget`（每帧合同预算 16.6ms）随 M13 阻塞化，触线即 CI 红灯 |
 | 渲染 | `Sdl3Renderer` 消费同一 `DrawList`，**委托共享的 `SoftwareRenderer` 光栅化整帧**（320×180 CPU 光栅化 + 上传离屏纹理，SDL 只做 letterbox 放大呈现；本机 `direct3d11` 后端）——轴对齐与旋转/翻转四边形**逐像素一致由构造保证**（读回断言验证上传/呈现链路；不透明/文本/纹理帧逐像素相等，共享字形展开与最近邻采样规则；旋转用 SAT 覆盖 + 逆变换采样，θ=0 严格走原快路径）；**遮挡剔除**（后令不透明全覆盖则弃前者，像素逐位不变，`NotDrawn` 记 `Occluded` 原因码；旋转体双向跳过）；逻辑视口可整数缩放（`SDL_LOGICAL_PRESENTATION_INTEGER_SCALE`）；**golden 帧库**（`golden/`：6 帧冻结 PNG + `manifest.json` 帧哈希，`NIANTU_UPDATE_GOLDEN=1` 再生）；**渲染诊断**（`RenderStats`：submitMs/**gpuMs**（readback 排空代理，SDL 无 timer query）/commands/texturedQuads/textRuns/glyphRects/drawCalls，进 `--json`/`frame-stats`）+ 帧哈希 `frameHash` | `--shot-scale` 整数放大已支持（1..16） |
 | NativeAOT | **已完成（2026-12-22）**：`niantu-play`/`niantu`/`niantu-debug` 三入口 AOT 发布成功（VS Build Tools 2026 C++ 工作负载 + Windows SDK 10.0.26100，全链路 0 条 IL/裁剪警告、无任何压制）；验证矩阵全绿：AOT 二进制运行哈希 = JIT 冻结值（`56807fc7fc3d1707`/`3540e32c5b1fd5ae`）、AOT 快照与 describe 输出对 JIT 逐字节一致、AOT↔JIT 回放互认、AOT 调试服务停点哈希一致 | 发布命令 `dotnet publish <proj> -c Release -r win-x64 -p:PublishAot=true`；NU1903 残留已消除（2026-12-22）：SDK 10.0.201 → 10.0.405（`Microsoft.DotNet.ILCompiler` 10.0.5 → 10.0.16，修复 GHSA-p3jp-9v83-76w9），去掉 `-p:WarningsNotAsErrors=NU1903` 后三入口发布全绿零警告（显式钉版本方案仍不可行，已验证）；SDK 升级后复验：AOT 运行/回放哈希 = JIT 冻结值、AOT 快照与 describe 对 JIT 逐字节一致、AOT↔JIT 回放互认、测试 50/50 全绿（调试服务停点哈希一项沿用原验证数据，未随 SDK 重测） |
 | 回放起点 | **已销账（2026-12-22）**：中段录制/回放（`run --from-snapshot X --record` 携带 `StartSnapshot`，快照起点复现同哈希）、中途检查点（`--checkpoints N` 写入 ReplayFile，`niantu replay` 逐点校验哈希、首个漂移 tick 即报）、动作/指针/模拟三类输入流全量入文件 | 无 |
@@ -601,7 +602,8 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
 > 不做小样撞缺口；小样只做验收/实证。**
 
 > 差距表已收口（2026-12-25）。**M13–M17 归 v3（验收线 2/6 → 6/6 + perf 预算收紧阻塞化
-> + 层 2 上提评估），蓝图见 [docs/v3-plan.md](v3-plan.md)。**
+> + 层 2 上提评估），蓝图见 [docs/v3-plan.md](v3-plan.md)。** M13 已落地（2026-12-25，v2.3.0：
+> perf 合同线 `frame-budget` CI 红灯）；M14–M17 待做。
 
 - **M2 · 原生平台适配器与渲染**（尖刺部分已落地 2026-12-21）：
   已完成：`Niantu.Platform.SDL3` 只在这里引用 `ppy.SDL3-CS`（备选 `edwardgushchin/SDL3-CS`；两者都包在自己的端口后，
@@ -890,3 +892,6 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
     观察后由 v3-plan 收紧到合同线（tick + 提交合计 ≤ 16.6ms）并阻塞化。附带修正：eval 的
     `events`/`event-budget` 计数被 `DebugSession.Events` 的 `limit ?? 50` 静默截断——调试面的
     50 行默认保留，计数方显式传无界 limit（回归线 = scale-stress 的 400 计数）。
+    **已兑现（M13，2026-12-25，v2.3.0）**：perf 任务收合同线口径（新增 eval check `frame-budget`
+    = 均 tick + 帧提交合计 ≤ 16.6ms，附 tickMs/submitMs 分项；宽线三项吞吐/时长/提交 ≤ 50ms 退役），
+    CI perf 检查阻塞化（触线红灯）；观察期基线留档 `examples/scale-stress/README.md`。
