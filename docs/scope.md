@@ -14,6 +14,8 @@ Niantu 是个人项目，做不到、也不打算做 Cocos/Unity 那种历史悠
 1. **拒绝线**：任何功能请求、任何 agent 提议的"引擎应该有 XX"，先问"目标游戏类型需要吗"，
    不需要就挂账或明确拒绝。
 2. **排期依据**：能力差距按"离目标游戏类型最近"排序，而不是按功能清单查漏补缺。
+   差距的**发现**靠对目标游戏类型做系统级拆解（需求拆解表：
+   [requirements-breakdown.md](requirements-breakdown.md)），**不靠做小样撞缺口**；小样只做验收。
 3. **分工边界**：超出引擎底座的玩法上层建筑（任务系统、对话逻辑、物品规则……）是游戏侧代码，
    不要求引擎提供。代码落位（引擎核心 / 游戏类型通用件 / 游戏特化三层）见 [layering.md](layering.md)。
 
@@ -79,6 +81,7 @@ Niantu 是个人项目，做不到、也不打算做 Cocos/Unity 那种历史悠
 
 - **技术范围**（确定性承诺、语言、平台、交付形态）：[design.md](design.md) §2
 - **设计与路线图**：[design.md](design.md)
+- **缺口发现口径与需求拆解表**：[requirements-breakdown.md](requirements-breakdown.md)
 - 本文只回答"引擎为做什么游戏服务、因此做什么、不做什么"；附录记录"现状 vs 目标游戏类型"的差距快照。
 
 ## 附录：现状差距对照（2026-12-25 快照，基于 v2.2.0 / 包面 0.9.0）
@@ -156,12 +159,16 @@ Niantu 是个人项目，做不到、也不打算做 Cocos/Unity 那种历史悠
 
 验收口径：每类目标游戏用 Niantu **从零完整开发出可玩小样**（游戏本体 + 参考解 + 冻结哈希 + eval 题 +
 真机可玩）即该类"底座"成立的实证——不是功能清单打勾，是把游戏真的做出来。
+**小样只承担验收/实证职责，不承担缺口发现职责**——发现归需求拆解表
+（[requirements-breakdown.md](requirements-breakdown.md)）。2026-12-25 口径修订：
+作废旧口径"共性缺口清零，后续按目标游戏类型推进小样"（做小样顺便撞缺口）——采样有偏差、
+为撞一个缺口先写一款游戏周期长、且易把游戏侧设计决策误判成引擎缺口。
 
 | 样例 | 状态 | 实证 |
 | --- | --- | --- |
 | ③ 平台跳跃 | ✅ 小样完成（2026-12-23） | `niantu.games.platformer`（new-game 脚手架二次实战起手）：可变跳/瓦片碰撞/单向移动平台/巡逻怪/死亡因果链/宝石+终点旗。参考解 485 tick 速通全收集；冻结哈希 idle 600t `49f628000f397cde`、速通 500t `3b68128dd65bc276`；eval 题 5 个（物理 groundTruth/死亡链/电梯承载/写脚本/改关卡场景）；真机可玩（Space/Z 跳）。**已真搬迁**至 `F:\projects\niantu-games\`（§8），exe 自注册 |
 | ⑤ 视觉小说 | ✅ 小样完成（2026-12-24） | `niantu.games.vn`「星夜灯塔」：打字机对话/说话人标签/立绘/两处选项分支/四结局/回看环/存档点，全部引擎原语组合（NineSlice 对话框 + TextFont 排版 + UiLayout 选项列 + UiInteraction 焦点）。参考解速通「朋友」结局；冻结哈希 idle `d68d2746eacf0c90`、速通 `a35d8d8f94f7bf72`；eval 题 6 个（点按语义问答/打字机行为/选项导航行为/观星路线行为/写脚本/改场景）；真机可玩（Enter 推进、方向键选选项、Tab 回看）。**已真搬迁**至 `F:\projects\niantu-games\`（§8），exe 自注册 |
-| ①②④⑥ | 待做 | 下一类小样按"离需求最近"或用户指定 |
+| ①②④⑥ | 待做 | 时机已到：差距表 2026-12-25 收口，排期见 [v3-plan.md](v3-plan.md)（M14 ⑥ → M15 ④ → M16 ① → M17 ②）；小样不承担缺口发现职责，见 [requirements-breakdown.md](requirements-breakdown.md) |
 
 小样工程教训（实证所得，后续游戏照此避坑）：碰撞解算用**最近面推出**（按速度方向推出会挤穿墙）；
 移动平台必须**单向碰撞**（下方跳穿、顶面承载）且不得压住起跳窗口；上层平台不得完全罩住目标平台。
@@ -193,7 +200,9 @@ Niantu 是个人项目，做不到、也不打算做 Cocos/Unity 那种历史悠
 按"离目标游戏类型最近"排序：**①中文文本 ②UI 原语 ③y-sort ④多层瓦片 ⑤寻路 ⑧音频格式面 ⑥平台运动学惯例件 ⑦内容数据约定全部已补**
 （`FontAtlas`/`TextLayout`、`NineSlice`/`UiLayout`/`UiInteraction`、`YSort`、`TilemapLayers`/
 `TilemapRenderLayer`、`GridPathfinder`、`AudioLoader`、`OneWaySolid`/`AutoMover`/`PlatformerCollision.OneWayLand`/`MoverSystem`（`Niantu.Genres.Platformer` 类型通用件）、`Niantu.Content`，见 [engine-gaps-plan.md](engine-gaps-plan.md) /
-[audio-gaps-plan.md](audio-gaps-plan.md) / [kinematics-gaps-plan.md](kinematics-gaps-plan.md) / [content-gaps-plan.md](content-gaps-plan.md)）；共性缺口清零，后续按目标游戏类型推进小样。**
+[audio-gaps-plan.md](audio-gaps-plan.md) / [kinematics-gaps-plan.md](kinematics-gaps-plan.md) / [content-gaps-plan.md](content-gaps-plan.md)）；共性缺口清零，后续缺口发现走**需求拆解表**
+（自顶向下把目标游戏类型拆到系统级逐项对账，
+[requirements-breakdown.md](requirements-breakdown.md)），小样退居验收位。**
 除此之外，六类游戏的骨架今天就能开写。
 
 ### 真机试玩教训（2026-12-24，内置三游戏真机实测；证据与发现详见 [device-checklist.md](device-checklist.md) §5）

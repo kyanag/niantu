@@ -559,12 +559,17 @@ dotnet src\Niantu.Cli.App\bin\Debug\net10.0\niantu.dll new-game my.asteroids --e
   `examples/` 形态在库**）。内置示例游戏搬 `examples/games/`，`Niantu.Genres` 首件 = 平台运动学
   惯例件（`Platformer`），依赖方向由 CI 守门测试执法；包版本 **0.9.0**。后续新类型的通用做法
   按"第二用户规则"上提（从一款游戏长出的代码先按层 3 对待）。
+- **缺口发现口径（2026-12-25 修订）**：缺口靠**需求拆解表**自顶向下发现——把目标游戏类型拆到
+  系统级逐项对账（[docs/requirements-breakdown.md](docs/requirements-breakdown.md)），
+  **不做小样撞缺口**；小样只做验收/实证（scope.md 附录「验收记录」）。
+  差距表已收口（2026-12-25），排期见 [docs/v3-plan.md](docs/v3-plan.md)。
 
 ## 更多文档
 
 | 文档 | 内容 |
 | --- | --- |
 | [docs/scope.md](docs/scope.md) | 引擎范围：目标游戏类型、能力边界、拒绝线、现状差距附录 |
+| [docs/requirements-breakdown.md](docs/requirements-breakdown.md) | 需求拆解表：目标游戏的系统级拆解、缺口发现口径与差距表 |
 | [docs/layering.md](docs/layering.md) | 代码分层：三层结构（引擎核心/类型通用件/游戏特化）、分类判据、依赖方向与上提流程 |
 | [docs/design.md](docs/design.md) | 技术设计：架构、确定性纪律、快照/回放格式、调试协议、路线图 |
 | [docs/device-checklist.md](docs/device-checklist.md) | 真机验证清单（听感/手感/触控/笔压） |

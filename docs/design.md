@@ -596,6 +596,13 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
 
 > v1 已收口（v1.1.0）；**M9–M12 归 v2（可证/好用/看见/铺开），蓝图见 [docs/v2-plan.md](v2-plan.md)。**
 
+> v2 已收口（v2.2.0）。**缺口发现口径（2026-12-25 修订）：对目标游戏类型做系统级拆解
+> （需求拆解表 [docs/requirements-breakdown.md](requirements-breakdown.md)）得出差距再排期，
+> 不做小样撞缺口；小样只做验收/实证。**
+
+> 差距表已收口（2026-12-25）。**M13–M17 归 v3（验收线 2/6 → 6/6 + perf 预算收紧阻塞化
+> + 层 2 上提评估），蓝图见 [docs/v3-plan.md](v3-plan.md)。**
+
 - **M2 · 原生平台适配器与渲染**（尖刺部分已落地 2026-12-21）：
   已完成：`Niantu.Platform.SDL3` 只在这里引用 `ppy.SDL3-CS`（备选 `edwardgushchin/SDL3-CS`；两者都包在自己的端口后，
   不把 SDL 类型泄漏到 Core/游戏代码）；窗口 + 键盘 → `ActionMap` 动作映射 + `TickClock` 固定 tick 循环 +
@@ -865,3 +872,21 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
     （"VN 对话框""平台运动学惯例件"可以是合法的层 2），但"单类型内容/规则留游戏侧"不变。
     首个层 2 落件：平台运动学惯例件从 `Std2D` 迁入 `Niantu.Genres.Platformer`（`OneWaySolid`
     / `AutoMover` / `MoverSystem` + `Collision.OneWayLand` 更名 `PlatformerCollision.OneWayLand`）。
+27. **多图世界 = map-local 坐标空间 + MapId 过滤；瓦片网格锚定世界原点**（2026-12-25，
+    地图切换 spike 拍板，[requirements-breakdown.md](requirements-breakdown.md) 差距表 #1）：
+    `TilemapData` 网格无世界偏移（`ExtractTiles` 按 `tileX * tileSize - camera.X` 出屏坐标），
+    空间分区多图对瓦片不成立；多图约定 = 每图一个 map-local 坐标空间 + `MapId` 组件 +
+    可见性同步（`Sprite.Visible = MapId == 当前图`，他图实体 `why-not-visible` 报 `Invisible`）
+    + 换渲染层/传送，各图状态全程模拟、全程进快照。实证与回归线：`examples/map-switch`
+    （切换序列回放逐检查点同哈希）。附带修正：**贴边不是碰撞**（半开区间，与 `AabbAabb` 一致）——
+    `OverlappingTiles` 的 `1e-6f` 边缘排他在坐标 ≥ ~64 时被 float32 舍入吞掉、贴边误判碰撞
+    （自由移动在墙前莫名提前停），改为精确边界算术（`ceil(Right / tileSize) - 1`）；
+    回归断言在 tests 的 collision 用例。
+28. **规模预算 = 16.6ms 合同线 + 宽线先行**（2026-12-25，[requirements-breakdown.md](requirements-breakdown.md)
+    差距表 #2）：规格口径（§3：同屏怪 30–80、掉落 50–200、地牢 100×100 格以上）取全上限立合成
+    负载 `examples/scale-stress`（80 怪 + 200 掉落 + 128×128 双层地牢），perf check 机制从轻载
+    升级为规模守门：`throughput`/`duration`/`frame-stats`/`event-budget` 检查 + `measured` 原始
+    测量值随结果汇报（基准数字有出处）。预算**宽线先行**（≥8× 余量防 CI 机器抖动、非阻塞汇报），
+    观察后由 v3-plan 收紧到合同线（tick + 提交合计 ≤ 16.6ms）并阻塞化。附带修正：eval 的
+    `events`/`event-budget` 计数被 `DebugSession.Events` 的 `limit ?? 50` 静默截断——调试面的
+    50 行默认保留，计数方显式传无界 limit（回归线 = scale-stress 的 400 计数）。
