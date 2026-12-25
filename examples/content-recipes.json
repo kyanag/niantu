@@ -1,0 +1,25 @@
+{
+  "rows": [
+    {
+      "id": "mill-flour",
+      "result": "flour",
+      "resultCount": 1,
+      "seconds": 4,
+      "inputs": [ { "item": "wheat", "count": 2 } ]
+    },
+    {
+      "id": "oven-bread",
+      "result": "bread",
+      "resultCount": 1,
+      "seconds": 8,
+      "inputs": [ { "item": "flour", "count": 1 } ]
+    },
+    {
+      "id": "kitchen-salad",
+      "result": "salad",
+      "resultCount": 2,
+      "seconds": 2,
+      "inputs": [ { "item": "tomato", "count": 2 }, { "item": "wheat", "count": 1 } ]
+    }
+  ]
+}

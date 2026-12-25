@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using Niantu.Abstractions;
 using Niantu.Cli;
+using Niantu.Content;
 using Niantu.Core;
 using Niantu.Debug;
 using Niantu.Eval;
@@ -55,6 +56,8 @@ internal static class Program
             ("collision: one-way platform landing passes rising bodies and rests riders on top", OneWayLanding),
             ("movers: AutoMover codec writes canonical JSON and roundtrips", AutoMoverCodecRoundtrip),
             ("movers: patrol advance, endpoint bounce and implicit rider carry", MoverPatrolAndRiding),
+            ("content: loud row validation, id lookup and deterministic table loading", ContentTableLoading),
+            ("content: farm and dialogue tables share one pipeline with referential checks", ContentSampleTables),
             ("spatial hash: canonical queries independent of insertion order", SpatialHashRules),
             ("tilemap: tile queries and resource codec roundtrip", TilemapRules),
             ("tilemap: multi-layer composition, per-layer collision and codec roundtrip", TilemapLayersRules),
@@ -1281,6 +1284,305 @@ internal static class Program
         AssertNear(world.Get<Position>(mover).X, freshWorld.Get<Position>(freshMover).X, "mover deterministic");
         AssertNear(world.Get<Position>(lift).Y, freshWorld.Get<Position>(freshLift).Y, "lift deterministic");
         AssertNear(riderPos.Y, freshWorld.Get<Position>(freshRider).Y, "rider deterministic");
+    }
+
+    private sealed record TestItem(string Id, string Name, int Price, string[] Tags);
+    private sealed record TestIngredient(string Item, int Count);
+    private sealed record TestRecipe(string Result, TestIngredient[] Inputs);
+
+    private static TestItem ReadItem(ContentRow row)
+    {
+        row.Only("id", "name", "price", "tags");
+        return new TestItem(
+            row.RequireString("id"),
+            row.RequireString("name"),
+            row.RequireInt32("price"),
+            row.OptionalStringArray("tags").ToArray());
+    }
+
+    private static TestRecipe ReadRecipe(ContentRow row)
+    {
+        row.Only("id", "result", "inputs");
+        var inputs = row.RequireRows("inputs")
+            .Select(input =>
+            {
+                input.Only("item", "count");
+                return new TestIngredient(input.RequireString("item"), input.RequireInt32("count"));
+            })
+            .ToArray();
+        return new TestRecipe(row.RequireString("result"), inputs);
+    }
+
+    private static void ContentTableLoading()
+    {
+        const string json = """
+            {
+              "rows": [
+                { "id": "wood", "name": "Wood", "price": 5, "tags": ["basic"] },
+                { "id": "iron", "name": "Iron", "price": 20 },
+                { "id": "gold", "name": "Gold", "price": 100, "tags": [] }
+              ]
+            }
+            """;
+
+        var table = ContentLoader.FromJson(json, ReadItem, "items.json");
+        AssertEqual(3, table.Count, "row count");
+        AssertEqual("wood", table.Entries[0].Id, "file order preserved (first)");
+        AssertEqual("gold", table.Entries[2].Id, "file order preserved (last)");
+        AssertNear(20f, table.Get("iron").Price, "Get by id");
+        AssertNear(5f, table.Entries[0].Value.Price, "entry value");
+        Assert(table.Contains("wood"), "Contains hit");
+        Assert(!table.TryGet("nope", out _), "TryGet miss");
+        Assert(table.TryGet("gold", out var gold), "TryGet hit");
+        AssertEqual(0, gold.Tags.Length, "explicit empty array");
+        AssertEqual(1, table.Get("wood").Tags.Length, "optional string array");
+        var missing = AssertThrows<KeyNotFoundException>(() => table.Get("nope"));
+        Assert(missing.Message.Contains("items.json"), "Get miss names the source");
+
+        // Optional accessors forgive absent fields (and JSON null), never types.
+        const string sparse = """{ "rows": [ { "id": "a", "name": "A", "price": 1, "tags": null } ] }""";
+        var sparseTable = ContentLoader.FromJson(sparse, ReadItem);
+        Assert(sparseTable.Get("a").Tags.Length == 0, "null reads as absent for arrays");
+        const string noTags = """{ "rows": [ { "id": "a", "name": "A", "price": 1 } ] }""";
+        Assert(ContentLoader.FromJson(noTags, ReadItem).Get("a").Tags.Length == 0, "absent reads as empty");
+        const string optScalar = """{ "rows": [ { "id": "a", "name": null, "price": 1 } ] }""";
+        AssertThrows<InvalidDataException>(
+            () => ContentLoader.FromJson(optScalar, ReadItem), "required field rejects null");
+
+        // The loud validation matrix: every contract violation fails the load
+        // with source + path context.
+        const string badJson = "{ rows: nope";
+        var bad = AssertThrows<InvalidDataException>(() => ContentLoader.FromJson(badJson, ReadItem, "items.json"));
+        Assert(bad.Message.Contains("items.json") && bad.Message.Contains("invalid JSON"), "bad JSON names the source");
+
+        var arrayRoot = AssertThrows<InvalidDataException>(
+            () => ContentLoader.FromJson("[1,2]", ReadItem, "items.json"));
+        Assert(arrayRoot.Message.Contains("table root must be an object"), "array root rejected");
+
+        var noRows = AssertThrows<InvalidDataException>(
+            () => ContentLoader.FromJson("{}", ReadItem, "items.json"));
+        Assert(noRows.Message.Contains("missing required field 'rows'"), "missing rows field");
+
+        var rowsObject = AssertThrows<InvalidDataException>(
+            () => ContentLoader.FromJson("""{ "rows": {} }""", ReadItem, "items.json"));
+        Assert(rowsObject.Message.Contains("field 'rows' must be an array"), "rows must be an array");
+
+        var rowScalar = AssertThrows<InvalidDataException>(
+            () => ContentLoader.FromJson("""{ "rows": [ 7 ] }""", ReadItem, "items.json"));
+        Assert(rowScalar.Message.Contains("rows[0]") && rowScalar.Message.Contains("each row must be an object"),
+            "row must be an object");
+
+        var noId = AssertThrows<InvalidDataException>(
+            () => ContentLoader.FromJson("""{ "rows": [ { "name": "A", "price": 1 } ] }""", ReadItem, "items.json"));
+        Assert(noId.Message.Contains("rows[0]") && noId.Message.Contains("missing required field 'id'"),
+            "missing id is loud");
+
+        var emptyId = AssertThrows<InvalidDataException>(
+            () => ContentLoader.FromJson("""{ "rows": [ { "id": "", "name": "A", "price": 1 } ] }""", ReadItem, "items.json"));
+        Assert(emptyId.Message.Contains("row id must not be empty"), "empty id is loud");
+
+        var dupe = AssertThrows<InvalidDataException>(() => ContentLoader.FromJson(
+            """{ "rows": [ { "id": "a", "name": "A", "price": 1 }, { "id": "a", "name": "B", "price": 2 } ] }""",
+            ReadItem, "items.json"));
+        Assert(dupe.Message.Contains("rows[1]") && dupe.Message.Contains("duplicate row id 'a'"),
+            "duplicate id names both rows");
+
+        var unknown = AssertThrows<InvalidDataException>(
+            () => ContentLoader.FromJson("""{ "rows": [ { "id": "a", "name": "A", "price": 1, "prcie": 2 } ] }""",
+                ReadItem, "items.json"));
+        Assert(unknown.Message.Contains("unknown field 'prcie'"), "unknown field (typo) is loud");
+
+        var missingField = AssertThrows<InvalidDataException>(
+            () => ContentLoader.FromJson("""{ "rows": [ { "id": "a", "price": 1 } ] }""", ReadItem, "items.json"));
+        Assert(missingField.Message.Contains("rows[0]") && missingField.Message.Contains("missing required field 'name'"),
+            "missing row field is loud");
+
+        var wrongType = AssertThrows<InvalidDataException>(
+            () => ContentLoader.FromJson("""{ "rows": [ { "id": "a", "name": "A", "price": "1" } ] }""", ReadItem, "items.json"));
+        Assert(wrongType.Message.Contains("field 'price' must be a 32-bit integer"), "string price is loud");
+
+        var floaty = AssertThrows<InvalidDataException>(
+            () => ContentLoader.FromJson("""{ "rows": [ { "id": "a", "name": "A", "price": 3.0 } ] }""", ReadItem, "items.json"));
+        Assert(floaty.Message.Contains("field 'price' must be a 32-bit integer"), "3.0 is not an integer");
+
+        var stringNotNumber = AssertThrows<InvalidDataException>(
+            () => ContentLoader.FromJson("""{ "rows": [ { "id": "a", "name": 7, "price": 1 } ] }""", ReadItem, "items.json"));
+        Assert(stringNotNumber.Message.Contains("field 'name' must be a string"), "number name is loud");
+
+        // Nested rows carry the full path: rows[1].inputs[0].
+        const string recipeJson = """
+            {
+              "rows": [
+                { "id": "torch", "result": "torch", "inputs": [ { "item": "wood", "count": 1 } ] },
+                { "id": "ingot", "result": "ingot", "inputs": [ { "item": "iron", "count": "2" } ] }
+              ]
+            }
+            """;
+        var nested = AssertThrows<InvalidDataException>(() => ContentLoader.FromJson(recipeJson, ReadRecipe, "recipes.json"));
+        Assert(nested.Message.Contains("rows[1].inputs[0]") && nested.Message.Contains("field 'count'"),
+            "nested error carries the full path");
+
+        var recipes = ContentLoader.FromJson(recipeJson.Replace(@"""count"": ""2""", @"""count"": 2"), ReadRecipe, "recipes.json");
+        AssertEqual("ingot", recipes.Get("ingot").Result, "nested rows load");
+        AssertEqual(1, recipes.Get("torch").Inputs[0].Count, "nested row values");
+
+        // Determinism: the same bytes load to the same table every time.
+        var again = ContentLoader.FromJson(json, ReadItem, "items.json");
+        AssertEqual(table.Entries.Count, again.Entries.Count, "reload count");
+        for (var i = 0; i < table.Entries.Count; i++)
+        {
+            AssertEqual(table.Entries[i].Id, again.Entries[i].Id, "reload id order");
+            AssertEqual(table.Entries[i].Value.Name, again.Entries[i].Value.Name, "reload value");
+        }
+
+        // Raw detaches the element; it stays readable after the load.
+        var rawRow = ContentLoader.FromJson(
+            """{ "rows": [ { "id": "a", "extra": { "deep": [ 1, 2 ] } } ] }""",
+            row => row.Raw("extra"), "raw.json");
+        AssertEqual(2, rawRow.Get("a").GetProperty("deep").GetArrayLength(), "raw clone outlives the load");
+    }
+
+    // --- Content samples: two structurally different game types sharing one
+    // pipeline (scope.md gap 7: sample + schema convention, shape-agnostic).
+    private sealed record ItemRow(string Id, string Name, int Price, string[] Tags);
+    private sealed record IngredientRow(string Item, int Count);
+    private sealed record RecipeRow(string Id, string Result, int ResultCount, IngredientRow[] Inputs, int Seconds);
+    private sealed record ChoiceRow(string Label, string Next);
+    private sealed record DialogueRow(
+        string Id, string Speaker, string Portrait, string[] Lines,
+        string? Next, ChoiceRow[] Choices, string? Ending, bool SavePoint);
+
+    private static ItemRow ReadItemRow(ContentRow row)
+    {
+        row.Only("id", "name", "price", "tags");
+        return new ItemRow(row.RequireString("id"), row.RequireString("name"),
+            row.RequireInt32("price"), row.OptionalStringArray("tags").ToArray());
+    }
+
+    private static RecipeRow ReadRecipeRow(ContentRow row)
+    {
+        row.Only("id", "result", "resultCount", "inputs", "seconds");
+        var inputs = row.RequireRows("inputs").Select(input =>
+        {
+            input.Only("item", "count");
+            return new IngredientRow(input.RequireString("item"), input.RequireInt32("count"));
+        }).ToArray();
+        return new RecipeRow(row.RequireString("id"), row.RequireString("result"),
+            row.RequireInt32("resultCount"), inputs, row.OptionalInt32("seconds") ?? 0);
+    }
+
+    private static DialogueRow ReadDialogueRow(ContentRow row)
+    {
+        row.Only("id", "speaker", "portrait", "lines", "next", "choices", "ending", "savePoint");
+        var choices = row.OptionalRows("choices").Select(choice =>
+        {
+            choice.Only("label", "next");
+            return new ChoiceRow(choice.RequireString("label"), choice.RequireString("next"));
+        }).ToArray();
+        return new DialogueRow(row.RequireString("id"), row.RequireString("speaker"),
+            row.OptionalString("portrait") ?? "", row.RequireStringArray("lines").ToArray(),
+            row.OptionalString("next"), choices, row.OptionalString("ending"),
+            row.OptionalBoolean("savePoint") ?? false);
+    }
+
+    // Second-pass validation is game-side by design (the engine owns shape and
+    // id uniqueness; cross-table and business rules stay with the game).
+    private static void ValidateRecipes(ContentTable<ItemRow> items, ContentTable<RecipeRow> recipes)
+    {
+        foreach (var entry in recipes.Entries)
+        {
+            var recipe = entry.Value;
+            if (!items.Contains(recipe.Result))
+                throw new InvalidDataException($"{recipes.Source}: recipe '{entry.Id}' results in unknown item '{recipe.Result}'");
+            foreach (var input in recipe.Inputs)
+            {
+                if (!items.Contains(input.Item))
+                    throw new InvalidDataException(
+                        $"{recipes.Source}: recipe '{entry.Id}' consumes unknown item '{input.Item}'");
+            }
+        }
+    }
+
+    private static void ValidateDialogue(ContentTable<DialogueRow> nodes)
+    {
+        foreach (var entry in nodes.Entries)
+        {
+            var node = entry.Value;
+            var exits = (node.Next is null ? 0 : 1) + (node.Choices.Length > 0 ? 1 : 0) + (node.Ending is null ? 0 : 1);
+            if (exits != 1)
+                throw new InvalidDataException(
+                    $"{nodes.Source}: node '{entry.Id}' must have exactly one of next/choices/ending");
+            var targets = node.Choices.Select(choice => choice.Next)
+                .Concat(node.Next is null ? Array.Empty<string>() : new[] { node.Next });
+            foreach (var target in targets)
+            {
+                if (!nodes.Contains(target))
+                    throw new InvalidDataException(
+                        $"{nodes.Source}: node '{entry.Id}' points at unknown node '{target}'");
+            }
+        }
+    }
+
+    private static void ContentSampleTables()
+    {
+        var root = FindRepoRoot();
+        if (root is null) throw new TestSkippedException("repository root not found");
+
+        // Farm type: flat rows + nested ingredient rows + cross-table references.
+        var items = ContentLoader.LoadFile(Path.Combine(root, "examples", "content-items.json"), ReadItemRow);
+        var recipes = ContentLoader.LoadFile(Path.Combine(root, "examples", "content-recipes.json"), ReadRecipeRow);
+        AssertEqual(5, items.Count, "item rows load");
+        AssertEqual(3, recipes.Count, "recipe rows load");
+        AssertNear(80f, items.Get("bread").Price, "lookup by id");
+        AssertEqual(2, recipes.Get("kitchen-salad").Inputs.Length, "nested ingredient rows");
+        AssertEqual("tomato", recipes.Get("kitchen-salad").Inputs[0].Item, "nested row values");
+        ValidateRecipes(items, recipes); // shipped examples pass the reference check
+
+        // VN type: nested choices, optional fields, node self-references.
+        var dialogue = ContentLoader.LoadFile(Path.Combine(root, "examples", "content-dialogue.json"), ReadDialogueRow);
+        AssertEqual(5, dialogue.Count, "dialogue nodes load");
+        var choice = dialogue.Get("choice-1");
+        AssertEqual(3, choice.Choices.Length, "nested choice rows");
+        AssertEqual("stargaze", choice.Choices[0].Next, "choice targets");
+        AssertEqual("", dialogue.Get("intro").Portrait, "optional string defaults");
+        Assert(dialogue.Get("intro").Next == "choice-1", "optional string present");
+        Assert(dialogue.Get("stargaze").Choices.Length == 0, "absent choices read empty");
+        Assert(dialogue.Get("stargaze").Ending == "meteor", "ending branch");
+        Assert(dialogue.Get("intro").SavePoint, "optional bool present");
+        ValidateDialogue(dialogue); // shipped example passes the reference check
+
+        // Negative: second-pass validators catch broken references (game-side).
+        var badRecipe = ContentLoader.FromJson(
+            """{ "rows": [ { "id": "r", "result": "unicorn", "resultCount": 1, "inputs": [ { "item": "wheat", "count": 1 } ] } ] }""",
+            ReadRecipeRow, "recipes.json");
+        var badResult = AssertThrows<InvalidDataException>(() => ValidateRecipes(items, badRecipe));
+        Assert(badResult.Message.Contains("'r'") && badResult.Message.Contains("unicorn"),
+            "unknown result item is named");
+
+        var badInput = ContentLoader.FromJson(
+            """{ "rows": [ { "id": "r", "result": "flour", "resultCount": 1, "inputs": [ { "item": "unicorn", "count": 1 } ] } ] }""",
+            ReadRecipeRow, "recipes.json");
+        var badInputError = AssertThrows<InvalidDataException>(() => ValidateRecipes(items, badInput));
+        Assert(badInputError.Message.Contains("unicorn"), "unknown input item is named");
+
+        var dangling = ContentLoader.FromJson(
+            """{ "rows": [ { "id": "a", "speaker": "S", "lines": [ "x" ], "next": "nowhere" } ] }""",
+            ReadDialogueRow, "dialogue.json");
+        var danglingError = AssertThrows<InvalidDataException>(() => ValidateDialogue(dangling));
+        Assert(danglingError.Message.Contains("'a'") && danglingError.Message.Contains("nowhere"),
+            "dangling node reference is named");
+
+        var twoExits = ContentLoader.FromJson(
+            """{ "rows": [ { "id": "a", "speaker": "S", "lines": [ "x" ], "next": "a", "ending": "e" } ] }""",
+            ReadDialogueRow, "dialogue.json");
+        var twoExitsError = AssertThrows<InvalidDataException>(() => ValidateDialogue(twoExits));
+        Assert(twoExitsError.Message.Contains("exactly one of next/choices/ending"),
+            "business rule stays game-side and loud");
+
+        var noExit = ContentLoader.FromJson(
+            """{ "rows": [ { "id": "a", "speaker": "S", "lines": [ "x" ] } ] }""",
+            ReadDialogueRow, "dialogue.json");
+        AssertThrows<InvalidDataException>(() => ValidateDialogue(noExit), "a node without an exit is loud");
     }
 
     private static void SpatialHashRules()
@@ -3956,7 +4258,7 @@ internal static class Program
         // Architecture lock (design 3.1): simulation layers are platform-free
         // and never reference host layers -- observation, hosting and tooling
         // sit above the simulation, never inside it.
-        var simulation = new[] { "Niantu.Core", "Niantu.Std2D", "Niantu.Headless", "Niantu.Games", "Niantu.Demo", "Niantu.Assets" };
+        var simulation = new[] { "Niantu.Core", "Niantu.Std2D", "Niantu.Headless", "Niantu.Games", "Niantu.Demo", "Niantu.Assets", "Niantu.Content" };
         var hosts = new[] { "Niantu.Platform.SDL3", "Niantu.Play", "Niantu.Cli", "Niantu.Debug", "Niantu.Eval" };
         foreach (var project in simulation)
         {
@@ -3971,10 +4273,21 @@ internal static class Program
             }
         }
 
+        // Content is a capability extension package (design §9-25): it keeps
+        // the loosest possible coupling to the engine body -- zero engine
+        // dependencies at all.
+        var content = File.ReadAllText(Path.Combine(root, "src", "Niantu.Content", "Niantu.Content.csproj"));
+        foreach (var other in new[] { "Niantu.Abstractions", "Niantu.Core", "Niantu.Std2D", "Niantu.Headless", "Niantu.Games", "Niantu.Demo", "Niantu.Assets", "Niantu.Input" })
+        {
+            Assert(
+                !content.Contains(other + ".csproj", StringComparison.OrdinalIgnoreCase),
+                $"Niantu.Content must not reference {other} (zero engine dependencies)");
+        }
+
         // Core is the base: nothing below it, nothing beside it except the
         // abstractions port.
         var core = File.ReadAllText(Path.Combine(root, "src", "Niantu.Core", "Niantu.Core.csproj"));
-        foreach (var other in new[] { "Niantu.Std2D", "Niantu.Headless", "Niantu.Games", "Niantu.Demo", "Niantu.Assets" })
+        foreach (var other in new[] { "Niantu.Std2D", "Niantu.Headless", "Niantu.Games", "Niantu.Demo", "Niantu.Assets", "Niantu.Content" })
         {
             Assert(
                 !core.Contains(other + ".csproj", StringComparison.OrdinalIgnoreCase),

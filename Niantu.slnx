@@ -5,6 +5,7 @@
     <Project Path="src/Niantu.Cli/Niantu.Cli.csproj" />
     <Project Path="src/Niantu.Cli.App/Niantu.Cli.App.csproj" />
     <Project Path="src/Niantu.CodeGen/Niantu.CodeGen.csproj" />
+    <Project Path="src/Niantu.Content/Niantu.Content.csproj" />
     <Project Path="src/Niantu.Core/Niantu.Core.csproj" />
     <Project Path="src/Niantu.Debug/Niantu.Debug.csproj" />
     <Project Path="src/Niantu.Debug.App/Niantu.Debug.App.csproj" />

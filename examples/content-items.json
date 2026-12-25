@@ -1,0 +1,9 @@
+{
+  "rows": [
+    { "id": "wheat", "name": "Wheat", "price": 10, "tags": ["crop", "seed"] },
+    { "id": "flour", "name": "Flour", "price": 30, "tags": ["processed"] },
+    { "id": "bread", "name": "Bread", "price": 80, "tags": ["food"] },
+    { "id": "tomato", "name": "Tomato", "price": 25, "tags": ["crop", "food"] },
+    { "id": "salad", "name": "Tomato Salad", "price": 60, "tags": ["food"] }
+  ]
+}

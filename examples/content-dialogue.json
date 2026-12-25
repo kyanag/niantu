@@ -1,0 +1,48 @@
+{
+  "rows": [
+    {
+      "id": "intro",
+      "speaker": "Narrator",
+      "portrait": "",
+      "lines": [ "The old observatory at night.", "I push the door open." ],
+      "next": "choice-1",
+      "savePoint": true
+    },
+    {
+      "id": "choice-1",
+      "speaker": "Xiaoman",
+      "portrait": "moon",
+      "lines": [ "It's you... want to watch the stars together?" ],
+      "choices": [
+        { "label": "Watch the stars", "next": "stargaze" },
+        { "label": "Just talk", "next": "talk" },
+        { "label": "Leave", "next": "leave" }
+      ],
+      "savePoint": false
+    },
+    {
+      "id": "stargaze",
+      "speaker": "Xiaoman",
+      "portrait": "moon",
+      "lines": [ "Look, a shooting star!", "Make a wish..." ],
+      "ending": "meteor",
+      "savePoint": true
+    },
+    {
+      "id": "talk",
+      "speaker": "Xiaoman",
+      "portrait": "moon",
+      "lines": [ "Hehe, that is like you." ],
+      "ending": "moonlight",
+      "savePoint": false
+    },
+    {
+      "id": "leave",
+      "speaker": "Narrator",
+      "portrait": "",
+      "lines": [ "I turn around and leave." ],
+      "ending": "departure",
+      "savePoint": false
+    }
+  ]
+}

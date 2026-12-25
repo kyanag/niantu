@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsAotCompatible>true</IsAotCompatible>
+    <PackageId>Niantu.Content</PackageId>
+    <Description>Niantu (粘土引擎): data-driven content tables (loud load contract, game-owned row shapes).</Description>
+  </PropertyGroup>
+  <!-- Capability extension package (docs/design.md §9-25): deliberately
+       references no Niantu package; the loosest possible coupling to the
+       engine body. Keep it that way. -->
+</Project>

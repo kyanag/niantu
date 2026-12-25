@@ -85,6 +85,18 @@ world.Set(lift, new AutoMover { Origin = 100f, Range = 32f, Speed = 1f, Directio
 var schedule = new Schedule().Add(new MoverSystem()) /* ... */ .Add(new RideSystem()); // 载人 = 这个顺序
 ```
 
+数据驱动的内容表（物品/配方/对话……形状是游戏的，表机制是通用的；`Niantu.Content` 能力扩展包）：
+
+```csharp
+// 表 = JSON { "rows": [...] }，行带唯一 "id"；行读取器是游戏侧纯函数（形状游戏自定义）
+var items = ContentLoader.LoadFile("content/items.json", ReadItemRow);
+var recipes = ContentLoader.LoadFile("content/recipes.json", ReadRecipeRow);
+
+// 启动期响亮校验：缺 id/重复 id/未知字段/坏类型都在加载时炸，带 rows[3].inputs[1] 定位；
+// 内容 = 环境，不进快照不进哈希；状态用 string id 引用行。
+if (!items.Contains(recipes.Get("oven-bread").Result)) throw ...;  // 跨表引用 = 游戏侧二段校验
+```
+
 系统排序、快照格式、事件因果、查询语言等细节见 [docs/design.md](docs/design.md)。
 
 ## 快速开始：做 / 修 / 查一个游戏
@@ -479,7 +491,8 @@ dotnet src\Niantu.Cli.App\bin\Debug\net10.0\niantu.dll new-game my.asteroids --e
 | --- | --- |
 | `Niantu.Core` | `World` / `ISystem` / `TickContext` / `SimRng` / 事件——模拟骨架，你的系统只通过它读写 |
 | `Niantu.Std2D` | 2D 组件（`Position`/`Size`/`Sprite`/`Velocity`/`Camera`/`Animator`/`Text`/`TextureRef`/`Rotation`/`Flip`/`Tween*`）、碰撞（AABB/圆/瓦片 + 最小推出）、`SpatialHash`、`TilemapData`、`TilemapLayers`（多层瓦片 + 逐层碰撞开关）、`GridPathfinder`（确定性网格 A*）、平台运动学惯例件（`OneWaySolid`/`AutoMover` 组件 + `Collision.OneWayLand` + `MoverSystem`）、`ParticleSystem`、`MovementSystem`/`AnimationSystem`/`TweenSystem` |
-| `Niantu.Assets` | 图像/纹理解码（PNG/JPEG/BMP/TGA/GIF/DDS/KTX……）、Tiled `.tmx` 地图导入 |
+| `Niantu.Assets` | 图像/纹理解码（PNG/JPEG/BMP/TGA/GIF/DDS/KTX……）、Tiled `.tmx` 地图导入、音频解码（WAV/OGG/MP3 + 流式 BGM） |
+| `Niantu.Content` | 数据驱动内容表（能力扩展包，零引擎依赖）：`ContentLoader`/`ContentTable<T>`/`ContentRow`——响亮校验的表加载 + id 查找，行形状游戏自定义 |
 | `Niantu.Input` | `ActionMap` 动作映射：键 / 手柄按钮 / 手柄轴 / 触摸区域 / 滑动手势 / 量化模拟轴 |
 | `Niantu.Games` | `IGame` / `GameCatalog` 注册——你的游戏在这里登记 |
 | `Niantu.Abstractions` | 平台与渲染契约（自定义平台适配器/渲染器时才需要碰） |

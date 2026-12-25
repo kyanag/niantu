@@ -19,7 +19,11 @@
                  music (docs/audio-gaps-plan.md).
          0.7.0 = engine gap 6 platformer kinematics conventions: OneWaySolid/
                  AutoMover, Collision.OneWayLand, MoverSystem
-                 (docs/kinematics-gaps-plan.md). -->
-    <Version>0.7.0</Version>
+                 (docs/kinematics-gaps-plan.md).
+         0.8.0 = engine gap 7 content data conventions: Niantu.Content
+                 capability package (ContentLoader/ContentTable/ContentRow),
+                 type-generic specialization principle (docs/design.md §9-25,
+                 docs/content-gaps-plan.md). -->
+    <Version>0.8.0</Version>
   </PropertyGroup>
 </Project>

@@ -6,6 +6,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Niantu.Abstractions\Niantu.Abstractions.csproj" />
     <ProjectReference Include="..\..\src\Niantu.Assets\Niantu.Assets.csproj" />
+    <ProjectReference Include="..\..\src\Niantu.Content\Niantu.Content.csproj" />
     <ProjectReference Include="..\..\src\Niantu.Core\Niantu.Core.csproj" />
     <ProjectReference Include="..\..\src\Niantu.Headless\Niantu.Headless.csproj" />
     <ProjectReference Include="..\..\src\Niantu.Std2D\Niantu.Std2D.csproj" />

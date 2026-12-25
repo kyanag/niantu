@@ -84,7 +84,8 @@ Niantu 是个人项目，做不到、也不打算做 Cocos/Unity 那种历史悠
 > 这是一张会过期的快照：随实现进展更新或销账。符号：✅ 够用 / 🟡 部分（有替代或在游戏侧）/ ❌ 缺。
 > 总体判断：**骨干已全面够用**（确定性模拟、快照/存档、回放、调试协议、评测、输入全通道、
 > 纹理/精灵表/旋转/翻转/补间/粒子、多层瓦片、确定性寻路、Tiled 导入、音频管线）。缺口收敛到
-> **内容数据约定（⑦）**按需跟进（⑥ 平台运动学惯例件已落地）。按本文分层，
+> **内容数据约定（⑦）**已按类型特化三原则落地（独立能力扩展包 `Niantu.Content`，见
+> [content-gaps-plan.md](content-gaps-plan.md)）。按本文分层，
 > 任务/对话/装备/连段/种植等玩法上层建筑归游戏侧、不算引擎缺口；表现层底座（中文文本、
 > y-sort、UI 原语）与内容层底座（多层瓦片、寻路）已补齐。
 
@@ -97,7 +98,7 @@ Niantu 是个人项目，做不到、也不打算做 Cocos/Unity 那种历史悠
 | 多层瓦片 | ✅ | `TilemapLayers` 多层合成 + 逐层碰撞开关（复合碰撞 = 碰撞开启层的并集，`Collision.AabbTilemap` 栈重载）；每层自己的图集（`TilemapRenderLayer` 分层渲染，一层一 tileset）；Tiled 多层导入（`ToTileLayers`） |
 | 深度排序（y-sort） | ✅ | `YSort` 组件：同 `Layer` 内按脚底（`Position.Y + Size.H`）或自定义 `Key` 动态排序，平局按 `EntityId`（总序、确定）；未带组件的精灵保持历史 `(Layer, EntityId)` 序 |
 | 时间推进 | ✅ | tick 天然即时间，日历/季节是游戏侧系统 |
-| 数据驱动内容（作物/物品/配方） | 🟡 | JSON/codec/`IFileSystem` 基建在，缺"内容表"约定与样例 |
+| 数据驱动内容（作物/物品/配方） | ✅ | 内容表模式已补（`Niantu.Content`：表加载 + 响亮校验 + id 引用，schema 约定 design §4.10；样例 items/recipes + dialogue）；作物生长期/合成规则等玩法留游戏侧 |
 | NPC 对话与日程 | 🟡 | 对话逻辑游戏侧；底座已齐（中文文本 + `GridPathfinder` 寻路） |
 | 存档 | ✅ | 快照即完整模拟状态，恢复续跑同哈希；存档槽管理属宿主/游戏侧 |
 
@@ -124,7 +125,7 @@ Niantu 是个人项目，做不到、也不打算做 Cocos/Unity 那种历史悠
 
 | 需求 | 状态 | 说明 |
 | --- | --- | --- |
-| 队伍/技能/装备/任务数据 | 🟡 | 同"数据驱动内容"缺口 |
+| 队伍/技能/装备/任务数据 | ✅ | 同"数据驱动内容"缺口——内容表模式已补（任意行形状 + id 引用）；任务/装备规则留游戏侧 |
 | 对话树 | 🟡 | 游戏侧；中文文本 + UI 原语底座已补（`FontAtlas`/`TextLayout`、`NineSlice`/`UiLayout`/`UiInteraction`） |
 | 触屏输入 | ✅ | 多点触控/触摸区域/滑动/指针/笔压全通道（真机挂账待设备） |
 | 存档 | ✅ | 快照 |
@@ -173,7 +174,7 @@ Niantu 是个人项目，做不到、也不打算做 Cocos/Unity 那种历史悠
 | 4 | **多层瓦片合成 + 逐瓦片碰撞语义** | 3/6 | ✅ 已销账（`TilemapLayers` 多层 + 逐层碰撞开关 + 复合 `AabbTilemap`；`TilemapRenderLayer` 一层一图集分层渲染；Tiled `ToTileLayers` 多层导入；"一层一 tileset" 判决见 design §9） |
 | 5 | **寻路（确定性 A*）** | 3/6 | ✅ 已销账（`GridPathfinder` 整数 A*：4/8 连通、8 向禁拐角、平局全序（f → h → y → x → 入队序）、可选展开预算；与 `TilemapLayers` 复合对接；"同地图同起终点 → 同路径"入确定性合同） |
 | 6 | **平台运动学原语** | 1/6 | ✅ 已销账（降级为可选惯例件落地：`OneWaySolid`/`AutoMover` 组件 + `Collision.OneWayLand` 纯函数 + `MoverSystem` 巡航；垂直 mover 隐式载人 = 调度序合同，见 [kinematics-gaps-plan.md](kinematics-gaps-plan.md)）；斜坡/手感常量/水平载人留游戏侧 |
-| 7 | **内容数据约定** | 3/6 | 基建在 → 游戏内容表模式（样例 + schema 约定） |
+| 7 | **内容数据约定** | 3/6 | ✅ 已销账（游戏内容表模式落为能力扩展包 `Niantu.Content`：`{ "rows": [...] }` + 非空唯一 `"id"` + 响亮校验 + 状态按 id 引用；行形状游戏自定义，双类型样例证"类型通用"，见 [content-gaps-plan.md](content-gaps-plan.md)） |
 | 8 | **音频格式面** | 2/6（次要） | ✅ 已销账（WAV/OGG/MP3 三格式：`AudioLoader` 内容嗅探 + `PcmAudio`/`IPcmStream` 统一 S16LE；BGM 流式解码 + 循环无缝重绕（`LoopingPcmStream`）；cue 解析定序 wav→ogg→mp3；NVorbis/NLayer 纯托管解码，见 [audio-gaps-plan.md](audio-gaps-plan.md)） |
 
 ### 明确不需要补充
@@ -187,10 +188,10 @@ Niantu 是个人项目，做不到、也不打算做 Cocos/Unity 那种历史悠
 
 ### 排期含义
 
-按"离目标游戏类型最近"排序：**①中文文本 ②UI 原语 ③y-sort ④多层瓦片 ⑤寻路 ⑧音频格式面 ⑥平台运动学惯例件全部已补**
+按"离目标游戏类型最近"排序：**①中文文本 ②UI 原语 ③y-sort ④多层瓦片 ⑤寻路 ⑧音频格式面 ⑥平台运动学惯例件 ⑦内容数据约定全部已补**
 （`FontAtlas`/`TextLayout`、`NineSlice`/`UiLayout`/`UiInteraction`、`YSort`、`TilemapLayers`/
-`TilemapRenderLayer`、`GridPathfinder`、`AudioLoader`、`OneWaySolid`/`AutoMover`/`Collision.OneWayLand`/`MoverSystem`，见 [engine-gaps-plan.md](engine-gaps-plan.md) /
-[audio-gaps-plan.md](audio-gaps-plan.md) / [kinematics-gaps-plan.md](kinematics-gaps-plan.md)）；⑦内容数据约定按需跟进。**
+`TilemapRenderLayer`、`GridPathfinder`、`AudioLoader`、`OneWaySolid`/`AutoMover`/`Collision.OneWayLand`/`MoverSystem`、`Niantu.Content`，见 [engine-gaps-plan.md](engine-gaps-plan.md) /
+[audio-gaps-plan.md](audio-gaps-plan.md) / [kinematics-gaps-plan.md](kinematics-gaps-plan.md) / [content-gaps-plan.md](content-gaps-plan.md)）；共性缺口清零，后续按目标游戏类型推进小样。**
 除此之外，六类游戏的骨架今天就能开写。
 
 ### 真机试玩教训（2026-12-24，内置三游戏真机实测；证据与发现详见 [device-checklist.md](device-checklist.md) §5）
