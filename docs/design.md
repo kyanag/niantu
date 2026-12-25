@@ -11,7 +11,10 @@
 > **共性缺口 ①–⑧ 全部销账**（④ 多层瓦片、⑤ 确定性 A*、⑧ 音频格式面、⑥ 平台运动学惯例件、⑦ 内容数据约定 + 类型特化三原则 §9-25；
 > 实施记录见 [engine-gaps-plan.md](engine-gaps-plan.md) / [audio-gaps-plan.md](audio-gaps-plan.md) /
 > [kinematics-gaps-plan.md](kinematics-gaps-plan.md) / [content-gaps-plan.md](content-gaps-plan.md)），
-> 输入层 A/B 档已落地（[input-gaps-plan.md](input-gaps-plan.md)），B 派交付形态迁移已完成（[migration-plan.md](migration-plan.md)）。
+> 输入层 A/B 档已落地（[input-gaps-plan.md](input-gaps-plan.md)），B 派交付形态迁移已完成（[migration-plan.md](migration-plan.md)）；
+> **三层分层纪律已落地**（§9-26 / [layering.md](layering.md)，2026-12-25）：示例游戏搬 `examples/games/`（层 3 只以
+> examples 形态在库、不进包面），层 2 `Niantu.Genres` 首件 = 平台运动学惯例件（`Niantu.Genres.Platformer`），
+> 依赖方向 `1 ← 2 ← 3` 由 `LayerBoundaries` 守门；包版本 0.9.0。
 > 项目位于 `F:\projects\Niantu\`。
 >
 > 已实现且通过测试：固定步长 tick、World/ECS、组件 schema（**Roslyn source generator 生成**）、

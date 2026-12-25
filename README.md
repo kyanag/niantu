@@ -531,7 +531,8 @@ dotnet src\Niantu.Cli.App\bin\Debug\net10.0\niantu.dll new-game my.asteroids --e
 - **Tiled 导入是薄层**：正交地图、方形 tile、**一层一 tileset**（多 tileset 地图按层绑定，
   一层混刷多素材报错提示拆层）；多层瓦片合成与逐层碰撞开关已支持（`TilemapLayers`）；
   hex / 无限地图 / 多边形对象 / 图块集混刷明确报错。
-- **碰撞够用即止**：AABB/圆/瓦片 + 最小推出；无斜坡、单向平台、移动平台载人。
+- **碰撞够用即止**：AABB/圆/瓦片 + 最小推出；无斜坡。单向平台 + 移动平台载人是
+  `Niantu.Genres.Platformer` 可选惯例件（垂直隐式载人 = 调度序合同，水平载人与手感常量留游戏侧）。
 - **玩法上层建筑是游戏侧代码**：任务/对话/物品栏/连段/种植等规则由你的系统实现（引擎只给底座）——
   这是 [docs/scope.md](docs/scope.md) 的分层设计，不是缺失。
 - **程序生成写在你的系统里**：场景文件不带随机生成器（RNG 状态随快照给定）；地牢/掉落等生成逻辑
@@ -553,12 +554,18 @@ dotnet src\Niantu.Cli.App\bin\Debug\net10.0\niantu.dll new-game my.asteroids --e
   （2026-12-24）——`Niantu.*` 全家桶 **0.1.0** 可 `dotnet pack`（本地 feed），外部模板默认走
   `PackageReference`，「快照格式 v1」冻结于 [docs/compatibility.md](docs/compatibility.md)；
   两个小样的仓库外验证在 `F:\projects\niantu-games\`。
+- **代码分层纪律（2026-12-25）**：三层结构落地（[docs/layering.md](docs/layering.md)）——
+  引擎核心（层 1）/ 游戏类型通用件（层 2，`Niantu.Genres.<Genre>`）/ 游戏特化（层 3，**只以
+  `examples/` 形态在库**）。内置示例游戏搬 `examples/games/`，`Niantu.Genres` 首件 = 平台运动学
+  惯例件（`Platformer`），依赖方向由 CI 守门测试执法；包版本 **0.9.0**。后续新类型的通用做法
+  按"第二用户规则"上提（从一款游戏长出的代码先按层 3 对待）。
 
 ## 更多文档
 
 | 文档 | 内容 |
 | --- | --- |
 | [docs/scope.md](docs/scope.md) | 引擎范围：目标游戏类型、能力边界、拒绝线、现状差距附录 |
+| [docs/layering.md](docs/layering.md) | 代码分层：三层结构（引擎核心/类型通用件/游戏特化）、分类判据、依赖方向与上提流程 |
 | [docs/design.md](docs/design.md) | 技术设计：架构、确定性纪律、快照/回放格式、调试协议、路线图 |
 | [docs/device-checklist.md](docs/device-checklist.md) | 真机验证清单（听感/手感/触控/笔压） |
 | [docs/eval-discrimination.md](docs/eval-discrimination.md) | 评测体系与区分力（给 agent 出题/验收时看） |
