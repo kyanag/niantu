@@ -175,7 +175,7 @@ Niantu 是个人项目，做不到、也不打算做 Cocos/Unity 那种历史悠
 | 3 | **深度排序（y-sort）** | 4/6 | ✅ 已销账（`YSort` 组件，按 Y 或自定义 key 动态排序；见 Std2D） |
 | 4 | **多层瓦片合成 + 逐瓦片碰撞语义** | 3/6 | ✅ 已销账（`TilemapLayers` 多层 + 逐层碰撞开关 + 复合 `AabbTilemap`；`TilemapRenderLayer` 一层一图集分层渲染；Tiled `ToTileLayers` 多层导入；"一层一 tileset" 判决见 design §9） |
 | 5 | **寻路（确定性 A*）** | 3/6 | ✅ 已销账（`GridPathfinder` 整数 A*：4/8 连通、8 向禁拐角、平局全序（f → h → y → x → 入队序）、可选展开预算；与 `TilemapLayers` 复合对接；"同地图同起终点 → 同路径"入确定性合同） |
-| 6 | **平台运动学原语** | 1/6 | ✅ 已销账（降级为可选惯例件落地：`OneWaySolid`/`AutoMover` 组件 + `Collision.OneWayLand` 纯函数 + `MoverSystem` 巡航；垂直 mover 隐式载人 = 调度序合同，见 [kinematics-gaps-plan.md](kinematics-gaps-plan.md)）；斜坡/手感常量/水平载人留游戏侧 |
+| 6 | **平台运动学原语** | 1/6 | ✅ 已销账（降级为可选惯例件落地：`OneWaySolid`/`AutoMover` 组件 + `PlatformerCollision.OneWayLand` 纯函数 + `MoverSystem` 巡航，住 `Niantu.Genres.Platformer` 类型通用件；垂直 mover 隐式载人 = 调度序合同，见 [kinematics-gaps-plan.md](kinematics-gaps-plan.md)）；斜坡/手感常量/水平载人留游戏侧 |
 | 7 | **内容数据约定** | 3/6 | ✅ 已销账（游戏内容表模式落为能力扩展包 `Niantu.Content`：`{ "rows": [...] }` + 非空唯一 `"id"` + 响亮校验 + 状态按 id 引用；行形状游戏自定义，双类型样例证"类型通用"，见 [content-gaps-plan.md](content-gaps-plan.md)） |
 | 8 | **音频格式面** | 2/6（次要） | ✅ 已销账（WAV/OGG/MP3 三格式：`AudioLoader` 内容嗅探 + `PcmAudio`/`IPcmStream` 统一 S16LE；BGM 流式解码 + 循环无缝重绕（`LoopingPcmStream`）；cue 解析定序 wav→ogg→mp3；NVorbis/NLayer 纯托管解码，见 [audio-gaps-plan.md](audio-gaps-plan.md)） |
 
@@ -192,7 +192,7 @@ Niantu 是个人项目，做不到、也不打算做 Cocos/Unity 那种历史悠
 
 按"离目标游戏类型最近"排序：**①中文文本 ②UI 原语 ③y-sort ④多层瓦片 ⑤寻路 ⑧音频格式面 ⑥平台运动学惯例件 ⑦内容数据约定全部已补**
 （`FontAtlas`/`TextLayout`、`NineSlice`/`UiLayout`/`UiInteraction`、`YSort`、`TilemapLayers`/
-`TilemapRenderLayer`、`GridPathfinder`、`AudioLoader`、`OneWaySolid`/`AutoMover`/`Collision.OneWayLand`/`MoverSystem`、`Niantu.Content`，见 [engine-gaps-plan.md](engine-gaps-plan.md) /
+`TilemapRenderLayer`、`GridPathfinder`、`AudioLoader`、`OneWaySolid`/`AutoMover`/`PlatformerCollision.OneWayLand`/`MoverSystem`（`Niantu.Genres.Platformer` 类型通用件）、`Niantu.Content`，见 [engine-gaps-plan.md](engine-gaps-plan.md) /
 [audio-gaps-plan.md](audio-gaps-plan.md) / [kinematics-gaps-plan.md](kinematics-gaps-plan.md) / [content-gaps-plan.md](content-gaps-plan.md)）；共性缺口清零，后续按目标游戏类型推进小样。**
 除此之外，六类游戏的骨架今天就能开写。
 
