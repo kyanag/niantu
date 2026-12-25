@@ -15,6 +15,7 @@ using SdlPenAxis = global::SDL.SDL_PenAxis;
 using SdlEventType = global::SDL.SDL_EventType;
 using SdlInitFlags = global::SDL.SDL_InitFlags;
 using SdlScancode = global::SDL.SDL_Scancode;
+using SdlWheelDirection = global::SDL.SDL_MouseWheelDirection;
 using SdlWindow = global::SDL.SDL_Window;
 using SdlWindowFlags = global::SDL.SDL_WindowFlags;
 
@@ -226,19 +227,49 @@ public sealed unsafe class Sdl3Platform : IPlatform, IDisposable
                     break;
 
                 case SdlEventType.SDL_EVENT_MOUSE_BUTTON_DOWN:
-                    if (sdlEvent.button.button != MouseButtonLeft) break;
-                    transitions.AddRange(_input.PointerDown(
-                        _options.Actions,
-                        ToLogicalX(sdlEvent.button.x),
-                        ToLogicalY(sdlEvent.button.y)));
-                    pointer = _input.Pointer;
-                    break;
-
                 case SdlEventType.SDL_EVENT_MOUSE_BUTTON_UP:
-                    if (sdlEvent.button.button != MouseButtonLeft) break;
-                    transitions.AddRange(_input.PointerUp(_options.Actions));
+                {
+                    var down = (SdlEventType)sdlEvent.type == SdlEventType.SDL_EVENT_MOUSE_BUTTON_DOWN;
+                    var mouseName = MouseName(sdlEvent.button.button);
+                    if (mouseName is null) break;
+
+                    // The left button additionally drives the pointer channel
+                    // (position + down) like a touch; every button can be bound
+                    // to a held action through the action map.
+                    if (mouseName == "left")
+                    {
+                        if (down)
+                            transitions.AddRange(_input.PointerDown(
+                                _options.Actions,
+                                ToLogicalX(sdlEvent.button.x),
+                                ToLogicalY(sdlEvent.button.y)));
+                        else
+                            transitions.AddRange(_input.PointerUp(_options.Actions));
+                    }
+
+                    var mouseTransition = _input.UpdateMouseButton(_options.Actions, mouseName, down);
+                    if (mouseTransition is not null) transitions.Add(mouseTransition.Value);
                     pointer = _input.Pointer;
                     break;
+                }
+
+                // Wheel notches become one-tick action pulses through the
+                // swipe pipeline (a flipped wheel is un-mirrored first).
+                case SdlEventType.SDL_EVENT_MOUSE_WHEEL:
+                {
+                    var x = sdlEvent.wheel.x;
+                    var y = sdlEvent.wheel.y;
+                    if ((SdlWheelDirection)sdlEvent.wheel.direction == SdlWheelDirection.SDL_MOUSEWHEEL_FLIPPED)
+                    {
+                        x = -x;
+                        y = -y;
+                    }
+                    if (y > 0f) _input.WheelPulse(_options.Actions, "up");
+                    else if (y < 0f) _input.WheelPulse(_options.Actions, "down");
+                    if (x > 0f) _input.WheelPulse(_options.Actions, "right");
+                    else if (x < 0f) _input.WheelPulse(_options.Actions, "left");
+                    break;
+                }
 
                 case SdlEventType.SDL_EVENT_FINGER_DOWN:
                 {
@@ -339,6 +370,17 @@ public sealed unsafe class Sdl3Platform : IPlatform, IDisposable
         (byte)Math.Clamp((int)(pressure * 255f + 0.5f), 0, 255);
 
     private const byte MouseButtonLeft = 1;
+
+    /// <summary>SDL mouse button code to action-map name, or null when unknown.</summary>
+    private static string? MouseName(byte button) => button switch
+    {
+        1 => "left",
+        2 => "middle",
+        3 => "right",
+        4 => "x1",
+        5 => "x2",
+        _ => null
+    };
 
     private unsafe (int X, int Y) WindowSize()
     {

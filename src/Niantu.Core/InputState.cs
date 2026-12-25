@@ -17,6 +17,7 @@ public sealed class InputState
 {
     private readonly Dictionary<string, bool> _held = new(StringComparer.Ordinal);
     private readonly HashSet<string> _pressed = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _released = new(StringComparer.Ordinal);
 
     public bool IsDown(string action) => _held.ContainsKey(action);
 
@@ -29,6 +30,14 @@ public sealed class InputState
     /// </summary>
     public bool Pressed(string action) => _pressed.Contains(action);
 
+    /// <summary>
+    /// True on the tick an action's release edge happens: the up transition
+    /// lands here while the action was held. The pair of
+    /// <see cref="Pressed"/>: charge-and-release mechanics (hold to charge,
+    /// let go to fire) read this. Clears with the press edge each tick.
+    /// </summary>
+    public bool Released(string action) => _released.Contains(action);
+
     public void Set(string action, bool down)
     {
         if (string.IsNullOrWhiteSpace(action))
@@ -39,11 +48,18 @@ public sealed class InputState
             if (!_held.ContainsKey(action)) _pressed.Add(action);
             _held[action] = true;
         }
-        else _held.Remove(action);
+        else
+        {
+            if (_held.Remove(action)) _released.Add(action);
+        }
     }
 
-    /// <summary>Clears the per-tick press edges; the input stream calls this once per tick, before applying that tick's transitions.</summary>
-    public void BeginTick() => _pressed.Clear();
+    /// <summary>Clears the per-tick press/release edges; the input stream calls this once per tick, before applying that tick's transitions.</summary>
+    public void BeginTick()
+    {
+        _pressed.Clear();
+        _released.Clear();
+    }
 
     public IReadOnlyList<string> HeldActions =>
         _held.Keys.OrderBy(k => k, StringComparer.Ordinal).ToArray();
@@ -102,6 +118,7 @@ public sealed class InputState
     {
         _held.Clear();
         _pressed.Clear();
+        _released.Clear();
         foreach (var action in actions)
         {
             if (!string.IsNullOrWhiteSpace(action)) _held[action] = true;
@@ -112,6 +129,7 @@ public sealed class InputState
     {
         _held.Clear();
         _pressed.Clear();
+        _released.Clear();
         _analogs.Clear();
         _touches.Clear();
         PointerX = 0;

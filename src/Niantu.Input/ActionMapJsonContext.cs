@@ -27,6 +27,8 @@ internal sealed class ActionMapBindingDto
 {
     public Dictionary<string, string>? Bindings { get; set; }
     public Dictionary<string, string>? Buttons { get; set; }
+    public Dictionary<string, string>? MouseButtons { get; set; }
+    public Dictionary<string, string>? Wheels { get; set; }
     public List<ActionMapAxisDto>? Axes { get; set; }
     public List<ActionMapTouchDto>? Touches { get; set; }
     public List<ActionMapSwipeDto>? Swipes { get; set; }

@@ -14,6 +14,7 @@ public sealed class ActionInputSource : IInputSource
 {
     private readonly HashSet<string> _pressedKeys = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _pressedButtons = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _pressedMouseButtons = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _heldAxisDirections = new(StringComparer.Ordinal);
     private readonly HashSet<string> _heldTouches = new(StringComparer.Ordinal);
     private readonly Dictionary<string, bool> _held = new(StringComparer.Ordinal);
@@ -60,6 +61,34 @@ public sealed class ActionInputSource : IInputSource
         else _pressedButtons.Remove(button);
 
         return Apply(map, action);
+    }
+
+    /// <summary>
+    /// Updates one mouse button ("left" / "right" / "middle" / "x1" / "x2")
+    /// and returns the resulting action transition, or null when the button is
+    /// unbound or the action state did not change. Held semantics like a key;
+    /// the left button drives the pointer channel separately.
+    /// </summary>
+    public InputTransition? UpdateMouseButton(ActionMap map, string button, bool down)
+    {
+        var action = map.MouseButtonActionFor(button);
+        if (action is null) return null;
+
+        if (down) _pressedMouseButtons.Add(button);
+        else _pressedMouseButtons.Remove(button);
+
+        return Apply(map, action);
+    }
+
+    /// <summary>
+    /// One wheel notch in a direction ("up" / "down" / "left" / "right"):
+    /// queues a one-tick action pulse like a swipe gesture (drain with
+    /// <see cref="TakeSwipePulses"/>). Unbound directions are silent.
+    /// </summary>
+    public void WheelPulse(ActionMap map, string direction)
+    {
+        var action = map.WheelActionFor(direction);
+        if (action is not null) _pendingPulses.Add(action);
     }
 
     /// <summary>
@@ -179,9 +208,9 @@ public sealed class ActionInputSource : IInputSource
     }
 
     /// <summary>
-    /// One-tick action pulses queued by swipe gestures since the last drain.
-    /// The host records them as a press at the effective tick and a release at
-    /// the next one, so games observe exactly one held tick.
+    /// One-tick action pulses queued by swipe gestures and wheel notches since
+    /// the last drain. The host records them as a press at the effective tick
+    /// and a release at the next one, so games observe exactly one held tick.
     /// </summary>
     public IReadOnlyList<string> TakeSwipePulses()
     {
@@ -281,6 +310,8 @@ public sealed class ActionInputSource : IInputSource
             if (pair.Value == action && _pressedKeys.Contains(pair.Key)) return true;
         foreach (var pair in map.Buttons)
             if (pair.Value == action && _pressedButtons.Contains(pair.Key)) return true;
+        foreach (var pair in map.MouseButtons)
+            if (pair.Value == action && _pressedMouseButtons.Contains(pair.Key)) return true;
         foreach (var direction in _heldAxisDirections)
             if (map.AxisDirectionAction(direction) == action) return true;
         return _heldTouches.Contains(action);
@@ -292,6 +323,7 @@ public sealed class ActionInputSource : IInputSource
     {
         _pressedKeys.Clear();
         _pressedButtons.Clear();
+        _pressedMouseButtons.Clear();
         _heldAxisDirections.Clear();
         _heldTouches.Clear();
         _held.Clear();

@@ -428,6 +428,23 @@ internal static class Program
         AssertEqual("move.up", parsed.ActionFor("z"), "JSON roundtrip keeps bindings");
         AssertEqual("move.right", parsed.ActionFor("D"), "JSON roundtrip keeps defaults");
         AssertEqual(map.Bindings.Count, parsed.Bindings.Count, "JSON roundtrip binding count");
+        AssertEqual("pointer.right", parsed.MouseButtonActionFor("right"), "JSON roundtrip keeps mouse buttons");
+        AssertEqual("wheel.up", parsed.WheelActionFor("up"), "JSON roundtrip keeps wheel bindings");
+
+        // Mouse buttons bind like keys with held semantics.
+        AssertEqual("pointer.right", map.MouseButtonActionFor("right"), "default right button binding");
+        AssertEqual("pointer.middle", map.MouseButtonActionFor("Middle"), "mouse button names are case-insensitive");
+        map.BindMouseButton("x1", "dash");
+        AssertEqual("dash", map.MouseButtonActionFor("x1"), "bound mouse button");
+        map.UnbindMouseButton("middle");
+        Assert(map.MouseButtonActionFor("middle") is null, "unbound mouse button");
+        AssertThrows<ArgumentException>(() => map.BindMouseButton("thumb", "dash"), "unknown mouse button name");
+
+        // Wheel directions bind to one-tick pulses.
+        AssertEqual("wheel.down", map.WheelActionFor("down"), "default wheel binding");
+        map.BindWheel("up", "zoom.in");
+        AssertEqual("zoom.in", map.WheelActionFor("UP"), "wheel directions are case-insensitive");
+        AssertThrows<ArgumentException>(() => map.BindWheel("sideways", "zoom"), "unknown wheel direction");
 
         AssertThrows<ArgumentException>(() => map.Bind("", "move.up"));
         AssertThrows<ArgumentException>(() => map.Bind("Q", " "));
@@ -462,6 +479,24 @@ internal static class Program
         Assert(multiKey.SampleActions().TryGetValue("move.left", out held) && held, "still held via the second key");
         Assert(multiKey.UpdateKey(map, "Left", false) is not null, "release of the last key is a transition");
         Assert(!multiKey.SampleActions().ContainsKey("move.left"), "released when the last key goes up");
+
+        // Mouse buttons merge into the same action namespace as keys.
+        var mouse = new ActionInputSource();
+        var mousePress = mouse.UpdateMouseButton(map, "right", true);
+        Assert(mousePress is not null && mousePress.Value.Down && mousePress.Value.Action == "pointer.right",
+            "right button press is a transition");
+        var mouseRelease = mouse.UpdateMouseButton(map, "right", false);
+        Assert(mouseRelease is not null && !mouseRelease.Value.Down, "right button release is a transition");
+        Assert(mouse.UpdateMouseButton(map, "x1", true) is null, "unbound mouse button is silent");
+
+        // Wheel notches queue one-tick action pulses like swipes.
+        mouse.WheelPulse(map, "up");
+        var wheelPulse = mouse.TakeSwipePulses();
+        AssertEqual(1, wheelPulse.Count, "one wheel notch queues one pulse");
+        AssertEqual("wheel.up", wheelPulse[0], "wheel pulse carries the bound action");
+        map.UnbindWheel("down");
+        mouse.WheelPulse(map, "down");
+        AssertEqual(0, mouse.TakeSwipePulses().Count, "unbound wheel direction is silent");
 
         // Simulate a windowed session: keys arrive through the platform action
         // map, transitions are recorded at the tick where they take effect.
@@ -3169,21 +3204,26 @@ internal static class Program
 
     private static void SokobanStepping()
     {
-        // InputState.Pressed: exactly one press edge per down transition.
+        // InputState.Pressed/Released: exactly one edge per transition.
         var state = new InputState();
-        Assert(!state.Pressed("jump") && !state.IsDown("jump"), "no press before any input");
+        Assert(!state.Pressed("jump") && !state.Released("jump") && !state.IsDown("jump"),
+            "no edge before any input");
         state.Set("jump", true);
-        Assert(state.Pressed("jump") && state.IsDown("jump"), "press edge on the down tick");
+        Assert(state.Pressed("jump") && !state.Released("jump") && state.IsDown("jump"),
+            "press edge on the down tick");
         state.BeginTick();
         Assert(!state.Pressed("jump") && state.IsDown("jump"), "edge clears while the hold persists");
         state.Set("jump", true);
         Assert(!state.Pressed("jump"), "repeat-down is not a press");
         state.Set("jump", false);
+        Assert(state.Released("jump") && !state.IsDown("jump"), "release edge on the up tick");
         state.Set("jump", true);
-        Assert(state.Pressed("jump"), "same-tick re-press is a press");
+        Assert(state.Pressed("jump") && state.Released("jump"),
+            "same-tick re-press is a press alongside the release edge");
         state.BeginTick();
         state.Set("jump", false);
-        Assert(!state.Pressed("jump") && !state.IsDown("jump"), "release leaves neither");
+        Assert(!state.Pressed("jump") && state.Released("jump") && !state.IsDown("jump"),
+            "release leaves neither held nor pressed");
 
         // Sokoban: tap = exactly one grid step; hold walks slowly (the start
         // row has a four-cell runway to the right).

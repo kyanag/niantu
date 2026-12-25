@@ -15,10 +15,20 @@ public sealed class ActionMap
 {
     private readonly Dictionary<string, string> _bindings = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _buttons = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _mouseButtons = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _wheels = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<AxisBinding> _axes = new();
     private readonly List<TouchBinding> _touches = new();
     private readonly List<SwipeBinding> _swipes = new();
     private readonly List<AnalogBinding> _analogs = new();
+
+    /// <summary>Mouse button names the map understands (SDL-style).</summary>
+    public static readonly IReadOnlyList<string> MouseButtonNames =
+        new[] { "left", "right", "middle", "x1", "x2" };
+
+    /// <summary>Wheel directions the map understands.</summary>
+    public static readonly IReadOnlyList<string> WheelDirections =
+        new[] { "up", "down", "left", "right" };
 
     /// <summary>
     /// One gamepad axis mapped to zero, one or two directional actions.
@@ -89,11 +99,19 @@ public sealed class ActionMap
         map.BindButton("y", "backlog");
         map.BindAxis("leftx", "move.left", "move.right");
         map.BindAxis("lefty", "move.up", "move.down");
+        map.BindMouseButton("right", "pointer.right");
+        map.BindMouseButton("middle", "pointer.middle");
+        map.BindWheel("up", "wheel.up");
+        map.BindWheel("down", "wheel.down");
+        map.BindWheel("left", "wheel.left");
+        map.BindWheel("right", "wheel.right");
         return map;
     }
 
     public IReadOnlyDictionary<string, string> Bindings => _bindings;
     public IReadOnlyDictionary<string, string> Buttons => _buttons;
+    public IReadOnlyDictionary<string, string> MouseButtons => _mouseButtons;
+    public IReadOnlyDictionary<string, string> Wheels => _wheels;
     public IReadOnlyList<AxisBinding> Axes => _axes;
     public IReadOnlyList<TouchBinding> Touches => _touches;
     public IReadOnlyList<SwipeBinding> Swipes => _swipes;
@@ -122,6 +140,45 @@ public sealed class ActionMap
     }
 
     public bool UnbindButton(string button) => _buttons.Remove(button);
+
+    /// <summary>
+    /// Binds a mouse button ("left" / "right" / "middle" / "x1" / "x2") to an
+    /// action with held semantics like a key. The left button additionally
+    /// drives the pointer channel regardless of its binding.
+    /// </summary>
+    public void BindMouseButton(string button, string action)
+    {
+        if (!MouseButtonNames.Contains(button, StringComparer.OrdinalIgnoreCase))
+            throw new ArgumentException(
+                $"mouse button must be one of {string.Join("/", MouseButtonNames)}", nameof(button));
+        if (string.IsNullOrWhiteSpace(action))
+            throw new ArgumentException("action name is required", nameof(action));
+        _mouseButtons[button] = action;
+    }
+
+    public bool UnbindMouseButton(string button) => _mouseButtons.Remove(button);
+
+    public string? MouseButtonActionFor(string? button) =>
+        button is not null && _mouseButtons.TryGetValue(button, out var action) ? action : null;
+
+    /// <summary>
+    /// Binds one wheel direction ("up" / "down" / "left" / "right") to an
+    /// action. Each wheel notch queues a one-tick action pulse like a swipe.
+    /// </summary>
+    public void BindWheel(string direction, string action)
+    {
+        if (!WheelDirections.Contains(direction, StringComparer.OrdinalIgnoreCase))
+            throw new ArgumentException(
+                $"wheel direction must be one of {string.Join("/", WheelDirections)}", nameof(direction));
+        if (string.IsNullOrWhiteSpace(action))
+            throw new ArgumentException("action name is required", nameof(action));
+        _wheels[direction] = action;
+    }
+
+    public bool UnbindWheel(string direction) => _wheels.Remove(direction);
+
+    public string? WheelActionFor(string? direction) =>
+        direction is not null && _wheels.TryGetValue(direction, out var action) ? action : null;
 
     /// <summary>
     /// Binds a gamepad axis (device name such as "leftx", "righttrigger") to up
@@ -273,6 +330,36 @@ public sealed class ActionMap
             map.BindButton(pair.Key, pair.Value);
         }
 
+        foreach (var pair in dto.MouseButtons ?? new Dictionary<string, string>())
+        {
+            if (map._mouseButtons.ContainsKey(pair.Key))
+                throw new InvalidDataException(
+                    $"{source}: mouse button '{pair.Key}' is bound twice (button names are case-insensitive)");
+            try
+            {
+                map.BindMouseButton(pair.Key, pair.Value);
+            }
+            catch (ArgumentException exception)
+            {
+                throw new InvalidDataException($"{source}: mouse button '{pair.Key}': {exception.Message}");
+            }
+        }
+
+        foreach (var pair in dto.Wheels ?? new Dictionary<string, string>())
+        {
+            if (map._wheels.ContainsKey(pair.Key))
+                throw new InvalidDataException(
+                    $"{source}: wheel direction '{pair.Key}' is bound twice (directions are case-insensitive)");
+            try
+            {
+                map.BindWheel(pair.Key, pair.Value);
+            }
+            catch (ArgumentException exception)
+            {
+                throw new InvalidDataException($"{source}: wheel '{pair.Key}': {exception.Message}");
+            }
+        }
+
         foreach (var axis in dto.Axes ?? new List<ActionMapAxisDto>())
         {
             if (string.IsNullOrWhiteSpace(axis.Axis))
@@ -336,6 +423,8 @@ public sealed class ActionMap
     {
         var dto = new ActionMapBindingDto { Bindings = _bindings };
         if (_buttons.Count > 0) dto.Buttons = _buttons;
+        if (_mouseButtons.Count > 0) dto.MouseButtons = _mouseButtons;
+        if (_wheels.Count > 0) dto.Wheels = _wheels;
         if (_axes.Count > 0)
         {
             dto.Axes = _axes
