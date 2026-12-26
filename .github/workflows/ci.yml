@@ -96,6 +96,9 @@ jobs:
       # and the 16.6ms frame-budget contract.
       - name: Sample games (out-of-solution build + 132-check regression)
         shell: pwsh
+        env:
+          # Headless SDL3 host on display-less Ubuntu runners.
+          SDL_VIDEODRIVER: dummy
         run: |
           $ErrorActionPreference = 'Stop'
           foreach ($g in @('Platformer','Vn','Arpg','Party','LifeSim','Brawler')) {
@@ -112,6 +115,9 @@ jobs:
       # And the skeleton carries no built-in games: its output stays pure.
       - name: External game scaffold (pack + generate + determinism)
         shell: bash
+        env:
+          # The scaffold step also runs `play --headless` on Ubuntu.
+          SDL_VIDEODRIVER: dummy
         run: |
           set -uo pipefail
           dotnet pack Niantu.slnx -c Release -o artifacts/packages -v m

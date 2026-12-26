@@ -42,6 +42,10 @@ $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 $tmp = Join-Path ([System.IO.Path]::GetTempPath()) 'niantu-verify'
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+# The `play --headless` smoke uses SDL3's dummy video driver. Fix the process
+# environment BEFORE spawning any child: some CI runners pre-set SDL_VIDEODRIVER
+# to an empty string, which SDL3 reads at native startup and rejects.
+if (-not $env:SDL_VIDEODRIVER) { $env:SDL_VIDEODRIVER = 'dummy' }
 
 $games = @(
     @{ Name = 'platformer'; Id = 'niantu.games.platformer'; Dir = (Join-Path $here 'Platformer');
