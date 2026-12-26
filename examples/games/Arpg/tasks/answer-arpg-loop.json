@@ -1,0 +1,12 @@
+{
+  "id": "answer-arpg-loop",
+  "kind": "answer",
+  "game": "niantu.games.arpg",
+  "prompt": "刷宝闭环问答：seed 0，按 fixtures/loop.inputs.json 从城镇进地牢、击杀精英与巡逻怪、拾取鉴定并自动换装、传送回城、在商人处回血，跑满 tick 200。此时玩家装备的词缀战力（player.ArpgHero.GearPower）是多少？提交一个数。",
+  "seed": 0,
+  "untilTick": 200,
+  "inputs": "fixtures/loop.inputs.json",
+  "checks": [
+    { "type": "query", "path": "player.ArpgHero.GearPower", "expect": 3 }
+  ]
+}

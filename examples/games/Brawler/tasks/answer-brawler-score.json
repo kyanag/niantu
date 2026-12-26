@@ -1,0 +1,12 @@
+{
+  "id": "answer-brawler-score",
+  "kind": "answer",
+  "game": "niantu.games.brawler",
+  "prompt": "② 横版清版动作问答：seed 0，按 fixtures/loop.inputs.json 跑满 tick 365——三波 8 名敌人（2 小兵 / 3 含 1 壮汉 / 3 含 1 头目）全部击倒并通关。此时标量资源 score 的值是多少？提交一个数。",
+  "seed": 0,
+  "untilTick": 365,
+  "inputs": "fixtures/loop.inputs.json",
+  "checks": [
+    { "type": "query", "path": "score", "expect": 3960 }
+  ]
+}

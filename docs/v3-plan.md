@@ -1,6 +1,8 @@
 # Niantu v3 规划
 
 > 状态：**已完成（M17 收口 2026-12-26 → v3.0.0，基线 v2.6.0）**。
+> 收口后六款小样由仓库外 `F:\projects\niantu-games\` 迁回 `examples/games/`（solution 外、
+> 显式注册形态不变，冻结哈希零漂移），纳入 git 版本管理与 CI `verify.ps1` 132/132 阻塞回归。
 > 定位：v2 收口时修订了缺口发现口径（[docs/requirements-breakdown.md](requirements-breakdown.md)）——
 > 缺口来自**目标游戏类型系统级拆解对账**，不靠小样撞；小样只做验收/实证。差距表已于
 > 2026-12-25 收口（#1 #2 销账、#3 #4 挂账、#5 方向佐证），v3 把六类目标游戏的
@@ -19,7 +21,7 @@
    （layering.md 第二用户规则）就此打开——#3 对话树/任务状态机、#4 打字机/回看环
    按「上提流程」出**终局结论**（上提或留档差异，二者必居其一），不预设结论。
    ✅ 已评估（2026-12-26，M15）：**不整体上提，留档差异销账**，证据见 `layering.md`
-   「⑤④ 上提评估」与 `niantu-games/Party/README.md`。
+   「⑤④ 上提评估」与 `examples/games/Party/README.md`。
 4. **惯例件第三用户对账**：⑥ /① 小样再用地图切换约定（差距表 #1），便利件需求逐处记账——
    两个真实用户撞同一需求才立上提候选，不主动设计。✅ 已对账（2026-12-26，M16）：
    **不上提便利件，留档三用户约定与差异销账**，见 `layering.md`「地图切换三用户对账」。
@@ -48,14 +50,14 @@
 
 ### M14 · ⑥ 刷宝 ARPG 小样（P0，约 4–5 人日）→ v2.4.0（验收线 3/6）
 
-**已完成（2026-12-26）**：`niantu.games.arpg`「烬火地牢」落真身 `F:\projects\niantu-games\Arpg\`；
+**已完成（2026-12-26）**：`niantu.games.arpg`「烬火地牢」落真身 `examples/games/Arpg/`；
 游戏本体 + 参考解 + 冻结哈希 + 6 道 eval 题 + 真机可玩，`verify.ps1` 64/64 全绿。
 #5 落地结论（状态投影方案成立）、#1 第二用户记账（地牢↔城镇三处重复样板）、
 #2 规模交叉（真游戏 ~3.8ms/帧、597 drawCalls、459 事件 vs 合成基准 ~2.7ms、503、720）
-详见 `niantu-games/Arpg/README.md` 与 `requirements-breakdown.md` §7。
+详见 `examples/games/Arpg/README.md` 与 `requirements-breakdown.md` §7。
 
 形态：种子化地牢 + 刷怪 + 词缀掉落 + 换装 + HUD 的可玩竖切（暗黑2 量级单区域），
-`niantu new-game --external` 起手，真身 `F:\projects\niantu-games\`。
+`niantu new-game --external` 起手，真身 `examples/games/`。
 顺带验证（都是既有判决的落地实证，不立新缺口）：
 
 - **#5 小地图**：游戏侧状态投影（房间轮廓 + 敌人点位）落地——§6 佐证的 2D 业界默认做法；
@@ -86,7 +88,7 @@
 | 层 2 上提评估 | 0.5d | P1 | ⑤④ 实现比对，结论入 layering.md / design §9 / 差距表 #3 #4 |
 
 **验收**：小样可玩；#3/#4 出终局结论（上提或留档差异，二者必居其一）。
-**已验收（2026-12-26）**：`niantu.games.party`「星痕同行」落真身 `F:\projects\niantu-games\Party\`；
+**已验收（2026-12-26）**：`niantu.games.party`「星痕同行」落真身 `examples/games/Party/`；
 eval 6/6、冻结哈希 idle 600/seed0 `3dc6c9ffc74fa4a6` + 叙事闭环 370/seed0 `7fed6183a342774f` +
 回放逐检查点同哈希；`verify.ps1` 86/86。**#3/#4 终局结论：不整体上提，留档差异销账**
 （收敛仅最小状态机核，内容载体/条件效果/导航/呈现两侧发散，与 §6 外部佐证一致）。
@@ -105,7 +107,7 @@ eval 6/6、冻结哈希 idle 600/seed0 `3dc6c9ffc74fa4a6` + 叙事闭环 370/see
 | 真机可玩 + 验收登记 | 0.5d | P2 | scope.md 附录「验收记录」 |
 
 **验收**：耕种闭环可玩；三图切换各图状态保留、回放同哈希。
-**已验收（2026-12-26）**：`niantu.games.lifesim`「晴坪农场」落真身 `F:\projects\niantu-games\LifeSim\`；
+**已验收（2026-12-26）**：`niantu.games.lifesim`「晴坪农场」落真身 `examples/games/LifeSim/`；
 eval 6/6、冻结哈希 idle 600/seed0 `42cb3fd0cf05bf42` + 耕种三图闭环 545/seed0 `bab2090a6260e6b9` +
 回放 10 检查点逐哈希一致；`verify.ps1` 109/109。**#1 便利件候选终局结论：不上提，维持游戏侧并
 留档三用户约定与差异**（仅约 8 行可见性同步循环同构，坐标保留/可见性谓词/相机/瓦片变更全分化）。
@@ -123,7 +125,7 @@ eval 6/6、冻结哈希 idle 600/seed0 `42cb3fd0cf05bf42` + 耕种三图闭环 5
 | 收口整理 | 0.5d | P2 | **已完成（2026-12-26）**：验收 6/6 登记 + 文档状态行 + 稳定面冻结声明（任务/回放格式无变更，稳定面不动） |
 
 **验收**：六类目标游戏小样全部可玩（验收线 6/6）；差距表终态留痕。
-**已验收（2026-12-26）**：`niantu.games.brawler`「铁巷拳影」落真身 `F:\projects\niantu-games\Brawler\`；
+**已验收（2026-12-26）**：`niantu.games.brawler`「铁巷拳影」落真身 `examples/games/Brawler/`；
 3 lane 伪深度 + `YSort` 双向遮挡实证 + 3 段近战连段 + hitstop 冻结 + 卷轴相机 +
 `SimRng` 三波 8 敌清版；eval 6/6、selftest 动作映射 7/7 + 规则自检、冻结哈希 idle 600/seed0
 `584f40e461f8d4ea` + 清版 365/seed0 `0066ecece97280bb` + idle 200/seed42 `92d5463ec2c03637`、

@@ -1,0 +1,18 @@
+{
+  "id": "behavior-party-choice-gate",
+  "kind": "behavior",
+  "game": "niantu.games.party",
+  "prompt": "#3 对话树条件分支 / 任务状态机（第二对话密集用例 ④）：seed 0 + fixtures/loop.inputs.json 跑满 tick 344——已接任务并杀满 3 只守卫（questStage=2），回村再开 elder.root 时「ACCEPT QUEST」（requireStage=0）被过滤，候选项仅剩「TURN IN QUEST」（requireStage=2）与「LEAVE」，选择光标落在 Choice=1 且 choice_2 绘制；此前仅发生一次 ACCEPT QUEST 选择。",
+  "seed": 0,
+  "untilTick": 344,
+  "inputs": "fixtures/loop.inputs.json",
+  "checks": [
+    { "type": "final-hash", "expect": "b7bb7bdd0c011a71" },
+    { "type": "query", "path": "questStage", "expect": 2 },
+    { "type": "query", "path": "dialog.PartyDialog.Mode", "expect": 1 },
+    { "type": "query", "path": "dialog.PartyDialog.Choice", "expect": 1 },
+    { "type": "events", "eventType": "choice.picked", "expect": 1 },
+    { "type": "events", "eventType": "quest.ready", "expect": 1 },
+    { "type": "visibility", "entity": "choice_2", "expect": "drawn" }
+  ]
+}

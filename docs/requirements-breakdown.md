@@ -130,8 +130,8 @@ search.json 搜 "minimap"（约 50 主题）；RPG Maker 插件多不在 GitHub�
 
 | # | 候选 | 影响几类 | 判决状态 |
 | --- | --- | --- | --- |
-| 1 | 场景/地图切换约定（多图世界、各图状态保留） | ①④⑥ 3 类 | ✅ 已验证销账（2026-12-25，`examples/map-switch` spike）：游戏侧方案成立——map-local 坐标空间 + `MapId` 过滤 + `map.visibility` 可见性同步 + 换渲染层/传送（切换序列回放逐检查点同哈希）；空间分区多图不可行（瓦片网格锚定世界原点）。附带修复引擎缺陷：`OverlappingTiles` 贴边误判碰撞（float32 epsilon 失效，design §9-27）。上提便利件候选（如瓦片层偏移）按第二用户规则挂账；**✅ 便利件候选终局（2026-12-26，M16 `niantu.games.lifesim` 第三用户对账）**：三用户（spike / ⑥ Arpg / ① LifeSim）确认五条游戏侧约定稳定，但仅约 8 行 `Sprite.Visible = (MapId == 当前图)` 同步与「换层+传送+`map.entered`」同构；地图数（2/2/3）、返回坐标策略（固定入口 vs 逐图安全点防乒乓）、可见性附加谓词、相机策略、瓦片变更全分化 → **不上提 `TilemapRenderLayer` 偏移 / `MapScope` 便利件，维持游戏侧并留档差异销账**，详见 `layering.md`「地图切换三用户对账」与 `niantu-games/LifeSim/README.md` |
-| 2 | 规模基线与性能预算守门（数百实体 + 大瓦片地图） | ⑥ 为主、① 次之 | ✅ 已销账（2026-12-25，`examples/scale-stress` 基准）：按 §3 规格全上限立合成负载（80 怪 + 200 掉落 + 128×128 双层地牢，281 实体进快照），基准 = 均 tick 0.6ms + 提交 ~2ms = 合计 ~2.7ms（16.6ms 合同线 6× 余量）、drawCalls 503、规模快照 752KB；perf 预算宽线先行（≥8× 防抖），CI 非阻塞汇报，收紧到合同线进 v3-plan（M13 已兑现）。附带修复 eval 缺陷：`events`/`event-budget` 计数被 `limit ?? 50` 静默截断（scale-stress 的 400 计数即回归线）；**真游戏交叉对照已落地（2026-12-26，M14 `niantu.games.arpg` 怪潮 80 怪 + 200 掉落 + 100×100 地牢）**：~3.8ms/帧、597 drawCalls、459 事件、1.24MB 规模回放，与合成基准 ~2.7ms / 503 / 720 同量级且均在合同线内，详见 `niantu-games/Arpg/README.md` |
+| 1 | 场景/地图切换约定（多图世界、各图状态保留） | ①④⑥ 3 类 | ✅ 已验证销账（2026-12-25，`examples/map-switch` spike）：游戏侧方案成立——map-local 坐标空间 + `MapId` 过滤 + `map.visibility` 可见性同步 + 换渲染层/传送（切换序列回放逐检查点同哈希）；空间分区多图不可行（瓦片网格锚定世界原点）。附带修复引擎缺陷：`OverlappingTiles` 贴边误判碰撞（float32 epsilon 失效，design §9-27）。上提便利件候选（如瓦片层偏移）按第二用户规则挂账；**✅ 便利件候选终局（2026-12-26，M16 `niantu.games.lifesim` 第三用户对账）**：三用户（spike / ⑥ Arpg / ① LifeSim）确认五条游戏侧约定稳定，但仅约 8 行 `Sprite.Visible = (MapId == 当前图)` 同步与「换层+传送+`map.entered`」同构；地图数（2/2/3）、返回坐标策略（固定入口 vs 逐图安全点防乒乓）、可见性附加谓词、相机策略、瓦片变更全分化 → **不上提 `TilemapRenderLayer` 偏移 / `MapScope` 便利件，维持游戏侧并留档差异销账**，详见 `layering.md`「地图切换三用户对账」与 `examples/games/LifeSim/README.md` |
+| 2 | 规模基线与性能预算守门（数百实体 + 大瓦片地图） | ⑥ 为主、① 次之 | ✅ 已销账（2026-12-25，`examples/scale-stress` 基准）：按 §3 规格全上限立合成负载（80 怪 + 200 掉落 + 128×128 双层地牢，281 实体进快照），基准 = 均 tick 0.6ms + 提交 ~2ms = 合计 ~2.7ms（16.6ms 合同线 6× 余量）、drawCalls 503、规模快照 752KB；perf 预算宽线先行（≥8× 防抖），CI 非阻塞汇报，收紧到合同线进 v3-plan（M13 已兑现）。附带修复 eval 缺陷：`events`/`event-budget` 计数被 `limit ?? 50` 静默截断（scale-stress 的 400 计数即回归线）；**真游戏交叉对照已落地（2026-12-26，M14 `niantu.games.arpg` 怪潮 80 怪 + 200 掉落 + 100×100 地牢）**：~3.8ms/帧、597 drawCalls、459 事件、1.24MB 规模回放，与合成基准 ~2.7ms / 503 / 720 同量级且均在合同线内，详见 `examples/games/Arpg/README.md` |
 | 3 | 层 2 候选：对话树 / 任务状态机惯例件 | ④⑤ 2 类 | ✅ 终局销账（2026-12-26，M15）：第二用户已触发（⑤ Vn + ④ Party），按 layering.md 上提流程比对——仅 Mode/Line/Reveal 最小状态核同构，内容载体（C# 静态 vs `Niantu.Content` JSON + 门槛/效果）、分支导航、任务/flag 语义、世界耦合全发散 → **不整体上提，维持游戏侧并留档差异**；与 §6 佐证（Godot 125 对话 / 49 任务仓库形态未收敛、RPG Maker 是品类专精例外）一致，不建空壳 `Niantu.Genres.Narrative` |
 | 4 | 层 2 候选：打字机 / 回看环 | ⑤④ 2 类 | ✅ 终局销账（2026-12-26，M15）：2 字/tick + 首击跳全句 + 6 行回看环在 ⑤④ 同构，但属最小快照状态；呈现分化为 CJK 字库图集/立绘 vs 8×8 位图/32 字截断，回看环在 Ren'Py 是 VN 产品面内置、文本速度在 RPG Maker 是插件件 → **留游戏侧、差异入档**，同 #3 结论 |
 | 5 | 小地图 / 第二视口 | ⑥ 1 类 | ✅ 方向已佐证（§6）：Godot minimap 长尾约 50 主题，2D 标准做法 = 状态投影；第二视口（SubViewport + Camera2D）自带 world 共享 / 视口过滤 / 二次渲染一类坑 → 游戏侧 HUD 投影先试；**已落地销账（2026-12-26，M14 `niantu.games.arpg`）**：`hud.project` 按房间矩形 + 敌人点位 + 玩家点位投影成 HUD 精灵（36 轮廓 + 80 点槽），`behavior-arpg-minimap` 锁可见性/像素/投影坐标，状态投影方案成立；"第二视口"留潜力股，撞到不够用再立缺口 |
@@ -150,7 +150,7 @@ search.json 搜 "minimap"（约 50 主题）；RPG Maker 插件多不在 GitHub�
 
 **M15 回填（2026-12-26，v2.5.0）**：#3/#4 ✅ 上提门槛终局销账——⑤④ 第二/第二对话密集
 用例对账完成，判决「不整体上提、留档差异」，详见 [layering.md](layering.md)「⑤④ 上提评估」与
-`niantu-games/Party/README.md`；差距表五项至此全部终局收口，无新缺口。
+`examples/games/Party/README.md`；差距表五项至此全部终局收口，无新缺口。
 
 **M16 回填（2026-12-26，v2.6.0）**：#1 ✅ 便利件候选第三用户终局销账——spike / ⑥ Arpg /
 ① LifeSim 对账完成，判决「不上提便利件、维持游戏侧并留档差异」，见 `layering.md`；

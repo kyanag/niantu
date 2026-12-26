@@ -1,0 +1,12 @@
+{
+  "id": "answer-party-quest",
+  "kind": "answer",
+  "game": "niantu.games.party",
+  "prompt": "剧情队伍 RPG 问答：seed 0，按 fixtures/loop.inputs.json 从村长接委托（quest.started）、带两名队友清掉遗迹三只守卫（foe.died ×3 → quest.ready）、回村交任务（quest.completed），跑满 tick 370。此时标量资源 questStage 的值是多少？提交一个数。",
+  "seed": 0,
+  "untilTick": 370,
+  "inputs": "fixtures/loop.inputs.json",
+  "checks": [
+    { "type": "query", "path": "questStage", "expect": 3 }
+  ]
+}

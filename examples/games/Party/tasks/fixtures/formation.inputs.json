@@ -1,0 +1,12 @@
+{
+  "events": [
+    { "tick": 1, "action": "confirm", "down": true },
+    { "tick": 2, "action": "confirm", "down": false },
+    { "tick": 5, "action": "move.right", "down": true },
+    { "tick": 15, "action": "move.right", "down": false },
+    { "tick": 20, "action": "cancel", "down": true },
+    { "tick": 21, "action": "cancel", "down": false },
+    { "tick": 22, "action": "move.right", "down": true },
+    { "tick": 41, "action": "move.right", "down": false }
+  ]
+}

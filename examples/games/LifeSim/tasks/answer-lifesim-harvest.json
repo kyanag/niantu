@@ -1,0 +1,12 @@
+{
+  "id": "answer-lifesim-harvest",
+  "kind": "answer",
+  "game": "niantu.games.lifesim",
+  "prompt": "生活模拟问答：seed 0，按 fixtures/loop.inputs.json 跑满 tick 545——在农场开垦/播种/浇水/收获一株作物（SimRng 品质 0），到镇上出售作物并买一包种子，再去矿洞敲碎一块矿石，最后经镇返回农场。此时标量资源 gold 的值是多少？提交一个数。",
+  "seed": 0,
+  "untilTick": 545,
+  "inputs": "fixtures/loop.inputs.json",
+  "checks": [
+    { "type": "query", "path": "gold", "expect": 25 }
+  ]
+}

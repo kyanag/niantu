@@ -1,0 +1,9 @@
+{
+  "id": "replay-arpg",
+  "kind": "behavior",
+  "game": "niantu.games.arpg",
+  "prompt": "规模与跨图快照/回放锁（seed 42）：tasks/fixtures/arpg.replay.json 是 niantu.games.arpg 含城镇→地牢→怪潮→低频攻击/走位的录制（每 300 tick 一个检查点）；重新模拟逐检查点比对哈希应全部一致——种子化地牢资源、自定义库存/装备资源与 HUD 投影状态在快照编解码中零漂移。",
+  "checks": [
+    { "type": "replay", "path": "fixtures/arpg.replay.json", "expect": true }
+  ]
+}

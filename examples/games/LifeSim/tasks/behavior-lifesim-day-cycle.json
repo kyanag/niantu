@@ -1,0 +1,17 @@
+{
+  "id": "behavior-lifesim-day-cycle",
+  "kind": "behavior",
+  "game": "niantu.games.lifesim",
+  "prompt": "日循环与入睡：seed 0 + fixtures/day.inputs.json 跑满 tick 135——120 tick 自然日切(day.changed@120)，tick 130 按 Esc 提前入睡(day.changed@130 + sleep@130)，终态 day=3、dayTick=5、体力回满 100；日切重置各图作物浇水与矿洞矿石复活。",
+  "seed": 0,
+  "untilTick": 135,
+  "inputs": "fixtures/day.inputs.json",
+  "checks": [
+    { "type": "final-hash", "expect": "7120308c273bfecd" },
+    { "type": "query", "path": "day", "expect": 3 },
+    { "type": "query", "path": "dayTick", "expect": 5 },
+    { "type": "query", "path": "energy", "expect": 100 },
+    { "type": "events", "eventType": "day.changed", "expect": 2 },
+    { "type": "events", "eventType": "sleep", "expect": 1 }
+  ]
+}

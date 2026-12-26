@@ -1,0 +1,19 @@
+{
+  "id": "behavior-party-backlog",
+  "kind": "behavior",
+  "game": "niantu.games.party",
+  "prompt": "#4 打字机 / 回看环（第二对话密集用例 ④）：seed 0 + fixtures/backlog.inputs.json 跑满 tick 8——村长节点入场即写入 6 行回看环（history.PartyHistory.L1 = \"ELDER: The ruins to the east stir again.\"）；打字机 2 字/tick  Reveal=10，Tab 打开回看后打字机冻结、dialog_panel 与 dialog_body 隐藏（Invisible），backlog_panel 绘制（drawn），事件 backlog.open=1。与 ⑤ 星夜灯塔的 VnTypewriterSystem / VnPresentSystem 形态对账依据。",
+  "seed": 0,
+  "untilTick": 8,
+  "inputs": "fixtures/backlog.inputs.json",
+  "checks": [
+    { "type": "final-hash", "expect": "1e64e52346fc453b" },
+    { "type": "query", "path": "dialog.PartyDialog.Mode", "expect": 2 },
+    { "type": "query", "path": "dialog.PartyDialog.Reveal", "expect": 10 },
+    { "type": "query", "path": "history.PartyHistory.L1", "expect": "ELDER: The ruins to the east stir again." },
+    { "type": "events", "eventType": "backlog.open", "expect": 1 },
+    { "type": "visibility", "entity": "backlog_panel", "expect": "drawn" },
+    { "type": "visibility", "entity": "dialog_panel", "expect": "Invisible" },
+    { "type": "visibility", "entity": "dialog_body", "expect": "Invisible" }
+  ]
+}

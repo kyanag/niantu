@@ -3,7 +3,11 @@
 > 状态：迁移四件事**全部完成**（2026-12-24）——第 2 件事（§3 切片 1-5）、第 3 件事（§5）、
 > 第 1 件事（§7，含 §6 前置验证）、两个小样真搬迁（§8）。`Niantu.*` 0.1.0 全家桶可 pack / 还原，
 > 外部模板默认 `PackageReference`，「快照格式 v1」冻结于 [compatibility.md](compatibility.md)；
-> 平台跳跃 / VN 真身在 `F:\projects\niantu-games`（内置数组 5→3，题库 46→36）。
+> 平台跳跃 / VN 真身在 `examples/games`（内置数组 5→3，题库 46→36）。
+> **后续（2026-12-26，v3.0.0）**：两小样先在仓库外 `F:\projects\niantu-games\` 完成真搬迁
+> 与外部 API 面验证（下述 §6/§8 历史记录保留），再与 M14–M17 新增四款一同迁回
+> `examples/games/`（solution 外、显式注册形态不变），纳入 git 版本管理与 CI `verify.ps1`
+> 132/132 回归，冻结哈希零漂移；外部 API 面仍由 CI `External game scaffold` 步骤持续守门。
 > 顺序：**2 → 3 → 1 → 真搬迁**——外部游戏注册 → 仓库外脚手架 → NuGet 打包 → 两个小样迁出。
 > 选型（2026-12-24）：注册机制定**宿主入口显式注册 API**；不用运行时反射扫描，source generator 留作后补（理由见 §2）。
 
@@ -160,7 +164,7 @@ MCP `tools/list` = 21）。回归全家桶全绿（build 0 警告 0 错误、tes
 
 > 开工 2026-12-24，紧接第 3 件事收口。语义（2026-12-24 确认）：**外部副本验证**——内置 5 游戏
 > 注册行、eval 题库、测试、哈希锁全不动（真搬迁会打破"构建/测试全绿"不变式，属 NuGet 冻结后
-> 的另一步）；落点 `F:\projects\niantu-games\`（仓库外同级目录，长期可作两个游戏搬出后的真家）。
+> 的另一步）；落点 `F:\projects\niantu-games\`（仓库外同级目录，当时作为两个游戏搬出后的真家）。
 > 目的：§4 第 1 件的前置——外部 API 面被两个真实游戏（Platformer / 星夜灯塔）验证过后，
 > 才冻结版本策略与"快照格式 v1"稳定面。
 
@@ -289,7 +293,7 @@ pack → 生成 → 还原构建 → 双跑同哈希 → 纯净断言（输出�
   `run --input` 对 `finalHash`（每游戏 idle + 2 组行为题输入）；外部 exe 跑该游戏题库子集
   （tasks 按 `"game"` 过滤 + scenarios/fixtures + answers.sample.json）`eval`；replay 校验 +
   debug 主线（`debug/start → continue → query`）；文档（本文 §4/§6 销账、[design.md](design.md)
-  §8.2 备注、`niantu-games/README.md`）。
+  §8.2 备注、`examples/games/README.md`）。
 - **验收**：哈希逐组全同（确定性逐字节对拍）；子集题全过；replay `hashMatches: true`；debug
   主线通；回归全家桶复跑全绿（仓库代码零改动）。
 - **完成定义**：外部 API 面经两个真实游戏验证完整 + 确定性逐字节对拍一致——§4 第 1 件前置清零，
@@ -351,12 +355,12 @@ pack → 生成 → 还原构建 → 双跑同哈希 → 纯净断言（输出�
 - **改什么**：回归全家桶复跑（仓库内）+ verify.ps1 复跑（仓库外）+ 文档销账（本文状态行、
   [design.md](design.md) §8.2 第 4 件事 + §9 决策记录）。
 - **验收**：两侧全绿；`niantu` / `niantu-play` / `niantu-debug` 的游戏表只剩 3 个内置，
-  两个小样只在 `niantu-games` 出现。
+  两个小样只在 `F:\projects\niantu-games` 出现。
 - **完成定义**：副本成为唯一真身，行为覆盖由外部验收线（verify + 题库）承担——迁移四件事
   （2 → 3 → 1 → 真搬迁）全部完成。
 
 **执行结果（2026-12-24，单提交收口）**：
-- 切片 A：`niantu-games` verify.ps1 改冻结基线语义后全绿（初版 38/38，补 play 冒烟后 **40/40**）
+- 切片 A：`F:\projects\niantu-games\verify.ps1` 改冻结基线语义后全绿（初版 38/38，补 play 冒烟后 **40/40**）
   ——四个 C# 基线
   （platformer idle `49f628000f397cde` / solve `3b68128dd65bc276`；vn idle `d68d2746eacf0c90` /
   solve `a35d8d8f94f7bf72`）**逐字节重现**（零漂移证明）；新题 `behavior-vn-stargaze-route`

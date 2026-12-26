@@ -1,0 +1,15 @@
+{
+  "id": "behavior-platformer-spike-death",
+  "kind": "behavior",
+  "game": "niantu.games.platformer",
+  "prompt": "行为题（平台跳跃）：seed 0 下从 tick 1 按住 move.right 直行，玩家会走进出生点右侧的尖刺。验证死亡因果链完整（接触 → 伤害 → 死亡，缺一不可）且只死一次。",
+  "seed": 0,
+  "untilTick": 40,
+  "inputs": [
+    { "tick": 1, "action": "move.right", "down": true }
+  ],
+  "checks": [
+    { "type": "event-chain", "target": "player", "expect": ["contact", "damage", "died"] },
+    { "type": "events", "eventType": "died", "expect": 1 }
+  ]
+}

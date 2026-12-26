@@ -4145,10 +4145,10 @@ internal static class Program
 
     private static void GameCatalogAndGames()
     {
-        // Registry: three built-in games, the demo stays the default. The two
-        // relocated samples (platformer / vn) live outside the repo now
-        // (docs/migration-plan.md §8); their behavior is covered by the
-        // niantu-games verification line, not here.
+        // Registry: three built-in games, the demo stays the default. The six
+        // sample games (including the two relocated out of src/Niantu.Games)
+        // live under examples/games/ outside Niantu.slnx; their behavior is
+        // locked by CI's examples/games/verify.ps1, not here.
         AssertEqual(3, GameCatalog.All.Count, "built-in games");
         AssertEqual("niantu.demo.slimes", GameCatalog.Default.Id, "default game");
         AssertEqual("niantu.games.breakout", GameCatalog.Find("niantu.games.breakout").Id, "breakout registered");
@@ -4319,7 +4319,10 @@ internal static class Program
 
         // Layer 3 lives under examples/games and never ships as a package
         // (docs/layering.md: game-specific code exists in the repo as examples).
-        foreach (var project in layer3)
+        // The six v3 sample games are also layer 3 here (solution-external,
+        // explicit registration); CI's verify.ps1 locks their behavior.
+        var samples = new[] { "Platformer", "Vn", "Arpg", "Party", "LifeSim", "Brawler" };
+        foreach (var project in layer3.Concat(samples))
         {
             var csproj = ExampleCsproj(project);
             Assert(File.Exists(csproj), $"{project} lives under examples/games");

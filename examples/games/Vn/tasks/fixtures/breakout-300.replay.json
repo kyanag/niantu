@@ -1,0 +1,14 @@
+{
+  "game": "niantu.games.breakout",
+  "seed": 0,
+  "startTick": 0,
+  "startSnapshot": null,
+  "finalTick": 300,
+  "stoppedBy": null,
+  "finalHash": "125ec3632a10b5ff",
+  "systems": null,
+  "inputs": [],
+  "pointerInputs": [],
+  "analogInputs": [],
+  "checkpoints": []
+}

@@ -1,4 +1,4 @@
-﻿# 粘土引擎 Niantu：AI 友好的原生 2D 游戏引擎设计与 M0/M1 骨架
+# 粘土引擎 Niantu：AI 友好的原生 2D 游戏引擎设计与 M0/M1 骨架
 
 > 名字：**Niantu = 粘土**，即粘土引擎。寓意像小时候玩粘土游戏一样——先捏起来、能玩，再把"为什么坏了"查清楚。
 >
@@ -698,7 +698,7 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
    play 同哈希冒烟 / describe 优先级，见
    [migration-plan.md](migration-plan.md) §5）**
 4. **两个小样真搬迁**：平台跳跃 / 星夜灯塔 VN 从 `src/Niantu.Games` 迁出成仓库外游戏
-   （`F:\projects\niantu-games`），副本成为唯一真身；行为覆盖迁去外部项目各自的验收线
+   （当时 `F:\projects\niantu-games`，2026-12-26 随六款小样迁回 `examples/games`），副本成为唯一真身；行为覆盖迁去各自验收线
    （`verify.ps1` 冻结基线 + 题库 + `selftest`），引擎侧只留引擎语义测试。
    **（✅ 已完成 2026-12-24：内置数组 5→3、题库 46→36（10 题随游戏走）、四个 C# 行为基线
    哈希逐字节迁入 verify 冻结表（零漂移证明）+ 新题 `behavior-vn-stargaze-route` +
@@ -713,7 +713,7 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
 > （2026-12-24，CI 锁住）；两个小样的仓库外副本再整线走一遍（2026-12-24，`F:\projects\niantu-games`
 > verify.ps1 16/16，哈希与内置原版逐字节对拍全同）；打包一件同样走通（2026-12-24：包引用生成项目
 > run/replay/debug 冒烟 + 双引用形态同哈希 `b47f721b2f73d334`）；真搬迁后两个小样以**唯一真身**
-> 复走整线（2026-12-24，`niantu-games` verify.ps1 40/40：selftest（动作映射 + 贴图/字库资产覆盖）
+> 复走整线（2026-12-24，`F:\projects\niantu-games` verify.ps1 40/40：selftest（动作映射 + 贴图/字库资产覆盖）
 > + 冻结基线（四个 C# 基线逐字节迁移）+ 题库 5/5 + 6/6 + replay + debug + `play --headless` 冒烟。
 > 两个补口同日收口：`play` 实机入口（两小样 + 脚手架模板），贴图随游戏走 + `play` 从 exe 旁挂
 > 资产（用户实机"不出画面"复现的修复，见 [migration-plan.md](migration-plan.md) §8）。
@@ -741,7 +741,7 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
    wav→ogg→mp3 写进合同。瞬态命令、踪迹语义与确定性合同零波及。实施记录见
    [audio-gaps-plan.md](audio-gaps-plan.md)。
 4. **⑥ 平台运动学惯例件**（✅ 已完成 2026-12-25，降级为可选惯例件）：游戏侧已实证可行
-   （`niantu-games/Platformer`：one-way 碰撞 + 载人移动平台），引擎只沉淀写法——
+   （`examples/games/Platformer`：one-way 碰撞 + 载人移动平台），引擎只沉淀写法——
    `OneWaySolid` 标记 + `AutoMover` 巡航组件（`MoverSystem` 端点钳位翻转）、
    `Collision.OneWayLand` 纯函数（永不横向阻挡/永不阻挡上升者 + Y 最近面护栏）；
    垂直 mover 隐式载人（调度序：movers → 乘客解析）。手感常量/斜坡/水平载人留游戏侧。
@@ -855,7 +855,7 @@ SDL3 音频后端的缺失资产失败模式；资源路径查询（标量资源
     cue 全量解码缓存、**BGM 流式解码**（`IPcmStream` 逐块 + `LoopingPcmStream` 循环重绕，内存恒定，
     用户拍板不走整轨解码）。`IAudio` 端口、瞬态命令、踪迹语义、确定性合同零波及。
 24. **平台运动学 = 可选惯例件**（2026-12-25，缺口⑥拍板）：游戏侧已实证 one-way 碰撞 +
-    载人移动平台纯靠现有原语可行（`niantu-games/Platformer`），引擎只沉淀写法不添底座——
+    载人移动平台纯靠现有原语可行（`examples/games/Platformer`），引擎只沉淀写法不添底座——
     `OneWaySolid` 标记 + `AutoMover` 巡航组件、`Collision.OneWayLand` 纯函数（经典规则：
     永不横向阻挡、永不阻挡上升者；Y 最近面护栏防"从下方深叠被瞬移上顶"）、`MoverSystem`
     （端点钳位翻转）。**垂直 mover 隐式载人**（mover 先动、乘客解析后到即贴顶面）写成调度序

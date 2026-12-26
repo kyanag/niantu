@@ -1,0 +1,22 @@
+{
+  "id": "behavior-lifesim-crop-stage",
+  "kind": "behavior",
+  "game": "niantu.games.lifesim",
+  "prompt": "作物生长阶段与 SimRng：seed 0 + fixtures/crop.inputs.json 跑满 tick 35——开垦(tick 7)、播种(tick 10，SimRng 品质 0，书本能量 -3)、浇水(tick 13)；8 个浇水 tick 后发芽(crop.sprout@20，Stage=3)，20 个浇水 tick 后成熟(crop.mature@32，Stage=4)，能量 100-4-3-2=91。",
+  "seed": 0,
+  "untilTick": 35,
+  "inputs": "fixtures/crop.inputs.json",
+  "checks": [
+    { "type": "final-hash", "expect": "bc487dd3988e8afd" },
+    { "type": "query", "path": "plot_1.LifePlot.Stage", "expect": 4 },
+    { "type": "query", "path": "plot_1.LifePlot.Quality", "expect": 0 },
+    { "type": "query", "path": "energy", "expect": 91 },
+    { "type": "query", "path": "seeds", "expect": 1 },
+    { "type": "events", "eventType": "plot.tilled", "expect": 1 },
+    { "type": "events", "eventType": "plot.seeded", "expect": 1 },
+    { "type": "events", "eventType": "plot.watered", "expect": 1 },
+    { "type": "events", "eventType": "crop.sprout", "expect": 1 },
+    { "type": "events", "eventType": "crop.mature", "expect": 1 },
+    { "type": "visibility", "entity": "plot_1", "expect": "drawn" }
+  ]
+}

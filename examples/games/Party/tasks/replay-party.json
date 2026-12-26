@@ -1,0 +1,9 @@
+{
+  "id": "replay-party",
+  "kind": "behavior",
+  "game": "niantu.games.party",
+  "prompt": "剧情状态快照/回放锁（seed 0）：tasks/fixtures/party.replay.json 是 niantu.games.party 在完整叙事闭环（接任务→清三守卫→回村交任务，每 100 tick 一检查点）下的录制；重新模拟逐检查点比对哈希应全部一致——对话状态机、6 行回看环、任务状态机与排序 flag 集在快照编解码中零漂移。",
+  "checks": [
+    { "type": "replay", "path": "fixtures/party.replay.json", "expect": true }
+  ]
+}

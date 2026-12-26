@@ -16,7 +16,7 @@
 | --- | --- | --- | --- |
 | **1 引擎核心** | 与游戏类型无关的底座：确定性 tick / ECS / 快照回放 / 事件因果 / watch、资产管线、输入、渲染适配、调试协议、评测、宿主 | `src/`（除 `Niantu.Genres`） | NuGet 包面 |
 | **2 游戏类型通用件** | 某一游戏类型的**业内通用做法**的抽象：参数化的"做法"，不含任何内容 | `src/Niantu.Genres/`，内部 `Niantu.Genres.<Genre>` | NuGet 包面 |
-| **3 游戏特化** | 某个**具体游戏**的设计决策：数值、关卡、剧情、专属规则 | **只能 `examples/`**（`examples/games/` + `examples/external/`）或仓库外的游戏项目 | 不打包、不交付 |
+| **3 游戏特化** | 某个**具体游戏**的设计决策：数值、关卡、剧情、专属规则 | **只能 `examples/`**（`examples/games/` + `examples/external/`）或仓库外的游戏项目；六款 v3 小样现住 `examples/games/`（solution 外、显式注册、`<IsPackable>false</IsPackable>`，CI 跑 `examples/games/verify.ps1`） | 不打包、不交付 |
 
 类型名以 scope.md 的六类为准：`Platformer` / `BeatEmUp` / `LifeSim` / `Rpg` / `Vn` / `Arpg`。
 
@@ -76,8 +76,8 @@ hitstop 冻结与波次编排全部落层 3（🎮 游戏侧）；底座 `YSort`
 
 ### ⑤④ 上提评估（2026-12-26，M15，#3/#4 终局结论）
 
-第二用户规则已触发（⑤ `niantu-games/Vn`「星夜灯塔」+ ④ `niantu-games/Party`「星痕同行」），
-按上提流程对账两份游戏侧实现（完整对照表见 `niantu-games/Party/README.md`）：
+第二用户规则已触发（⑤ `examples/games/Vn`「星夜灯塔」+ ④ `examples/games/Party`「星痕同行」），
+按上提流程对账两份游戏侧实现（完整对照表见 `examples/games/Party/README.md`）：
 
 - **同构（最小状态核）**：Mode（reading/choosing/backlog/closed）、Line + Reveal 游标、
   上升沿输入锁、2 字/tick 打字机 + 首击跳全句、6 行字符串回看环——约 60 行简单状态，
@@ -96,8 +96,8 @@ hitstop 冻结与波次编排全部落层 3（🎮 游戏侧）；底座 `YSort`
 ### 地图切换三用户对账（2026-12-26，M16，#1 便利件候选终局）
 
 差距表 #1 的地图切换约定已有三份真实用例：`examples/map-switch` spike（farm↔mine）、
-⑥ `niantu-games/Arpg`（town↔dungeon）、① `niantu-games/LifeSim`（farm/town/mine，完整对照表见
-`niantu-games/LifeSim/README.md`）。五条约定全部稳定成立；⑥ 记账的三处重复样板在 ① 复现且分化：
+⑥ `examples/games/Arpg`（town↔dungeon）、① `examples/games/LifeSim`（farm/town/mine，完整对照表见
+`examples/games/LifeSim/README.md`）。五条约定全部稳定成立；⑥ 记账的三处重复样板在 ① 复现且分化：
 `MapId` 过滤从机械重复转为按玩法语义分流、`map.visibility` 附加谓词从「死活/拾取」变为
 「玩家当前图标签」、相机/HUD 从「城镇固定 + 投影反算」变为「三图统一 clamp + HUD 反算」，
 且 ① 新增逐图安全返回坐标（仅非压门时记录，防出口乒乓）。
@@ -115,7 +115,7 @@ hitstop 冻结与波次编排全部落层 3（🎮 游戏侧）；底座 `YSort`
   按本文口径属层 2，但住在 `Niantu.Std2D`（层 1）。~~ **已销账（2026-12-25，包版本 0.9.0）**：
   四件迁入层 2 `Niantu.Genres.Platformer`；`Collision.OneWayLand` 更名
   `PlatformerCollision.OneWayLand`（层 2 的类不挂在层 1 的 `Collision` 门面上）。
-  调用方更名 + 加 `using Niantu.Genres.Platformer;` 即可（`niantu-games` 用的是游戏侧自写实现，
+  调用方更名 + 加 `using Niantu.Genres.Platformer;` 即可（`examples/games` 用的是游戏侧自写实现，
   不受影响）。
 - `niantu new-game`（in-repo 模式）生成的游戏落在 `examples/games/Niantu.Games/`，
   即层 3 的家；仓库外模板（`--external`）是层 3 的推荐形态。

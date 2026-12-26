@@ -1,0 +1,19 @@
+{
+  "id": "behavior-arpg-mapswitch",
+  "kind": "behavior",
+  "game": "niantu.games.arpg",
+  "prompt": "#1 地图切换约定第二用户记账（地牢↔城镇）：seed 0 + fixtures/roundtrip.inputs.json 跑满 tick 100，城镇→地牢→传送回城。沿用 map-switch spike 五条约定（map-local 坐标 + MapId 过滤 + map.visibility 调度序最后同步 + 换渲染层/传送 + 他图状态持续模拟进快照）：map.entered=1、portal.used=1；地牢掉落 l00 在玩家离图期间照常老化（Age=100）；回城后小地图投影实体隐藏（Invisible）。",
+  "seed": 0,
+  "untilTick": 100,
+  "inputs": "fixtures/roundtrip.inputs.json",
+  "checks": [
+    { "type": "final-hash", "expect": "a72f048d93b5c342" },
+    { "type": "query", "path": "map", "expect": 0 },
+    { "type": "query", "path": "player.Position.X", "expect": 32 },
+    { "type": "query", "path": "l00.ArpgLoot.Age", "expect": 100 },
+    { "type": "events", "eventType": "map.entered", "expect": 1 },
+    { "type": "events", "eventType": "portal.used", "expect": 1 },
+    { "type": "visibility", "entity": "mm_room_0_top", "expect": "Invisible" },
+    { "type": "visibility", "entity": "mm_enemy_00", "expect": "Invisible" }
+  ]
+}

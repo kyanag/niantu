@@ -1,0 +1,21 @@
+{
+  "id": "behavior-party-loop",
+  "kind": "behavior",
+  "game": "niantu.games.party",
+  "prompt": "④ 剧情队伍 RPG 主竖切行为锁（v3-plan M15）：seed 0 + fixtures/loop.inputs.json 跑满 tick 370——村长对话树接任务（quest.started）→ 队形跟随推进遗迹、队长范围攻击与队友自动攻击清掉 3 只守卫（foe.died ×3 / quest.ready）→ 回村对话，任务门槛分支自动切到「TURN IN QUEST」并交任务（quest.completed / questStage=3）。固定哈希锁住对话/任务/战斗整条因果链；每帧合同预算 ≤16.6ms。",
+  "seed": 0,
+  "untilTick": 370,
+  "inputs": "fixtures/loop.inputs.json",
+  "checks": [
+    { "type": "final-hash", "expect": "7fed6183a342774f" },
+    { "type": "query", "path": "questStage", "expect": 3 },
+    { "type": "query", "path": "dialog.PartyDialog.Mode", "expect": 3 },
+    { "type": "events", "eventType": "dialog.opened", "expect": 2 },
+    { "type": "events", "eventType": "dialog.closed", "expect": 2 },
+    { "type": "events", "eventType": "quest.started", "expect": 1 },
+    { "type": "events", "eventType": "foe.died", "expect": 3 },
+    { "type": "events", "eventType": "quest.ready", "expect": 1 },
+    { "type": "events", "eventType": "quest.completed", "expect": 1 },
+    { "type": "frame-budget", "op": "<=", "value": 16.6, "expect": true }
+  ]
+}

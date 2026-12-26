@@ -1,0 +1,27 @@
+{
+  "id": "behavior-lifesim-loop",
+  "kind": "behavior",
+  "game": "niantu.games.lifesim",
+  "prompt": "① 生活模拟耕种闭环主竖切（v3-plan M16）：seed 0 + fixtures/loop.inputs.json 跑满 tick 545——开垦(plot.tilled)→播种(plot.seeded，SimRng 品质 0)→浇水(plot.watered)→20 tick 成熟(crop.mature)→收获(crop.harvested)；穿过农场↔镇门到镇上出售(crop.sold)并买种(seed.bought)，穿过镇↔矿洞门敲碎矿石(ore.mined)，经镇返回农场。固定哈希锁住跨图往返、日循环与资源收支；每帧合同预算 ≤16.6ms。",
+  "seed": 0,
+  "untilTick": 545,
+  "inputs": "fixtures/loop.inputs.json",
+  "checks": [
+    { "type": "final-hash", "expect": "bab2090a6260e6b9" },
+    { "type": "query", "path": "map", "expect": 0 },
+    { "type": "query", "path": "gold", "expect": 25 },
+    { "type": "query", "path": "seeds", "expect": 2 },
+    { "type": "query", "path": "harvest", "expect": 0 },
+    { "type": "query", "path": "ore", "expect": 1 },
+    { "type": "events", "eventType": "plot.tilled", "expect": 1 },
+    { "type": "events", "eventType": "plot.seeded", "expect": 1 },
+    { "type": "events", "eventType": "plot.watered", "expect": 1 },
+    { "type": "events", "eventType": "crop.mature", "expect": 1 },
+    { "type": "events", "eventType": "crop.harvested", "expect": 1 },
+    { "type": "events", "eventType": "crop.sold", "expect": 1 },
+    { "type": "events", "eventType": "seed.bought", "expect": 1 },
+    { "type": "events", "eventType": "ore.mined", "expect": 1 },
+    { "type": "events", "eventType": "map.entered", "expect": 4 },
+    { "type": "frame-budget", "op": "<=", "value": 16.6, "expect": true }
+  ]
+}

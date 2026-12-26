@@ -1,0 +1,8 @@
+{
+  "events": [
+    { "tick": 1, "action": "confirm", "down": true },
+    { "tick": 2, "action": "confirm", "down": false },
+    { "tick": 6, "action": "backlog", "down": true },
+    { "tick": 7, "action": "backlog", "down": false }
+  ]
+}

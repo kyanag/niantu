@@ -88,6 +88,23 @@ jobs:
           echo "$out" | jq '{total, passed, failed, results: [.results[] | {id, status, checks: [.checks[]? | select(.measured != null) | {type, field, measured, tickMs, submitMs}]}]}'
           echo "$out" | jq -e '.failed == 0 and .passed == .total and .total > 0 and .errors == 0 and .unanswered == 0' >/dev/null
 
+      # Six layer-3 sample games (docs/v3-plan.md M14-M17) live under
+      # examples/games/ outside Niantu.slnx, keeping their engine-external
+      # project shape (explicit registration + own main()). verify.ps1 locks
+      # 132 checks: selftest, frozen hashes (including the four byte-identical
+      # migration baselines), eval banks, replay, debug mainline, play --headless
+      # and the 16.6ms frame-budget contract.
+      - name: Sample games (out-of-solution build + 132-check regression)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($g in @('Platformer','Vn','Arpg','Party','LifeSim','Brawler')) {
+            dotnet build "examples/games/$g/$g.csproj" -v m
+            if ($LASTEXITCODE -ne 0) { throw "build failed: $g" }
+          }
+          & ./examples/games/verify.ps1
+          if ($LASTEXITCODE -ne 0) { throw 'verify.ps1 failed' }
+
       # The project skeleton from `niantu new-game --external` must build and
       # run out of the box from the packed feed (design.md §8.2 acceptance
       # line walked on a generated project). Explicit registration also means

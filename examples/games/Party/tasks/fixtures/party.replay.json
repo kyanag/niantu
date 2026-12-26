@@ -1,0 +1,395 @@
+{
+  "game": "niantu.games.party",
+  "seed": 0,
+  "startTick": 0,
+  "startSnapshot": null,
+  "finalTick": 370,
+  "stoppedBy": null,
+  "finalHash": "7fed6183a342774f",
+  "systems": null,
+  "inputs": [
+    {
+      "tick": 1,
+      "action": "confirm",
+      "down": true
+    },
+    {
+      "tick": 2,
+      "action": "confirm",
+      "down": false
+    },
+    {
+      "tick": 4,
+      "action": "confirm",
+      "down": true
+    },
+    {
+      "tick": 5,
+      "action": "confirm",
+      "down": false
+    },
+    {
+      "tick": 7,
+      "action": "confirm",
+      "down": true
+    },
+    {
+      "tick": 8,
+      "action": "confirm",
+      "down": false
+    },
+    {
+      "tick": 10,
+      "action": "confirm",
+      "down": true
+    },
+    {
+      "tick": 11,
+      "action": "confirm",
+      "down": false
+    },
+    {
+      "tick": 13,
+      "action": "confirm",
+      "down": true
+    },
+    {
+      "tick": 14,
+      "action": "confirm",
+      "down": false
+    },
+    {
+      "tick": 16,
+      "action": "confirm",
+      "down": true
+    },
+    {
+      "tick": 17,
+      "action": "confirm",
+      "down": false
+    },
+    {
+      "tick": 19,
+      "action": "confirm",
+      "down": true
+    },
+    {
+      "tick": 20,
+      "action": "confirm",
+      "down": false
+    },
+    {
+      "tick": 22,
+      "action": "confirm",
+      "down": true
+    },
+    {
+      "tick": 23,
+      "action": "confirm",
+      "down": false
+    },
+    {
+      "tick": 24,
+      "action": "move.right",
+      "down": true
+    },
+    {
+      "tick": 130,
+      "action": "move.right",
+      "down": false
+    },
+    {
+      "tick": 60,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 61,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 68,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 69,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 76,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 77,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 84,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 85,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 92,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 93,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 100,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 101,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 108,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 109,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 116,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 117,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 124,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 125,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 132,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 133,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 140,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 141,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 148,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 149,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 156,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 157,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 164,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 165,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 172,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 173,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 180,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 181,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 188,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 189,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 196,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 197,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 222,
+      "action": "move.left",
+      "down": true
+    },
+    {
+      "tick": 326,
+      "action": "move.left",
+      "down": false
+    },
+    {
+      "tick": 330,
+      "action": "confirm",
+      "down": true
+    },
+    {
+      "tick": 331,
+      "action": "confirm",
+      "down": false
+    },
+    {
+      "tick": 333,
+      "action": "confirm",
+      "down": true
+    },
+    {
+      "tick": 334,
+      "action": "confirm",
+      "down": false
+    },
+    {
+      "tick": 336,
+      "action": "confirm",
+      "down": true
+    },
+    {
+      "tick": 337,
+      "action": "confirm",
+      "down": false
+    },
+    {
+      "tick": 339,
+      "action": "confirm",
+      "down": true
+    },
+    {
+      "tick": 340,
+      "action": "confirm",
+      "down": false
+    },
+    {
+      "tick": 342,
+      "action": "confirm",
+      "down": true
+    },
+    {
+      "tick": 343,
+      "action": "confirm",
+      "down": false
+    },
+    {
+      "tick": 345,
+      "action": "confirm",
+      "down": true
+    },
+    {
+      "tick": 346,
+      "action": "confirm",
+      "down": false
+    },
+    {
+      "tick": 348,
+      "action": "confirm",
+      "down": true
+    },
+    {
+      "tick": 349,
+      "action": "confirm",
+      "down": false
+    },
+    {
+      "tick": 351,
+      "action": "confirm",
+      "down": true
+    },
+    {
+      "tick": 352,
+      "action": "confirm",
+      "down": false
+    }
+  ],
+  "pointerInputs": [],
+  "analogInputs": [],
+  "touchInputs": [],
+  "strengthInputs": [],
+  "relativeInputs": [],
+  "textInputs": [],
+  "checkpoints": [
+    {
+      "tick": 100,
+      "hash": "26beb8c7808c8720",
+      "snapshot": "{\u0022Version\u0022:1,\u0022Tick\u0022:100,\u0022RngState\u0022:0,\u0022HeldActions\u0022:[\u0022jump\u0022,\u0022move.right\u0022],\u0022Generations\u0022:[0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\u0022Entities\u0022:[{\u0022Id\u0022:1,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022player\u0022},\u0022Position\u0022:{\u0022X\u0022:404,\u0022Y\u0022:120},\u0022Size\u0022:{\u0022W\u0022:8,\u0022H\u0022:8},\u0022Sprite\u0022:{\u0022Color\u0022:4291577087,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022PartyMember\u0022:{\u0022Hp\u0022:24,\u0022MaxHp\u0022:24,\u0022Atk\u0022:3,\u0022Role\u0022:0,\u0022DirX\u0022:1,\u0022DirY\u0022:0,\u0022AttackIn\u0022:0}}},{\u0022Id\u0022:2,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022ally_aria\u0022},\u0022Position\u0022:{\u0022X\u0022:353.5,\u0022Y\u0022:120},\u0022Size\u0022:{\u0022W\u0022:8,\u0022H\u0022:8},\u0022Sprite\u0022:{\u0022Color\u0022:1689646847,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022PartyMember\u0022:{\u0022Hp\u0022:16,\u0022MaxHp\u0022:16,\u0022Atk\u0022:1,\u0022Role\u0022:1,\u0022DirX\u0022:1,\u0022DirY\u0022:0,\u0022AttackIn\u0022:0}}},{\u0022Id\u0022:3,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022ally_boro\u0022},\u0022Position\u0022:{\u0022X\u0022:341.5,\u0022Y\u0022:120},\u0022Size\u0022:{\u0022W\u0022:8,\u0022H\u0022:8},\u0022Sprite\u0022:{\u0022Color\u0022:2177336575,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022PartyMember\u0022:{\u0022Hp\u0022:18,\u0022MaxHp\u0022:18,\u0022Atk\u0022:1,\u0022Role\u0022:2,\u0022DirX\u0022:1,\u0022DirY\u0022:0,\u0022AttackIn\u0022:0}}},{\u0022Id\u0022:4,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022npc_elder\u0022},\u0022Position\u0022:{\u0022X\u0022:112,\u0022Y\u0022:96},\u0022Size\u0022:{\u0022W\u0022:16,\u0022H\u0022:16},\u0022Sprite\u0022:{\u0022Color\u0022:3127429375,\u0022Layer\u0022:2,\u0022Visible\u0022:true,\u0022Alpha\u0022:1}}},{\u0022Id\u0022:5,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022npc_scout\u0022},\u0022Position\u0022:{\u0022X\u0022:368,\u0022Y\u0022:112},\u0022Size\u0022:{\u0022W\u0022:16,\u0022H\u0022:16},\u0022Sprite\u0022:{\u0022Color\u0022:1305534975,\u0022Layer\u0022:2,\u0022Visible\u0022:true,\u0022Alpha\u0022:1}}},{\u0022Id\u0022:6,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022foe_slime_a\u0022},\u0022Position\u0022:{\u0022X\u0022:411.5998,\u0022Y\u0022:120},\u0022Size\u0022:{\u0022W\u0022:8,\u0022H\u0022:8},\u0022Sprite\u0022:{\u0022Color\u0022:4015214847,\u0022Layer\u0022:2,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022PartyFoe\u0022:{\u0022Hp\u0022:1,\u0022MaxHp\u0022:4,\u0022Role\u0022:0,\u0022AttackIn\u0022:27}}},{\u0022Id\u0022:7,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022foe_slime_b\u0022},\u0022Position\u0022:{\u0022X\u0022:462.3999,\u0022Y\u0022:128.80002},\u0022Size\u0022:{\u0022W\u0022:8,\u0022H\u0022:8},\u0022Sprite\u0022:{\u0022Color\u0022:4015214847,\u0022Layer\u0022:2,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022PartyFoe\u0022:{\u0022Hp\u0022:4,\u0022MaxHp\u0022:4,\u0022Role\u0022:0,\u0022AttackIn\u0022:37}}},{\u0022Id\u0022:8,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022foe_guard\u0022},\u0022Position\u0022:{\u0022X\u0022:520,\u0022Y\u0022:112},\u0022Size\u0022:{\u0022W\u0022:8,\u0022H\u0022:8},\u0022Sprite\u0022:{\u0022Color\u0022:4285547519,\u0022Layer\u0022:2,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022PartyFoe\u0022:{\u0022Hp\u0022:7,\u0022MaxHp\u0022:7,\u0022Role\u0022:1,\u0022AttackIn\u0022:45}}},{\u0022Id\u0022:9,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022dialog\u0022},\u0022PartyDialog\u0022:{\u0022Mode\u0022:3,\u0022ReturnMode\u0022:0,\u0022Node\u0022:1,\u0022Line\u0022:0,\u0022Reveal\u0022:31,\u0022Choice\u0022:0,\u0022Npc\u0022:0,\u0022PrevConfirm\u0022:0,\u0022PrevCancel\u0022:0,\u0022PrevBacklog\u0022:0,\u0022PrevUp\u0022:0,\u0022PrevDown\u0022:0},\u0022PartyView\u0022:{\u0022Role\u0022:0}}},{\u0022Id\u0022:10,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022history\u0022},\u0022PartyHistory\u0022:{\u0022L1\u0022:\u0022ELDER: Take your party and clear them.\u0022,\u0022L2\u0022:\u0022ELDER: Three guardians block the road.\u0022,\u0022L3\u0022:\u0022ELDER: The ruins to the east stir again.\u0022,\u0022L4\u0022:null,\u0022L5\u0022:null,\u0022L6\u0022:null},\u0022PartyView\u0022:{\u0022Role\u0022:0}}},{\u0022Id\u0022:11,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022dialog_panel\u0022},\u0022Position\u0022:{\u0022X\u0022:252,\u0022Y\u0022:146},\u0022Size\u0022:{\u0022W\u0022:312,\u0022H\u0022:64},\u0022Sprite\u0022:{\u0022Color\u0022:286993663,\u0022Layer\u0022:8,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:1}}},{\u0022Id\u0022:12,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022backlog_panel\u0022},\u0022Position\u0022:{\u0022X\u0022:252,\u0022Y\u0022:42},\u0022Size\u0022:{\u0022W\u0022:312,\u0022H\u0022:128},\u0022Sprite\u0022:{\u0022Color\u0022:219489535,\u0022Layer\u0022:9,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:1}}},{\u0022Id\u0022:13,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022dialog_speaker\u0022},\u0022Position\u0022:{\u0022X\u0022:256,\u0022Y\u0022:148},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:2}}},{\u0022Id\u0022:14,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022dialog_body\u0022},\u0022Position\u0022:{\u0022X\u0022:256,\u0022Y\u0022:158},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:2}}},{\u0022Id\u0022:15,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022choice_1\u0022},\u0022Position\u0022:{\u0022X\u0022:196,\u0022Y\u0022:148},\u0022Size\u0022:{\u0022W\u0022:116,\u0022H\u0022:16},\u0022Sprite\u0022:{\u0022Color\u0022:1349034239,\u0022Layer\u0022:10,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:1}}},{\u0022Id\u0022:16,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022choice_1_label\u0022},\u0022Position\u0022:{\u0022X\u0022:446,\u0022Y\u0022:149},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:11,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:2}}},{\u0022Id\u0022:17,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022choice_2\u0022},\u0022Position\u0022:{\u0022X\u0022:196,\u0022Y\u0022:166},\u0022Size\u0022:{\u0022W\u0022:116,\u0022H\u0022:16},\u0022Sprite\u0022:{\u0022Color\u0022:1349034239,\u0022Layer\u0022:10,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:1}}},{\u0022Id\u0022:18,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022choice_2_label\u0022},\u0022Position\u0022:{\u0022X\u0022:446,\u0022Y\u0022:167},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:11,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:2}}},{\u0022Id\u0022:19,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022choice_3\u0022},\u0022Position\u0022:{\u0022X\u0022:196,\u0022Y\u0022:150},\u0022Size\u0022:{\u0022W\u0022:116,\u0022H\u0022:16},\u0022Sprite\u0022:{\u0022Color\u0022:1349034239,\u0022Layer\u0022:10,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:1}}},{\u0022Id\u0022:20,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022choice_3_label\u0022},\u0022Position\u0022:{\u0022X\u0022:446,\u0022Y\u0022:185},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:11,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:2}}},{\u0022Id\u0022:21,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022backlog_1\u0022},\u0022Position\u0022:{\u0022X\u0022:256,\u0022Y\u0022:46},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:2}}},{\u0022Id\u0022:22,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022backlog_2\u0022},\u0022Position\u0022:{\u0022X\u0022:256,\u0022Y\u0022:66},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:2}}},{\u0022Id\u0022:23,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022backlog_3\u0022},\u0022Position\u0022:{\u0022X\u0022:256,\u0022Y\u0022:86},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:2}}},{\u0022Id\u0022:24,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022backlog_4\u0022},\u0022Position\u0022:{\u0022X\u0022:256,\u0022Y\u0022:106},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:2}}},{\u0022Id\u0022:25,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022backlog_5\u0022},\u0022Position\u0022:{\u0022X\u0022:256,\u0022Y\u0022:126},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:2}}},{\u0022Id\u0022:26,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022backlog_6\u0022},\u0022Position\u0022:{\u0022X\u0022:256,\u0022Y\u0022:146},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:2}}},{\u0022Id\u0022:27,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022hud_hp\u0022},\u0022Position\u0022:{\u0022X\u0022:252,\u0022Y\u0022:38},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022HP 24/24\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:2}}},{\u0022Id\u0022:28,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022hud_quest\u0022},\u0022Position\u0022:{\u0022X\u0022:252,\u0022Y\u0022:46},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022QUEST: SLAY 0/3\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:2}}},{\u0022Id\u0022:29,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022hud_party\u0022},\u0022Position\u0022:{\u0022X\u0022:252,\u0022Y\u0022:54},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022PARTY 16 18\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:2}}}],\u0022Resources\u0022:[{\u0022Name\u0022:\u0022camx\u0022,\u0022Value\u0022:248},{\u0022Name\u0022:\u0022camy\u0022,\u0022Value\u0022:34},{\u0022Name\u0022:\u0022flags\u0022,\u0022Value\u0022:[]},{\u0022Name\u0022:\u0022map\u0022,\u0022Value\u0022:{\u0022Width\u0022:40,\u0022Height\u0022:24,\u0022TileSize\u0022:16,\u0022Layers\u0022:[{\u0022Tiles\u0022:[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\u0022Collision\u0022:false},{\u0022Tiles\u0022:[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,1,1,0,0,0,0,0,0,1,1,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,1,1,0,0,0,0,0,0,1,1,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,1,1,0,0,0,0,0,0,1,1,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,1,1,0,0,0,0,0,0,1,1,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\u0022Collision\u0022:true}]}},{\u0022Name\u0022:\u0022quest\u0022,\u0022Value\u0022:[1,0,3]},{\u0022Name\u0022:\u0022questStage\u0022,\u0022Value\u0022:1}]}"
+    },
+    {
+      "tick": 200,
+      "hash": "4cbc16bd91ca4e3b",
+      "snapshot": "{\u0022Version\u0022:1,\u0022Tick\u0022:200,\u0022RngState\u0022:0,\u0022HeldActions\u0022:[],\u0022Generations\u0022:[0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\u0022Entities\u0022:[{\u0022Id\u0022:1,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022player\u0022},\u0022Position\u0022:{\u0022X\u0022:520,\u0022Y\u0022:120},\u0022Size\u0022:{\u0022W\u0022:8,\u0022H\u0022:8},\u0022Sprite\u0022:{\u0022Color\u0022:4291577087,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022PartyMember\u0022:{\u0022Hp\u0022:24,\u0022MaxHp\u0022:24,\u0022Atk\u0022:3,\u0022Role\u0022:0,\u0022DirX\u0022:1,\u0022DirY\u0022:0,\u0022AttackIn\u0022:0}}},{\u0022Id\u0022:2,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022ally_aria\u0022},\u0022Position\u0022:{\u0022X\u0022:507.5,\u0022Y\u0022:120},\u0022Size\u0022:{\u0022W\u0022:8,\u0022H\u0022:8},\u0022Sprite\u0022:{\u0022Color\u0022:1689646847,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022PartyMember\u0022:{\u0022Hp\u0022:16,\u0022MaxHp\u0022:16,\u0022Atk\u0022:1,\u0022Role\u0022:1,\u0022DirX\u0022:1,\u0022DirY\u0022:0,\u0022AttackIn\u0022:0}}},{\u0022Id\u0022:3,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022ally_boro\u0022},\u0022Position\u0022:{\u0022X\u0022:495.5,\u0022Y\u0022:120},\u0022Size\u0022:{\u0022W\u0022:8,\u0022H\u0022:8},\u0022Sprite\u0022:{\u0022Color\u0022:2177336575,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022PartyMember\u0022:{\u0022Hp\u0022:18,\u0022MaxHp\u0022:18,\u0022Atk\u0022:1,\u0022Role\u0022:2,\u0022DirX\u0022:1,\u0022DirY\u0022:0,\u0022AttackIn\u0022:0}}},{\u0022Id\u0022:4,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022npc_elder\u0022},\u0022Position\u0022:{\u0022X\u0022:112,\u0022Y\u0022:96},\u0022Size\u0022:{\u0022W\u0022:16,\u0022H\u0022:16},\u0022Sprite\u0022:{\u0022Color\u0022:3127429375,\u0022Layer\u0022:2,\u0022Visible\u0022:true,\u0022Alpha\u0022:1}}},{\u0022Id\u0022:5,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022npc_scout\u0022},\u0022Position\u0022:{\u0022X\u0022:368,\u0022Y\u0022:112},\u0022Size\u0022:{\u0022W\u0022:16,\u0022H\u0022:16},\u0022Sprite\u0022:{\u0022Color\u0022:1305534975,\u0022Layer\u0022:2,\u0022Visible\u0022:true,\u0022Alpha\u0022:1}}},{\u0022Id\u0022:6,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022foe_slime_a\u0022},\u0022Position\u0022:{\u0022X\u0022:429.59998,\u0022Y\u0022:120},\u0022Size\u0022:{\u0022W\u0022:8,\u0022H\u0022:8},\u0022Sprite\u0022:{\u0022Color\u0022:4015214847,\u0022Layer\u0022:2,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022PartyFoe\u0022:{\u0022Hp\u0022:0,\u0022MaxHp\u0022:4,\u0022Role\u0022:0,\u0022AttackIn\u0022:8}}},{\u0022Id\u0022:7,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022foe_slime_b\u0022},\u0022Position\u0022:{\u0022X\u0022:452.7998,\u0022Y\u0022:128.80002},\u0022Size\u0022:{\u0022W\u0022:8,\u0022H\u0022:8},\u0022Sprite\u0022:{\u0022Color\u0022:4015214847,\u0022Layer\u0022:2,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022PartyFoe\u0022:{\u0022Hp\u0022:-2,\u0022MaxHp\u0022:4,\u0022Role\u0022:0,\u0022AttackIn\u0022:22}}},{\u0022Id\u0022:8,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022foe_guard\u0022},\u0022Position\u0022:{\u0022X\u0022:510.3999,\u0022Y\u0022:112},\u0022Size\u0022:{\u0022W\u0022:8,\u0022H\u0022:8},\u0022Sprite\u0022:{\u0022Color\u0022:4285547519,\u0022Layer\u0022:2,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022PartyFoe\u0022:{\u0022Hp\u0022:-2,\u0022MaxHp\u0022:7,\u0022Role\u0022:1,\u0022AttackIn\u0022:10}}},{\u0022Id\u0022:9,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022dialog\u0022},\u0022PartyDialog\u0022:{\u0022Mode\u0022:3,\u0022ReturnMode\u0022:0,\u0022Node\u0022:1,\u0022Line\u0022:0,\u0022Reveal\u0022:31,\u0022Choice\u0022:0,\u0022Npc\u0022:0,\u0022PrevConfirm\u0022:0,\u0022PrevCancel\u0022:0,\u0022PrevBacklog\u0022:0,\u0022PrevUp\u0022:0,\u0022PrevDown\u0022:0},\u0022PartyView\u0022:{\u0022Role\u0022:0}}},{\u0022Id\u0022:10,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022history\u0022},\u0022PartyHistory\u0022:{\u0022L1\u0022:\u0022ELDER: Take your party and clear them.\u0022,\u0022L2\u0022:\u0022ELDER: Three guardians block the road.\u0022,\u0022L3\u0022:\u0022ELDER: The ruins to the east stir again.\u0022,\u0022L4\u0022:null,\u0022L5\u0022:null,\u0022L6\u0022:null},\u0022PartyView\u0022:{\u0022Role\u0022:0}}},{\u0022Id\u0022:11,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022dialog_panel\u0022},\u0022Position\u0022:{\u0022X\u0022:324,\u0022Y\u0022:146},\u0022Size\u0022:{\u0022W\u0022:312,\u0022H\u0022:64},\u0022Sprite\u0022:{\u0022Color\u0022:286993663,\u0022Layer\u0022:8,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:1}}},{\u0022Id\u0022:12,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022backlog_panel\u0022},\u0022Position\u0022:{\u0022X\u0022:324,\u0022Y\u0022:42},\u0022Size\u0022:{\u0022W\u0022:312,\u0022H\u0022:128},\u0022Sprite\u0022:{\u0022Color\u0022:219489535,\u0022Layer\u0022:9,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:1}}},{\u0022Id\u0022:13,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022dialog_speaker\u0022},\u0022Position\u0022:{\u0022X\u0022:328,\u0022Y\u0022:148},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:2}}},{\u0022Id\u0022:14,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022dialog_body\u0022},\u0022Position\u0022:{\u0022X\u0022:328,\u0022Y\u0022:158},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:2}}},{\u0022Id\u0022:15,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022choice_1\u0022},\u0022Position\u0022:{\u0022X\u0022:196,\u0022Y\u0022:148},\u0022Size\u0022:{\u0022W\u0022:116,\u0022H\u0022:16},\u0022Sprite\u0022:{\u0022Color\u0022:1349034239,\u0022Layer\u0022:10,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:1}}},{\u0022Id\u0022:16,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022choice_1_label\u0022},\u0022Position\u0022:{\u0022X\u0022:518,\u0022Y\u0022:149},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:11,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:2}}},{\u0022Id\u0022:17,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022choice_2\u0022},\u0022Position\u0022:{\u0022X\u0022:196,\u0022Y\u0022:166},\u0022Size\u0022:{\u0022W\u0022:116,\u0022H\u0022:16},\u0022Sprite\u0022:{\u0022Color\u0022:1349034239,\u0022Layer\u0022:10,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:1}}},{\u0022Id\u0022:18,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022choice_2_label\u0022},\u0022Position\u0022:{\u0022X\u0022:518,\u0022Y\u0022:167},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:11,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:2}}},{\u0022Id\u0022:19,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022choice_3\u0022},\u0022Position\u0022:{\u0022X\u0022:196,\u0022Y\u0022:150},\u0022Size\u0022:{\u0022W\u0022:116,\u0022H\u0022:16},\u0022Sprite\u0022:{\u0022Color\u0022:1349034239,\u0022Layer\u0022:10,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:1}}},{\u0022Id\u0022:20,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022choice_3_label\u0022},\u0022Position\u0022:{\u0022X\u0022:518,\u0022Y\u0022:185},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:11,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:2}}},{\u0022Id\u0022:21,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022backlog_1\u0022},\u0022Position\u0022:{\u0022X\u0022:328,\u0022Y\u0022:46},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:2}}},{\u0022Id\u0022:22,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022backlog_2\u0022},\u0022Position\u0022:{\u0022X\u0022:328,\u0022Y\u0022:66},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:2}}},{\u0022Id\u0022:23,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022backlog_3\u0022},\u0022Position\u0022:{\u0022X\u0022:328,\u0022Y\u0022:86},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:2}}},{\u0022Id\u0022:24,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022backlog_4\u0022},\u0022Position\u0022:{\u0022X\u0022:328,\u0022Y\u0022:106},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:2}}},{\u0022Id\u0022:25,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022backlog_5\u0022},\u0022Position\u0022:{\u0022X\u0022:328,\u0022Y\u0022:126},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:2}}},{\u0022Id\u0022:26,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022backlog_6\u0022},\u0022Position\u0022:{\u0022X\u0022:328,\u0022Y\u0022:146},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:2}}},{\u0022Id\u0022:27,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022hud_hp\u0022},\u0022Position\u0022:{\u0022X\u0022:324,\u0022Y\u0022:38},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022HP 24/24\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:2}}},{\u0022Id\u0022:28,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022hud_quest\u0022},\u0022Position\u0022:{\u0022X\u0022:324,\u0022Y\u0022:46},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022QUEST: RETURN TO ELDER\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:2}}},{\u0022Id\u0022:29,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022hud_party\u0022},\u0022Position\u0022:{\u0022X\u0022:324,\u0022Y\u0022:54},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022PARTY 16 18\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:2}}}],\u0022Resources\u0022:[{\u0022Name\u0022:\u0022camx\u0022,\u0022Value\u0022:320},{\u0022Name\u0022:\u0022camy\u0022,\u0022Value\u0022:34},{\u0022Name\u0022:\u0022flags\u0022,\u0022Value\u0022:[]},{\u0022Name\u0022:\u0022map\u0022,\u0022Value\u0022:{\u0022Width\u0022:40,\u0022Height\u0022:24,\u0022TileSize\u0022:16,\u0022Layers\u0022:[{\u0022Tiles\u0022:[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\u0022Collision\u0022:false},{\u0022Tiles\u0022:[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,1,1,0,0,0,0,0,0,1,1,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,1,1,0,0,0,0,0,0,1,1,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,1,1,0,0,0,0,0,0,1,1,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,1,1,0,0,0,0,0,0,1,1,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\u0022Collision\u0022:true}]}},{\u0022Name\u0022:\u0022quest\u0022,\u0022Value\u0022:[2,3,3]},{\u0022Name\u0022:\u0022questStage\u0022,\u0022Value\u0022:2}]}"
+    },
+    {
+      "tick": 300,
+      "hash": "45a5af1a56945e72",
+      "snapshot": "{\u0022Version\u0022:1,\u0022Tick\u0022:300,\u0022RngState\u0022:0,\u0022HeldActions\u0022:[\u0022move.left\u0022],\u0022Generations\u0022:[0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\u0022Entities\u0022:[{\u0022Id\u0022:1,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022player\u0022},\u0022Position\u0022:{\u0022X\u0022:204,\u0022Y\u0022:120},\u0022Size\u0022:{\u0022W\u0022:8,\u0022H\u0022:8},\u0022Sprite\u0022:{\u0022Color\u0022:4291577087,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022PartyMember\u0022:{\u0022Hp\u0022:24,\u0022MaxHp\u0022:24,\u0022Atk\u0022:3,\u0022Role\u0022:0,\u0022DirX\u0022:-1,\u0022DirY\u0022:0,\u0022AttackIn\u0022:0}}},{\u0022Id\u0022:2,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022ally_aria\u0022},\u0022Position\u0022:{\u0022X\u0022:253.5,\u0022Y\u0022:120},\u0022Size\u0022:{\u0022W\u0022:8,\u0022H\u0022:8},\u0022Sprite\u0022:{\u0022Color\u0022:1689646847,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022PartyMember\u0022:{\u0022Hp\u0022:16,\u0022MaxHp\u0022:16,\u0022Atk\u0022:1,\u0022Role\u0022:1,\u0022DirX\u0022:1,\u0022DirY\u0022:0,\u0022AttackIn\u0022:0}}},{\u0022Id\u0022:3,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022ally_boro\u0022},\u0022Position\u0022:{\u0022X\u0022:241.5,\u0022Y\u0022:120},\u0022Size\u0022:{\u0022W\u0022:8,\u0022H\u0022:8},\u0022Sprite\u0022:{\u0022Color\u0022:2177336575,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022PartyMember\u0022:{\u0022Hp\u0022:18,\u0022MaxHp\u0022:18,\u0022Atk\u0022:1,\u0022Role\u0022:2,\u0022DirX\u0022:1,\u0022DirY\u0022:0,\u0022AttackIn\u0022:0}}},{\u0022Id\u0022:4,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022npc_elder\u0022},\u0022Position\u0022:{\u0022X\u0022:112,\u0022Y\u0022:96},\u0022Size\u0022:{\u0022W\u0022:16,\u0022H\u0022:16},\u0022Sprite\u0022:{\u0022Color\u0022:3127429375,\u0022Layer\u0022:2,\u0022Visible\u0022:true,\u0022Alpha\u0022:1}}},{\u0022Id\u0022:5,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022npc_scout\u0022},\u0022Position\u0022:{\u0022X\u0022:368,\u0022Y\u0022:112},\u0022Size\u0022:{\u0022W\u0022:16,\u0022H\u0022:16},\u0022Sprite\u0022:{\u0022Color\u0022:1305534975,\u0022Layer\u0022:2,\u0022Visible\u0022:true,\u0022Alpha\u0022:1}}},{\u0022Id\u0022:6,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022foe_slime_a\u0022},\u0022Position\u0022:{\u0022X\u0022:429.59998,\u0022Y\u0022:120},\u0022Size\u0022:{\u0022W\u0022:8,\u0022H\u0022:8},\u0022Sprite\u0022:{\u0022Color\u0022:4015214847,\u0022Layer\u0022:2,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022PartyFoe\u0022:{\u0022Hp\u0022:0,\u0022MaxHp\u0022:4,\u0022Role\u0022:0,\u0022AttackIn\u0022:8}}},{\u0022Id\u0022:7,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022foe_slime_b\u0022},\u0022Position\u0022:{\u0022X\u0022:452.7998,\u0022Y\u0022:128.80002},\u0022Size\u0022:{\u0022W\u0022:8,\u0022H\u0022:8},\u0022Sprite\u0022:{\u0022Color\u0022:4015214847,\u0022Layer\u0022:2,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022PartyFoe\u0022:{\u0022Hp\u0022:-2,\u0022MaxHp\u0022:4,\u0022Role\u0022:0,\u0022AttackIn\u0022:22}}},{\u0022Id\u0022:8,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022foe_guard\u0022},\u0022Position\u0022:{\u0022X\u0022:510.3999,\u0022Y\u0022:112},\u0022Size\u0022:{\u0022W\u0022:8,\u0022H\u0022:8},\u0022Sprite\u0022:{\u0022Color\u0022:4285547519,\u0022Layer\u0022:2,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022PartyFoe\u0022:{\u0022Hp\u0022:-2,\u0022MaxHp\u0022:7,\u0022Role\u0022:1,\u0022AttackIn\u0022:10}}},{\u0022Id\u0022:9,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022dialog\u0022},\u0022PartyDialog\u0022:{\u0022Mode\u0022:3,\u0022ReturnMode\u0022:0,\u0022Node\u0022:1,\u0022Line\u0022:0,\u0022Reveal\u0022:31,\u0022Choice\u0022:0,\u0022Npc\u0022:0,\u0022PrevConfirm\u0022:0,\u0022PrevCancel\u0022:0,\u0022PrevBacklog\u0022:0,\u0022PrevUp\u0022:0,\u0022PrevDown\u0022:0},\u0022PartyView\u0022:{\u0022Role\u0022:0}}},{\u0022Id\u0022:10,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022history\u0022},\u0022PartyHistory\u0022:{\u0022L1\u0022:\u0022ELDER: Take your party and clear them.\u0022,\u0022L2\u0022:\u0022ELDER: Three guardians block the road.\u0022,\u0022L3\u0022:\u0022ELDER: The ruins to the east stir again.\u0022,\u0022L4\u0022:null,\u0022L5\u0022:null,\u0022L6\u0022:null},\u0022PartyView\u0022:{\u0022Role\u0022:0}}},{\u0022Id\u0022:11,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022dialog_panel\u0022},\u0022Position\u0022:{\u0022X\u0022:52,\u0022Y\u0022:146},\u0022Size\u0022:{\u0022W\u0022:312,\u0022H\u0022:64},\u0022Sprite\u0022:{\u0022Color\u0022:286993663,\u0022Layer\u0022:8,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:1}}},{\u0022Id\u0022:12,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022backlog_panel\u0022},\u0022Position\u0022:{\u0022X\u0022:52,\u0022Y\u0022:42},\u0022Size\u0022:{\u0022W\u0022:312,\u0022H\u0022:128},\u0022Sprite\u0022:{\u0022Color\u0022:219489535,\u0022Layer\u0022:9,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:1}}},{\u0022Id\u0022:13,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022dialog_speaker\u0022},\u0022Position\u0022:{\u0022X\u0022:56,\u0022Y\u0022:148},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:2}}},{\u0022Id\u0022:14,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022dialog_body\u0022},\u0022Position\u0022:{\u0022X\u0022:56,\u0022Y\u0022:158},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:2}}},{\u0022Id\u0022:15,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022choice_1\u0022},\u0022Position\u0022:{\u0022X\u0022:196,\u0022Y\u0022:148},\u0022Size\u0022:{\u0022W\u0022:116,\u0022H\u0022:16},\u0022Sprite\u0022:{\u0022Color\u0022:1349034239,\u0022Layer\u0022:10,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:1}}},{\u0022Id\u0022:16,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022choice_1_label\u0022},\u0022Position\u0022:{\u0022X\u0022:246,\u0022Y\u0022:149},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:11,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:2}}},{\u0022Id\u0022:17,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022choice_2\u0022},\u0022Position\u0022:{\u0022X\u0022:196,\u0022Y\u0022:166},\u0022Size\u0022:{\u0022W\u0022:116,\u0022H\u0022:16},\u0022Sprite\u0022:{\u0022Color\u0022:1349034239,\u0022Layer\u0022:10,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:1}}},{\u0022Id\u0022:18,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022choice_2_label\u0022},\u0022Position\u0022:{\u0022X\u0022:246,\u0022Y\u0022:167},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:11,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:2}}},{\u0022Id\u0022:19,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022choice_3\u0022},\u0022Position\u0022:{\u0022X\u0022:196,\u0022Y\u0022:150},\u0022Size\u0022:{\u0022W\u0022:116,\u0022H\u0022:16},\u0022Sprite\u0022:{\u0022Color\u0022:1349034239,\u0022Layer\u0022:10,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:1}}},{\u0022Id\u0022:20,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022choice_3_label\u0022},\u0022Position\u0022:{\u0022X\u0022:246,\u0022Y\u0022:185},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:11,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:2}}},{\u0022Id\u0022:21,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022backlog_1\u0022},\u0022Position\u0022:{\u0022X\u0022:56,\u0022Y\u0022:46},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:2}}},{\u0022Id\u0022:22,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022backlog_2\u0022},\u0022Position\u0022:{\u0022X\u0022:56,\u0022Y\u0022:66},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:2}}},{\u0022Id\u0022:23,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022backlog_3\u0022},\u0022Position\u0022:{\u0022X\u0022:56,\u0022Y\u0022:86},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:2}}},{\u0022Id\u0022:24,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022backlog_4\u0022},\u0022Position\u0022:{\u0022X\u0022:56,\u0022Y\u0022:106},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:2}}},{\u0022Id\u0022:25,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022backlog_5\u0022},\u0022Position\u0022:{\u0022X\u0022:56,\u0022Y\u0022:126},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:2}}},{\u0022Id\u0022:26,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022backlog_6\u0022},\u0022Position\u0022:{\u0022X\u0022:56,\u0022Y\u0022:146},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:2}}},{\u0022Id\u0022:27,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022hud_hp\u0022},\u0022Position\u0022:{\u0022X\u0022:52,\u0022Y\u0022:38},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022HP 24/24\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:2}}},{\u0022Id\u0022:28,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022hud_quest\u0022},\u0022Position\u0022:{\u0022X\u0022:52,\u0022Y\u0022:46},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022QUEST: RETURN TO ELDER\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:2}}},{\u0022Id\u0022:29,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022hud_party\u0022},\u0022Position\u0022:{\u0022X\u0022:52,\u0022Y\u0022:54},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022PARTY 16 18\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1},\u0022PartyView\u0022:{\u0022Role\u0022:2}}}],\u0022Resources\u0022:[{\u0022Name\u0022:\u0022camx\u0022,\u0022Value\u0022:48},{\u0022Name\u0022:\u0022camy\u0022,\u0022Value\u0022:34},{\u0022Name\u0022:\u0022flags\u0022,\u0022Value\u0022:[]},{\u0022Name\u0022:\u0022map\u0022,\u0022Value\u0022:{\u0022Width\u0022:40,\u0022Height\u0022:24,\u0022TileSize\u0022:16,\u0022Layers\u0022:[{\u0022Tiles\u0022:[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\u0022Collision\u0022:false},{\u0022Tiles\u0022:[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,1,1,0,0,0,0,0,0,1,1,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,1,1,0,0,0,0,0,0,1,1,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,1,1,0,0,0,0,0,0,1,1,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,1,1,0,0,0,0,0,0,1,1,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\u0022Collision\u0022:true}]}},{\u0022Name\u0022:\u0022quest\u0022,\u0022Value\u0022:[2,3,3]},{\u0022Name\u0022:\u0022questStage\u0022,\u0022Value\u0022:2}]}"
+    }
+  ]
+}

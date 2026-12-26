@@ -1,4 +1,4 @@
-﻿# Niantu（粘土引擎）
+# Niantu（粘土引擎）
 
 [![ci](https://github.com/kyanag/niantu/actions/workflows/ci.yml/badge.svg)](https://github.com/kyanag/niantu/actions/workflows/ci.yml)
 
@@ -347,7 +347,7 @@ dotnet run --project src\Niantu.Cli.App\Niantu.Cli.csproj --no-build -- events o
 
 # 内置游戏：Breakout（动作）/ Sokoban（解谜）——demo 为默认；--game 全链分发
 # （run/replay/describe/eval/debug/play/observe）。平台跳跃与 VN「星夜灯塔」两个小样已
-# 真搬迁出仓库（docs/migration-plan.md §8），真身在 F:\projects\niantu-games\（各自 exe 自注册）
+# 真搬迁出 src/Niantu.Games（docs/migration-plan.md §8），现六款小样住 examples/games/（solution 外，各自 exe 自注册）
 dotnet run --project src\Niantu.Cli.App\Niantu.Cli.csproj --no-build -- run --game niantu.games.breakout --ticks 300 --seed 0 --json
 dotnet run --project src\Niantu.Cli.App\Niantu.Cli.csproj --no-build -- describe --game niantu.games.sokoban --json
 
@@ -556,7 +556,7 @@ dotnet src\Niantu.Cli.App\bin\Debug\net10.0\niantu.dll new-game my.asteroids --e
   实施切片与顺序见 [docs/migration-plan.md](docs/migration-plan.md)；**三件事已全部完成**
   （2026-12-24）——`Niantu.*` 全家桶 **0.1.0** 可 `dotnet pack`（本地 feed），外部模板默认走
   `PackageReference`，「快照格式 v1」冻结于 [docs/compatibility.md](docs/compatibility.md)；
-  六个小样的仓库外验证在 `F:\projects\niantu-games\`（平台跳跃 / 星夜灯塔 VN /
+  六款小样（solution 外、外部显式注册形态）在 `examples/games/`，由 CI 跑整线回归（平台跳跃 / 星夜灯塔 VN /
   M14 刷宝 ARPG「烬火地牢」/ M15 剧情向队伍 RPG「星痕同行」/ M16 生活模拟「晴坪农场」/
   M17 横版清版「铁巷拳影」，**验收线 6/6，v3.0.0**；#1/#2/#3/#4/#5 差距表全部终局收口，
   稳定面冻结声明见上；整线 `verify.ps1` 132/132 全绿）。

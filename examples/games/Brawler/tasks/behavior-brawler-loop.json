@@ -1,0 +1,24 @@
+{
+  "id": "behavior-brawler-loop",
+  "kind": "behavior",
+  "game": "niantu.games.brawler",
+  "prompt": "② 横版清版动作主竖切（v3-plan M17）：seed 0 + fixtures/loop.inputs.json 跑满 tick 365——lane 移动对位 + 3 段近战连段（8/10/16 伤害）+ hitstop + SimRng 三波刷怪（2/3/3 共 8 名），全灭通关。固定哈希锁住卷轴相机、命中停顿与资源收支；每帧合同预算 ≤16.6ms。",
+  "seed": 0,
+  "untilTick": 365,
+  "inputs": "fixtures/loop.inputs.json",
+  "checks": [
+    { "type": "final-hash", "expect": "0066ecece97280bb" },
+    { "type": "query", "path": "stage", "expect": 1 },
+    { "type": "query", "path": "wave", "expect": 3 },
+    { "type": "query", "path": "kills", "expect": 8 },
+    { "type": "query", "path": "comboHits", "expect": 23 },
+    { "type": "query", "path": "score", "expect": 3960 },
+    { "type": "query", "path": "playerHp", "expect": 100 },
+    { "type": "events", "eventType": "wave.started", "expect": 3 },
+    { "type": "events", "eventType": "enemy.spawn", "expect": 8 },
+    { "type": "events", "eventType": "combo.hit", "expect": 23 },
+    { "type": "events", "eventType": "enemy.down", "expect": 8 },
+    { "type": "events", "eventType": "stage.clear", "expect": 1 },
+    { "type": "frame-budget", "op": "<=", "value": 16.6, "expect": true }
+  ]
+}

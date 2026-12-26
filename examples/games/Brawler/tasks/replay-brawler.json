@@ -1,0 +1,9 @@
+{
+  "id": "replay-brawler",
+  "kind": "behavior",
+  "game": "niantu.games.brawler",
+  "prompt": "三波通关快照/回放锁（seed 0）：tasks/fixtures/brawler.replay.json 是 niantu.games.brawler 在 365 tick 完整清版（每 50 tick 一检查点）下的录制；重新模拟逐检查点比对哈希应全部一致——SimRng 刷怪、连段/hitstop、wave/score/playerHp 全在快照编解码中零漂移。",
+  "checks": [
+    { "type": "replay", "path": "fixtures/brawler.replay.json", "expect": true }
+  ]
+}

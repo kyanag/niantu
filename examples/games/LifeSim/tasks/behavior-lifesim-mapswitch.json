@@ -1,0 +1,25 @@
+{
+  "id": "behavior-lifesim-mapswitch",
+  "kind": "behavior",
+  "game": "niantu.games.lifesim",
+  "prompt": "#1 地图切换第三用户对账（多图状态保留最密集用例）：seed 0 + fixtures/mapswitch.inputs.json 跑满 tick 512——农场播种浇水后离开（tick 148 进镇、299 进矿洞、365 回镇、501 返农场），作物在玩家不在农场时照常生长至成熟（crop.mature@32、plot_1.LifePlot.Stage=4），矿石在矿洞敲碎(ore.mined)，各图 map-local 玩家坐标按安全点恢复（防乒乓），map.visibility 使镇/矿洞实体在他图 Invisible。",
+  "seed": 0,
+  "untilTick": 512,
+  "inputs": "fixtures/mapswitch.inputs.json",
+  "checks": [
+    { "type": "final-hash", "expect": "d11a50109b01adff" },
+    { "type": "query", "path": "map", "expect": 0 },
+    { "type": "query", "path": "player.Position.X", "expect": 556 },
+    { "type": "query", "path": "player.Position.Y", "expect": 152 },
+    { "type": "query", "path": "plot_1.LifePlot.Stage", "expect": 4 },
+    { "type": "query", "path": "ore", "expect": 1 },
+    { "type": "events", "eventType": "map.entered", "expect": 4 },
+    { "type": "events", "eventType": "crop.mature", "expect": 1 },
+    { "type": "events", "eventType": "ore.mined", "expect": 1 },
+    { "type": "visibility", "entity": "player", "expect": "drawn" },
+    { "type": "visibility", "entity": "plot_1", "expect": "Offscreen" },
+    { "type": "visibility", "entity": "shop_bin", "expect": "Invisible" },
+    { "type": "visibility", "entity": "ore_0", "expect": "Invisible" },
+    { "type": "pixel", "x": 238, "y": 88, "expect": "player" }
+  ]
+}

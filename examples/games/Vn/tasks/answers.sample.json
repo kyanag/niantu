@@ -1,0 +1,42 @@
+﻿{
+  "answers": {
+    "answer-death-tick": 416,
+    "answer-death-chain": ["contact", "damage", "died"],
+    "answer-ghost-reason": "Invisible",
+    "answer-offscreen-reason": "Offscreen",
+    "answer-pixel-owner": "player",
+    "answer-hp-at-200": 10,
+    "breakout-score-300": 10,
+    "answer-breakout-lives-left": 1,
+    "answer-sokoban-moves": 12,
+    "answer-boxes-pushed": 4,
+    "answer-platformer-jump-y": 102.75,
+    "answer-vn-tap-lines": 1,
+    "answer-demo-events-200": 8,
+    "render-pixel-breakout": "paddle",
+    "session-what-at-paddle": [
+      { "method": "debug/start", "params": { "gameId": "niantu.games.breakout", "seed": 0 }, "result": { "ok": true, "tick": 0 } },
+      { "method": "debug/continue", "params": { "untilTick": 300 }, "result": { "tick": 300 } },
+      {
+        "method": "debug/what-at",
+        "params": { "x": 160, "y": 166 },
+        "result": { "x": 160, "y": 166, "entityId": 1, "entityName": "paddle", "background": false }
+      }
+    ],
+    "session-breakout-score": [
+      { "method": "debug/start", "params": { "gameId": "niantu.games.breakout", "seed": 0 }, "result": { "ok": true, "tick": 0 } },
+      { "method": "debug/state", "result": { "tick": 0, "entityCount": 34 } },
+      { "method": "debug/continue", "params": { "untilTick": 300 }, "result": { "tick": 300 } },
+      { "method": "debug/query", "params": { "path": "score" }, "result": { "path": "score", "value": 10 } }
+    ],
+    "session-debug-ghost": [
+      { "method": "debug/start", "params": { "seed": 42 }, "result": { "ok": true, "tick": 0 } },
+      { "method": "debug/state", "result": { "tick": 0, "playerHp": 10, "entityCount": 5 } },
+      {
+        "method": "debug/why-not-visible",
+        "params": { "entity": "ghost" },
+        "result": { "entity": "ghost", "drawn": false, "code": "Invisible", "message": "Sprite.Visible = false" }
+      }
+    ]
+  }
+}

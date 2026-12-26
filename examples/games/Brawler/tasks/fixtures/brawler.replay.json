@@ -1,0 +1,740 @@
+{
+  "game": "niantu.games.brawler",
+  "seed": 0,
+  "startTick": 0,
+  "startSnapshot": null,
+  "finalTick": 365,
+  "stoppedBy": null,
+  "finalHash": "0066ecece97280bb",
+  "systems": null,
+  "inputs": [
+    {
+      "tick": 1,
+      "action": "cancel",
+      "down": true
+    },
+    {
+      "tick": 1,
+      "action": "move.right",
+      "down": false
+    },
+    {
+      "tick": 1,
+      "action": "move.left",
+      "down": false
+    },
+    {
+      "tick": 1,
+      "action": "move.up",
+      "down": false
+    },
+    {
+      "tick": 1,
+      "action": "move.down",
+      "down": false
+    },
+    {
+      "tick": 1,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 2,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 7,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 8,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 11,
+      "action": "move.right",
+      "down": true
+    },
+    {
+      "tick": 13,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 14,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 19,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 20,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 25,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 26,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 31,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 32,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 37,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 38,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 43,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 44,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 49,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 50,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 55,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 56,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 61,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 62,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 67,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 68,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 73,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 74,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 79,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 80,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 85,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 86,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 91,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 92,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 97,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 98,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 103,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 104,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 112,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 113,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 119,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 120,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 126,
+      "action": "move.right",
+      "down": false
+    },
+    {
+      "tick": 126,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 127,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 135,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 136,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 141,
+      "action": "move.right",
+      "down": true
+    },
+    {
+      "tick": 141,
+      "action": "move.down",
+      "down": true
+    },
+    {
+      "tick": 141,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 142,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 147,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 148,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 151,
+      "action": "move.down",
+      "down": false
+    },
+    {
+      "tick": 153,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 154,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 159,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 160,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 165,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 166,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 171,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 172,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 177,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 178,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 183,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 184,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 189,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 190,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 195,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 196,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 202,
+      "action": "move.right",
+      "down": false
+    },
+    {
+      "tick": 202,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 203,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 204,
+      "action": "move.right",
+      "down": true
+    },
+    {
+      "tick": 204,
+      "action": "move.up",
+      "down": true
+    },
+    {
+      "tick": 211,
+      "action": "move.up",
+      "down": false
+    },
+    {
+      "tick": 211,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 212,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 217,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 218,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 224,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 225,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 233,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 234,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 240,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 241,
+      "action": "move.right",
+      "down": false
+    },
+    {
+      "tick": 241,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 247,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 248,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 253,
+      "action": "move.right",
+      "down": true
+    },
+    {
+      "tick": 253,
+      "action": "move.down",
+      "down": true
+    },
+    {
+      "tick": 253,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 254,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 258,
+      "action": "move.down",
+      "down": false
+    },
+    {
+      "tick": 259,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 260,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 265,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 266,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 271,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 272,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 277,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 278,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 283,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 284,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 289,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 290,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 295,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 296,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 301,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 302,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 307,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 308,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 313,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 314,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 320,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 321,
+      "action": "move.right",
+      "down": false
+    },
+    {
+      "tick": 321,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 322,
+      "action": "move.right",
+      "down": true
+    },
+    {
+      "tick": 322,
+      "action": "move.up",
+      "down": true
+    },
+    {
+      "tick": 332,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 333,
+      "action": "move.up",
+      "down": false
+    },
+    {
+      "tick": 333,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 339,
+      "action": "move.right",
+      "down": false
+    },
+    {
+      "tick": 339,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 340,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 341,
+      "action": "move.right",
+      "down": true
+    },
+    {
+      "tick": 346,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 347,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 355,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 356,
+      "action": "jump",
+      "down": false
+    },
+    {
+      "tick": 362,
+      "action": "move.right",
+      "down": false
+    },
+    {
+      "tick": 362,
+      "action": "jump",
+      "down": true
+    },
+    {
+      "tick": 363,
+      "action": "jump",
+      "down": false
+    }
+  ],
+  "pointerInputs": [],
+  "analogInputs": [],
+  "touchInputs": [],
+  "strengthInputs": [],
+  "relativeInputs": [],
+  "textInputs": [],
+  "checkpoints": [
+    {
+      "tick": 50,
+      "hash": "dff89e574ed36142",
+      "snapshot": "{\u0022Version\u0022:1,\u0022Tick\u0022:50,\u0022RngState\u0022:0,\u0022HeldActions\u0022:[\u0022cancel\u0022,\u0022move.right\u0022],\u0022Generations\u0022:[0,1,1,1,1,1,1,1,1,1,1],\u0022Entities\u0022:[{\u0022Id\u0022:1,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022player\u0022},\u0022Position\u0022:{\u0022X\u0022:116,\u0022Y\u0022:118},\u0022Size\u0022:{\u0022W\u0022:10,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:1338243071,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerFighter\u0022:{\u0022Hp\u0022:100,\u0022MaxHp\u0022:100,\u0022Team\u0022:0,\u0022Kind\u0022:0,\u0022Facing\u0022:1,\u0022Speed\u0022:3,\u0022Damage\u0022:0,\u0022ComboStep\u0022:3,\u0022ComboWindow\u0022:18,\u0022AttackTimer\u0022:4,\u0022AttackKind\u0022:3,\u0022Stun\u0022:0,\u0022Invuln\u0022:0,\u0022Cooldown\u0022:0,\u0022LastSwing\u0022:0,\u0022HitFlash\u0022:0}}},{\u0022Id\u0022:2,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022prop.post_0\u0022},\u0022Position\u0022:{\u0022X\u0022:250,\u0022Y\u0022:98},\u0022Size\u0022:{\u0022W\u0022:8,\u0022H\u0022:30},\u0022Sprite\u0022:{\u0022Color\u0022:4291592447,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerProp\u0022:{\u0022Kind\u0022:0}}},{\u0022Id\u0022:3,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022prop.post_1\u0022},\u0022Position\u0022:{\u0022X\u0022:470,\u0022Y\u0022:98},\u0022Size\u0022:{\u0022W\u0022:8,\u0022H\u0022:30},\u0022Sprite\u0022:{\u0022Color\u0022:4291592447,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerProp\u0022:{\u0022Kind\u0022:0}}},{\u0022Id\u0022:4,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022prop.crate_0\u0022},\u0022Position\u0022:{\u0022X\u0022:330,\u0022Y\u0022:136},\u0022Size\u0022:{\u0022W\u0022:14,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:2372822015,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerProp\u0022:{\u0022Kind\u0022:1}}},{\u0022Id\u0022:5,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022prop.crate_1\u0022},\u0022Position\u0022:{\u0022X\u0022:540,\u0022Y\u0022:136},\u0022Size\u0022:{\u0022W\u0022:14,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:2372822015,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerProp\u0022:{\u0022Kind\u0022:1}}},{\u0022Id\u0022:6,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022hud_hp\u0022},\u0022Position\u0022:{\u0022X\u0022:4,\u0022Y\u0022:4},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022HP100 W1/3 K0/8 SC   0\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1}}},{\u0022Id\u0022:7,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022hud_combo\u0022},\u0022Position\u0022:{\u0022X\u0022:4,\u0022Y\u0022:12},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022C3 HITS 0 STOP0 FIGHT\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1}}},{\u0022Id\u0022:8,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022hud_hint\u0022},\u0022Position\u0022:{\u0022X\u0022:4,\u0022Y\u0022:20},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022Z:PUNCH X:DASH ESC:GUARD\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1}}},{\u0022Id\u0022:9,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022enemy_w1_0\u0022},\u0022Position\u0022:{\u0022X\u0022:288,\u0022Y\u0022:118},\u0022Size\u0022:{\u0022W\u0022:10,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:4015214847,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerFighter\u0022:{\u0022Hp\u0022:20,\u0022MaxHp\u0022:20,\u0022Team\u0022:1,\u0022Kind\u0022:1,\u0022Facing\u0022:-1,\u0022Speed\u0022:10,\u0022Damage\u0022:6,\u0022ComboStep\u0022:0,\u0022ComboWindow\u0022:0,\u0022AttackTimer\u0022:0,\u0022AttackKind\u0022:0,\u0022Stun\u0022:0,\u0022Invuln\u0022:0,\u0022Cooldown\u0022:0,\u0022LastSwing\u0022:0,\u0022HitFlash\u0022:0}}},{\u0022Id\u0022:10,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022enemy_w1_1\u0022},\u0022Position\u0022:{\u0022X\u0022:305,\u0022Y\u0022:118},\u0022Size\u0022:{\u0022W\u0022:10,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:4015214847,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerFighter\u0022:{\u0022Hp\u0022:20,\u0022MaxHp\u0022:20,\u0022Team\u0022:1,\u0022Kind\u0022:1,\u0022Facing\u0022:-1,\u0022Speed\u0022:10,\u0022Damage\u0022:6,\u0022ComboStep\u0022:0,\u0022ComboWindow\u0022:0,\u0022AttackTimer\u0022:0,\u0022AttackKind\u0022:0,\u0022Stun\u0022:0,\u0022Invuln\u0022:0,\u0022Cooldown\u0022:0,\u0022LastSwing\u0022:0,\u0022HitFlash\u0022:0}}}],\u0022Resources\u0022:[{\u0022Name\u0022:\u0022camx\u0022,\u0022Value\u0022:0},{\u0022Name\u0022:\u0022camy\u0022,\u0022Value\u0022:0},{\u0022Name\u0022:\u0022combo\u0022,\u0022Value\u0022:3},{\u0022Name\u0022:\u0022comboHits\u0022,\u0022Value\u0022:0},{\u0022Name\u0022:\u0022dash\u0022,\u0022Value\u0022:0},{\u0022Name\u0022:\u0022dashCooldown\u0022,\u0022Value\u0022:0},{\u0022Name\u0022:\u0022enemiesAlive\u0022,\u0022Value\u0022:2},{\u0022Name\u0022:\u0022hitstop\u0022,\u0022Value\u0022:0},{\u0022Name\u0022:\u0022kills\u0022,\u0022Value\u0022:0},{\u0022Name\u0022:\u0022playerHp\u0022,\u0022Value\u0022:100},{\u0022Name\u0022:\u0022rng\u0022,\u0022Value\u0022:8709371129885398898},{\u0022Name\u0022:\u0022score\u0022,\u0022Value\u0022:0},{\u0022Name\u0022:\u0022stage\u0022,\u0022Value\u0022:0},{\u0022Name\u0022:\u0022street\u0022,\u0022Value\u0022:{\u0022Width\u0022:40,\u0022Height\u0022:12,\u0022TileSize\u0022:16,\u0022Layers\u0022:[{\u0022Tiles\u0022:[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\u0022Collision\u0022:false},{\u0022Tiles\u0022:[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\u0022Collision\u0022:false}]}},{\u0022Name\u0022:\u0022swingId\u0022,\u0022Value\u0022:9},{\u0022Name\u0022:\u0022wave\u0022,\u0022Value\u0022:1},{\u0022Name\u0022:\u0022waveDelay\u0022,\u0022Value\u0022:0}]}"
+    },
+    {
+      "tick": 100,
+      "hash": "b31483fa0d997722",
+      "snapshot": "{\u0022Version\u0022:1,\u0022Tick\u0022:100,\u0022RngState\u0022:0,\u0022HeldActions\u0022:[\u0022cancel\u0022,\u0022move.right\u0022],\u0022Generations\u0022:[0,1,1,1,1,1,1,1,1,1,1],\u0022Entities\u0022:[{\u0022Id\u0022:1,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022player\u0022},\u0022Position\u0022:{\u0022X\u0022:198,\u0022Y\u0022:118},\u0022Size\u0022:{\u0022W\u0022:10,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:1338243071,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerFighter\u0022:{\u0022Hp\u0022:100,\u0022MaxHp\u0022:100,\u0022Team\u0022:0,\u0022Kind\u0022:0,\u0022Facing\u0022:1,\u0022Speed\u0022:3,\u0022Damage\u0022:0,\u0022ComboStep\u0022:2,\u0022ComboWindow\u0022:16,\u0022AttackTimer\u0022:2,\u0022AttackKind\u0022:2,\u0022Stun\u0022:0,\u0022Invuln\u0022:0,\u0022Cooldown\u0022:0,\u0022LastSwing\u0022:0,\u0022HitFlash\u0022:0}}},{\u0022Id\u0022:2,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022prop.post_0\u0022},\u0022Position\u0022:{\u0022X\u0022:250,\u0022Y\u0022:98},\u0022Size\u0022:{\u0022W\u0022:8,\u0022H\u0022:30},\u0022Sprite\u0022:{\u0022Color\u0022:4291592447,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerProp\u0022:{\u0022Kind\u0022:0}}},{\u0022Id\u0022:3,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022prop.post_1\u0022},\u0022Position\u0022:{\u0022X\u0022:470,\u0022Y\u0022:98},\u0022Size\u0022:{\u0022W\u0022:8,\u0022H\u0022:30},\u0022Sprite\u0022:{\u0022Color\u0022:4291592447,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerProp\u0022:{\u0022Kind\u0022:0}}},{\u0022Id\u0022:4,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022prop.crate_0\u0022},\u0022Position\u0022:{\u0022X\u0022:330,\u0022Y\u0022:136},\u0022Size\u0022:{\u0022W\u0022:14,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:2372822015,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerProp\u0022:{\u0022Kind\u0022:1}}},{\u0022Id\u0022:5,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022prop.crate_1\u0022},\u0022Position\u0022:{\u0022X\u0022:540,\u0022Y\u0022:136},\u0022Size\u0022:{\u0022W\u0022:14,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:2372822015,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerProp\u0022:{\u0022Kind\u0022:1}}},{\u0022Id\u0022:6,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022hud_hp\u0022},\u0022Position\u0022:{\u0022X\u0022:47,\u0022Y\u0022:4},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022HP100 W1/3 K0/8 SC   0\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1}}},{\u0022Id\u0022:7,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022hud_combo\u0022},\u0022Position\u0022:{\u0022X\u0022:47,\u0022Y\u0022:12},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022C2 HITS 0 STOP0 FIGHT\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1}}},{\u0022Id\u0022:8,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022hud_hint\u0022},\u0022Position\u0022:{\u0022X\u0022:47,\u0022Y\u0022:20},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022Z:PUNCH X:DASH ESC:GUARD\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1}}},{\u0022Id\u0022:9,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022enemy_w1_0\u0022},\u0022Position\u0022:{\u0022X\u0022:238,\u0022Y\u0022:118},\u0022Size\u0022:{\u0022W\u0022:10,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:4015214847,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerFighter\u0022:{\u0022Hp\u0022:20,\u0022MaxHp\u0022:20,\u0022Team\u0022:1,\u0022Kind\u0022:1,\u0022Facing\u0022:-1,\u0022Speed\u0022:10,\u0022Damage\u0022:6,\u0022ComboStep\u0022:0,\u0022ComboWindow\u0022:0,\u0022AttackTimer\u0022:0,\u0022AttackKind\u0022:0,\u0022Stun\u0022:0,\u0022Invuln\u0022:0,\u0022Cooldown\u0022:0,\u0022LastSwing\u0022:0,\u0022HitFlash\u0022:0}}},{\u0022Id\u0022:10,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022enemy_w1_1\u0022},\u0022Position\u0022:{\u0022X\u0022:255,\u0022Y\u0022:118},\u0022Size\u0022:{\u0022W\u0022:10,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:4015214847,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerFighter\u0022:{\u0022Hp\u0022:20,\u0022MaxHp\u0022:20,\u0022Team\u0022:1,\u0022Kind\u0022:1,\u0022Facing\u0022:-1,\u0022Speed\u0022:10,\u0022Damage\u0022:6,\u0022ComboStep\u0022:0,\u0022ComboWindow\u0022:0,\u0022AttackTimer\u0022:0,\u0022AttackKind\u0022:0,\u0022Stun\u0022:0,\u0022Invuln\u0022:0,\u0022Cooldown\u0022:0,\u0022LastSwing\u0022:0,\u0022HitFlash\u0022:0}}}],\u0022Resources\u0022:[{\u0022Name\u0022:\u0022camx\u0022,\u0022Value\u0022:43},{\u0022Name\u0022:\u0022camy\u0022,\u0022Value\u0022:0},{\u0022Name\u0022:\u0022combo\u0022,\u0022Value\u0022:2},{\u0022Name\u0022:\u0022comboHits\u0022,\u0022Value\u0022:0},{\u0022Name\u0022:\u0022dash\u0022,\u0022Value\u0022:0},{\u0022Name\u0022:\u0022dashCooldown\u0022,\u0022Value\u0022:0},{\u0022Name\u0022:\u0022enemiesAlive\u0022,\u0022Value\u0022:2},{\u0022Name\u0022:\u0022hitstop\u0022,\u0022Value\u0022:0},{\u0022Name\u0022:\u0022kills\u0022,\u0022Value\u0022:0},{\u0022Name\u0022:\u0022playerHp\u0022,\u0022Value\u0022:100},{\u0022Name\u0022:\u0022rng\u0022,\u0022Value\u0022:8709371129885398898},{\u0022Name\u0022:\u0022score\u0022,\u0022Value\u0022:0},{\u0022Name\u0022:\u0022stage\u0022,\u0022Value\u0022:0},{\u0022Name\u0022:\u0022street\u0022,\u0022Value\u0022:{\u0022Width\u0022:40,\u0022Height\u0022:12,\u0022TileSize\u0022:16,\u0022Layers\u0022:[{\u0022Tiles\u0022:[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\u0022Collision\u0022:false},{\u0022Tiles\u0022:[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\u0022Collision\u0022:false}]}},{\u0022Name\u0022:\u0022swingId\u0022,\u0022Value\u0022:17},{\u0022Name\u0022:\u0022wave\u0022,\u0022Value\u0022:1},{\u0022Name\u0022:\u0022waveDelay\u0022,\u0022Value\u0022:0}]}"
+    },
+    {
+      "tick": 150,
+      "hash": "41ef038eb25de070",
+      "snapshot": "{\u0022Version\u0022:1,\u0022Tick\u0022:150,\u0022RngState\u0022:0,\u0022HeldActions\u0022:[\u0022cancel\u0022,\u0022move.down\u0022,\u0022move.right\u0022],\u0022Generations\u0022:[0,1,1,1,1,1,1,1,1,1,1,1,1,1],\u0022Entities\u0022:[{\u0022Id\u0022:1,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022player\u0022},\u0022Position\u0022:{\u0022X\u0022:248,\u0022Y\u0022:138},\u0022Size\u0022:{\u0022W\u0022:10,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:1338243071,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerFighter\u0022:{\u0022Hp\u0022:100,\u0022MaxHp\u0022:100,\u0022Team\u0022:0,\u0022Kind\u0022:0,\u0022Facing\u0022:1,\u0022Speed\u0022:3,\u0022Damage\u0022:0,\u0022ComboStep\u0022:3,\u0022ComboWindow\u0022:16,\u0022AttackTimer\u0022:2,\u0022AttackKind\u0022:3,\u0022Stun\u0022:0,\u0022Invuln\u0022:0,\u0022Cooldown\u0022:0,\u0022LastSwing\u0022:0,\u0022HitFlash\u0022:0}}},{\u0022Id\u0022:2,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022prop.post_0\u0022},\u0022Position\u0022:{\u0022X\u0022:250,\u0022Y\u0022:98},\u0022Size\u0022:{\u0022W\u0022:8,\u0022H\u0022:30},\u0022Sprite\u0022:{\u0022Color\u0022:4291592447,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerProp\u0022:{\u0022Kind\u0022:0}}},{\u0022Id\u0022:3,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022prop.post_1\u0022},\u0022Position\u0022:{\u0022X\u0022:470,\u0022Y\u0022:98},\u0022Size\u0022:{\u0022W\u0022:8,\u0022H\u0022:30},\u0022Sprite\u0022:{\u0022Color\u0022:4291592447,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerProp\u0022:{\u0022Kind\u0022:0}}},{\u0022Id\u0022:4,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022prop.crate_0\u0022},\u0022Position\u0022:{\u0022X\u0022:330,\u0022Y\u0022:136},\u0022Size\u0022:{\u0022W\u0022:14,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:2372822015,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerProp\u0022:{\u0022Kind\u0022:1}}},{\u0022Id\u0022:5,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022prop.crate_1\u0022},\u0022Position\u0022:{\u0022X\u0022:540,\u0022Y\u0022:136},\u0022Size\u0022:{\u0022W\u0022:14,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:2372822015,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerProp\u0022:{\u0022Kind\u0022:1}}},{\u0022Id\u0022:6,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022hud_hp\u0022},\u0022Position\u0022:{\u0022X\u0022:97,\u0022Y\u0022:4},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022HP100 W2/3 K2/8 SC 700\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1}}},{\u0022Id\u0022:7,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022hud_combo\u0022},\u0022Position\u0022:{\u0022X\u0022:97,\u0022Y\u0022:12},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022C3 HITS 4 STOP0 FIGHT\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1}}},{\u0022Id\u0022:8,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022hud_hint\u0022},\u0022Position\u0022:{\u0022X\u0022:97,\u0022Y\u0022:20},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022Z:PUNCH X:DASH ESC:GUARD\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1}}},{\u0022Id\u0022:9,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022enemy_w1_0\u0022},\u0022Position\u0022:{\u0022X\u0022:248,\u0022Y\u0022:118},\u0022Size\u0022:{\u0022W\u0022:10,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:3,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerFighter\u0022:{\u0022Hp\u0022:0,\u0022MaxHp\u0022:20,\u0022Team\u0022:1,\u0022Kind\u0022:1,\u0022Facing\u0022:-1,\u0022Speed\u0022:10,\u0022Damage\u0022:6,\u0022ComboStep\u0022:0,\u0022ComboWindow\u0022:0,\u0022AttackTimer\u0022:0,\u0022AttackKind\u0022:0,\u0022Stun\u0022:6,\u0022Invuln\u0022:0,\u0022Cooldown\u0022:0,\u0022LastSwing\u0022:19,\u0022HitFlash\u0022:4}}},{\u0022Id\u0022:10,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022enemy_w1_1\u0022},\u0022Position\u0022:{\u0022X\u0022:258,\u0022Y\u0022:118},\u0022Size\u0022:{\u0022W\u0022:10,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:3,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerFighter\u0022:{\u0022Hp\u0022:0,\u0022MaxHp\u0022:20,\u0022Team\u0022:1,\u0022Kind\u0022:1,\u0022Facing\u0022:-1,\u0022Speed\u0022:10,\u0022Damage\u0022:6,\u0022ComboStep\u0022:0,\u0022ComboWindow\u0022:0,\u0022AttackTimer\u0022:6,\u0022AttackKind\u0022:4,\u0022Stun\u0022:10,\u0022Invuln\u0022:0,\u0022Cooldown\u0022:45,\u0022LastSwing\u0022:21,\u0022HitFlash\u0022:4}}},{\u0022Id\u0022:11,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022enemy_w2_0\u0022},\u0022Position\u0022:{\u0022X\u0022:393,\u0022Y\u0022:140.59995},\u0022Size\u0022:{\u0022W\u0022:10,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:4015214847,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerFighter\u0022:{\u0022Hp\u0022:20,\u0022MaxHp\u0022:20,\u0022Team\u0022:1,\u0022Kind\u0022:1,\u0022Facing\u0022:-1,\u0022Speed\u0022:10,\u0022Damage\u0022:6,\u0022ComboStep\u0022:0,\u0022ComboWindow\u0022:0,\u0022AttackTimer\u0022:0,\u0022AttackKind\u0022:0,\u0022Stun\u0022:0,\u0022Invuln\u0022:0,\u0022Cooldown\u0022:0,\u0022LastSwing\u0022:0,\u0022HitFlash\u0022:0}}},{\u0022Id\u0022:12,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022enemy_w2_1\u0022},\u0022Position\u0022:{\u0022X\u0022:417.99988,\u0022Y\u0022:95.999985},\u0022Size\u0022:{\u0022W\u0022:10,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:2873605375,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerFighter\u0022:{\u0022Hp\u0022:36,\u0022MaxHp\u0022:36,\u0022Team\u0022:1,\u0022Kind\u0022:2,\u0022Facing\u0022:-1,\u0022Speed\u0022:7,\u0022Damage\u0022:10,\u0022ComboStep\u0022:0,\u0022ComboWindow\u0022:0,\u0022AttackTimer\u0022:0,\u0022AttackKind\u0022:0,\u0022Stun\u0022:0,\u0022Invuln\u0022:0,\u0022Cooldown\u0022:0,\u0022LastSwing\u0022:0,\u0022HitFlash\u0022:0}}},{\u0022Id\u0022:13,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022enemy_w2_2\u0022},\u0022Position\u0022:{\u0022X\u0022:432,\u0022Y\u0022:95.999985},\u0022Size\u0022:{\u0022W\u0022:10,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:4015214847,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerFighter\u0022:{\u0022Hp\u0022:20,\u0022MaxHp\u0022:20,\u0022Team\u0022:1,\u0022Kind\u0022:1,\u0022Facing\u0022:-1,\u0022Speed\u0022:10,\u0022Damage\u0022:6,\u0022ComboStep\u0022:0,\u0022ComboWindow\u0022:0,\u0022AttackTimer\u0022:0,\u0022AttackKind\u0022:0,\u0022Stun\u0022:0,\u0022Invuln\u0022:0,\u0022Cooldown\u0022:0,\u0022LastSwing\u0022:0,\u0022HitFlash\u0022:0}}}],\u0022Resources\u0022:[{\u0022Name\u0022:\u0022camx\u0022,\u0022Value\u0022:93},{\u0022Name\u0022:\u0022camy\u0022,\u0022Value\u0022:0},{\u0022Name\u0022:\u0022combo\u0022,\u0022Value\u0022:3},{\u0022Name\u0022:\u0022comboHits\u0022,\u0022Value\u0022:4},{\u0022Name\u0022:\u0022dash\u0022,\u0022Value\u0022:0},{\u0022Name\u0022:\u0022dashCooldown\u0022,\u0022Value\u0022:0},{\u0022Name\u0022:\u0022enemiesAlive\u0022,\u0022Value\u0022:3},{\u0022Name\u0022:\u0022hitstop\u0022,\u0022Value\u0022:0},{\u0022Name\u0022:\u0022kills\u0022,\u0022Value\u0022:2},{\u0022Name\u0022:\u0022playerHp\u0022,\u0022Value\u0022:100},{\u0022Name\u0022:\u0022rng\u0022,\u0022Value\u0022:3326683750986383344},{\u0022Name\u0022:\u0022score\u0022,\u0022Value\u0022:700},{\u0022Name\u0022:\u0022stage\u0022,\u0022Value\u0022:0},{\u0022Name\u0022:\u0022street\u0022,\u0022Value\u0022:{\u0022Width\u0022:40,\u0022Height\u0022:12,\u0022TileSize\u0022:16,\u0022Layers\u0022:[{\u0022Tiles\u0022:[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\u0022Collision\u0022:false},{\u0022Tiles\u0022:[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\u0022Collision\u0022:false}]}},{\u0022Name\u0022:\u0022swingId\u0022,\u0022Value\u0022:24},{\u0022Name\u0022:\u0022wave\u0022,\u0022Value\u0022:2},{\u0022Name\u0022:\u0022waveDelay\u0022,\u0022Value\u0022:0}]}"
+    },
+    {
+      "tick": 200,
+      "hash": "b2518224ae2cfad4",
+      "snapshot": "{\u0022Version\u0022:1,\u0022Tick\u0022:200,\u0022RngState\u0022:0,\u0022HeldActions\u0022:[\u0022cancel\u0022,\u0022move.right\u0022],\u0022Generations\u0022:[0,1,1,1,1,1,1,1,1,1,1,1,1,1],\u0022Entities\u0022:[{\u0022Id\u0022:1,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022player\u0022},\u0022Position\u0022:{\u0022X\u0022:329,\u0022Y\u0022:138},\u0022Size\u0022:{\u0022W\u0022:10,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:1338243071,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerFighter\u0022:{\u0022Hp\u0022:100,\u0022MaxHp\u0022:100,\u0022Team\u0022:0,\u0022Kind\u0022:0,\u0022Facing\u0022:1,\u0022Speed\u0022:3,\u0022Damage\u0022:0,\u0022ComboStep\u0022:2,\u0022ComboWindow\u0022:15,\u0022AttackTimer\u0022:1,\u0022AttackKind\u0022:2,\u0022Stun\u0022:0,\u0022Invuln\u0022:0,\u0022Cooldown\u0022:0,\u0022LastSwing\u0022:0,\u0022HitFlash\u0022:0}}},{\u0022Id\u0022:2,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022prop.post_0\u0022},\u0022Position\u0022:{\u0022X\u0022:250,\u0022Y\u0022:98},\u0022Size\u0022:{\u0022W\u0022:8,\u0022H\u0022:30},\u0022Sprite\u0022:{\u0022Color\u0022:4291592447,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerProp\u0022:{\u0022Kind\u0022:0}}},{\u0022Id\u0022:3,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022prop.post_1\u0022},\u0022Position\u0022:{\u0022X\u0022:470,\u0022Y\u0022:98},\u0022Size\u0022:{\u0022W\u0022:8,\u0022H\u0022:30},\u0022Sprite\u0022:{\u0022Color\u0022:4291592447,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerProp\u0022:{\u0022Kind\u0022:0}}},{\u0022Id\u0022:4,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022prop.crate_0\u0022},\u0022Position\u0022:{\u0022X\u0022:330,\u0022Y\u0022:136},\u0022Size\u0022:{\u0022W\u0022:14,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:2372822015,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerProp\u0022:{\u0022Kind\u0022:1}}},{\u0022Id\u0022:5,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022prop.crate_1\u0022},\u0022Position\u0022:{\u0022X\u0022:540,\u0022Y\u0022:136},\u0022Size\u0022:{\u0022W\u0022:14,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:2372822015,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerProp\u0022:{\u0022Kind\u0022:1}}},{\u0022Id\u0022:6,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022hud_hp\u0022},\u0022Position\u0022:{\u0022X\u0022:178,\u0022Y\u0022:4},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022HP100 W2/3 K2/8 SC 800\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1}}},{\u0022Id\u0022:7,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022hud_combo\u0022},\u0022Position\u0022:{\u0022X\u0022:178,\u0022Y\u0022:12},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022C2 HITS 5 STOP0 FIGHT\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1}}},{\u0022Id\u0022:8,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022hud_hint\u0022},\u0022Position\u0022:{\u0022X\u0022:178,\u0022Y\u0022:20},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022Z:PUNCH X:DASH ESC:GUARD\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1}}},{\u0022Id\u0022:9,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022enemy_w1_0\u0022},\u0022Position\u0022:{\u0022X\u0022:248,\u0022Y\u0022:118},\u0022Size\u0022:{\u0022W\u0022:10,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:3,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerFighter\u0022:{\u0022Hp\u0022:0,\u0022MaxHp\u0022:20,\u0022Team\u0022:1,\u0022Kind\u0022:1,\u0022Facing\u0022:-1,\u0022Speed\u0022:10,\u0022Damage\u0022:6,\u0022ComboStep\u0022:0,\u0022ComboWindow\u0022:0,\u0022AttackTimer\u0022:0,\u0022AttackKind\u0022:0,\u0022Stun\u0022:6,\u0022Invuln\u0022:0,\u0022Cooldown\u0022:0,\u0022LastSwing\u0022:19,\u0022HitFlash\u0022:4}}},{\u0022Id\u0022:10,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022enemy_w1_1\u0022},\u0022Position\u0022:{\u0022X\u0022:258,\u0022Y\u0022:118},\u0022Size\u0022:{\u0022W\u0022:10,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:3,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerFighter\u0022:{\u0022Hp\u0022:0,\u0022MaxHp\u0022:20,\u0022Team\u0022:1,\u0022Kind\u0022:1,\u0022Facing\u0022:-1,\u0022Speed\u0022:10,\u0022Damage\u0022:6,\u0022ComboStep\u0022:0,\u0022ComboWindow\u0022:0,\u0022AttackTimer\u0022:6,\u0022AttackKind\u0022:4,\u0022Stun\u0022:10,\u0022Invuln\u0022:0,\u0022Cooldown\u0022:45,\u0022LastSwing\u0022:21,\u0022HitFlash\u0022:4}}},{\u0022Id\u0022:11,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022enemy_w2_0\u0022},\u0022Position\u0022:{\u0022X\u0022:352,\u0022Y\u0022:140.59995},\u0022Size\u0022:{\u0022W\u0022:10,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerFighter\u0022:{\u0022Hp\u0022:10,\u0022MaxHp\u0022:20,\u0022Team\u0022:1,\u0022Kind\u0022:1,\u0022Facing\u0022:-1,\u0022Speed\u0022:10,\u0022Damage\u0022:6,\u0022ComboStep\u0022:0,\u0022ComboWindow\u0022:0,\u0022AttackTimer\u0022:0,\u0022AttackKind\u0022:0,\u0022Stun\u0022:3,\u0022Invuln\u0022:0,\u0022Cooldown\u0022:0,\u0022LastSwing\u0022:32,\u0022HitFlash\u0022:1}}},{\u0022Id\u0022:12,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022enemy_w2_1\u0022},\u0022Position\u0022:{\u0022X\u0022:383.69928,\u0022Y\u0022:125.39991},\u0022Size\u0022:{\u0022W\u0022:10,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:2873605375,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerFighter\u0022:{\u0022Hp\u0022:36,\u0022MaxHp\u0022:36,\u0022Team\u0022:1,\u0022Kind\u0022:2,\u0022Facing\u0022:-1,\u0022Speed\u0022:7,\u0022Damage\u0022:10,\u0022ComboStep\u0022:0,\u0022ComboWindow\u0022:0,\u0022AttackTimer\u0022:0,\u0022AttackKind\u0022:0,\u0022Stun\u0022:0,\u0022Invuln\u0022:0,\u0022Cooldown\u0022:0,\u0022LastSwing\u0022:0,\u0022HitFlash\u0022:0}}},{\u0022Id\u0022:13,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022enemy_w2_2\u0022},\u0022Position\u0022:{\u0022X\u0022:383,\u0022Y\u0022:125.39991},\u0022Size\u0022:{\u0022W\u0022:10,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:4015214847,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerFighter\u0022:{\u0022Hp\u0022:20,\u0022MaxHp\u0022:20,\u0022Team\u0022:1,\u0022Kind\u0022:1,\u0022Facing\u0022:-1,\u0022Speed\u0022:10,\u0022Damage\u0022:6,\u0022ComboStep\u0022:0,\u0022ComboWindow\u0022:0,\u0022AttackTimer\u0022:0,\u0022AttackKind\u0022:0,\u0022Stun\u0022:0,\u0022Invuln\u0022:0,\u0022Cooldown\u0022:0,\u0022LastSwing\u0022:0,\u0022HitFlash\u0022:0}}}],\u0022Resources\u0022:[{\u0022Name\u0022:\u0022camx\u0022,\u0022Value\u0022:174},{\u0022Name\u0022:\u0022camy\u0022,\u0022Value\u0022:0},{\u0022Name\u0022:\u0022combo\u0022,\u0022Value\u0022:2},{\u0022Name\u0022:\u0022comboHits\u0022,\u0022Value\u0022:5},{\u0022Name\u0022:\u0022dash\u0022,\u0022Value\u0022:0},{\u0022Name\u0022:\u0022dashCooldown\u0022,\u0022Value\u0022:0},{\u0022Name\u0022:\u0022enemiesAlive\u0022,\u0022Value\u0022:3},{\u0022Name\u0022:\u0022hitstop\u0022,\u0022Value\u0022:0},{\u0022Name\u0022:\u0022kills\u0022,\u0022Value\u0022:2},{\u0022Name\u0022:\u0022playerHp\u0022,\u0022Value\u0022:100},{\u0022Name\u0022:\u0022rng\u0022,\u0022Value\u0022:3326683750986383344},{\u0022Name\u0022:\u0022score\u0022,\u0022Value\u0022:800},{\u0022Name\u0022:\u0022stage\u0022,\u0022Value\u0022:0},{\u0022Name\u0022:\u0022street\u0022,\u0022Value\u0022:{\u0022Width\u0022:40,\u0022Height\u0022:12,\u0022TileSize\u0022:16,\u0022Layers\u0022:[{\u0022Tiles\u0022:[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\u0022Collision\u0022:false},{\u0022Tiles\u0022:[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\u0022Collision\u0022:false}]}},{\u0022Name\u0022:\u0022swingId\u0022,\u0022Value\u0022:32},{\u0022Name\u0022:\u0022wave\u0022,\u0022Value\u0022:2},{\u0022Name\u0022:\u0022waveDelay\u0022,\u0022Value\u0022:0}]}"
+    },
+    {
+      "tick": 250,
+      "hash": "0295998ad044fcd6",
+      "snapshot": "{\u0022Version\u0022:1,\u0022Tick\u0022:250,\u0022RngState\u0022:0,\u0022HeldActions\u0022:[\u0022cancel\u0022],\u0022Generations\u0022:[0,1,1,1,1,1,1,1,1,1,1,1,1,1],\u0022Entities\u0022:[{\u0022Id\u0022:1,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022player\u0022},\u0022Position\u0022:{\u0022X\u0022:381,\u0022Y\u0022:130},\u0022Size\u0022:{\u0022W\u0022:10,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:1338243071,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerFighter\u0022:{\u0022Hp\u0022:100,\u0022MaxHp\u0022:100,\u0022Team\u0022:0,\u0022Kind\u0022:0,\u0022Facing\u0022:1,\u0022Speed\u0022:3,\u0022Damage\u0022:0,\u0022ComboStep\u0022:3,\u0022ComboWindow\u0022:16,\u0022AttackTimer\u0022:2,\u0022AttackKind\u0022:3,\u0022Stun\u0022:0,\u0022Invuln\u0022:0,\u0022Cooldown\u0022:0,\u0022LastSwing\u0022:0,\u0022HitFlash\u0022:0}}},{\u0022Id\u0022:2,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022prop.post_0\u0022},\u0022Position\u0022:{\u0022X\u0022:250,\u0022Y\u0022:98},\u0022Size\u0022:{\u0022W\u0022:8,\u0022H\u0022:30},\u0022Sprite\u0022:{\u0022Color\u0022:4291592447,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerProp\u0022:{\u0022Kind\u0022:0}}},{\u0022Id\u0022:3,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022prop.post_1\u0022},\u0022Position\u0022:{\u0022X\u0022:470,\u0022Y\u0022:98},\u0022Size\u0022:{\u0022W\u0022:8,\u0022H\u0022:30},\u0022Sprite\u0022:{\u0022Color\u0022:4291592447,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerProp\u0022:{\u0022Kind\u0022:0}}},{\u0022Id\u0022:4,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022prop.crate_0\u0022},\u0022Position\u0022:{\u0022X\u0022:330,\u0022Y\u0022:136},\u0022Size\u0022:{\u0022W\u0022:14,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:2372822015,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerProp\u0022:{\u0022Kind\u0022:1}}},{\u0022Id\u0022:5,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022prop.crate_1\u0022},\u0022Position\u0022:{\u0022X\u0022:540,\u0022Y\u0022:136},\u0022Size\u0022:{\u0022W\u0022:14,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:2372822015,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerProp\u0022:{\u0022Kind\u0022:1}}},{\u0022Id\u0022:6,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022hud_hp\u0022},\u0022Position\u0022:{\u0022X\u0022:230,\u0022Y\u0022:4},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022HP100 W2/3 K5/8 SC2060\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1}}},{\u0022Id\u0022:7,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022hud_combo\u0022},\u0022Position\u0022:{\u0022X\u0022:230,\u0022Y\u0022:12},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022C3 HITS12 STOP0 FIGHT\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1}}},{\u0022Id\u0022:8,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022hud_hint\u0022},\u0022Position\u0022:{\u0022X\u0022:230,\u0022Y\u0022:20},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022Z:PUNCH X:DASH ESC:GUARD\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1}}},{\u0022Id\u0022:9,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022enemy_w1_0\u0022},\u0022Position\u0022:{\u0022X\u0022:248,\u0022Y\u0022:118},\u0022Size\u0022:{\u0022W\u0022:10,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:3,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerFighter\u0022:{\u0022Hp\u0022:0,\u0022MaxHp\u0022:20,\u0022Team\u0022:1,\u0022Kind\u0022:1,\u0022Facing\u0022:-1,\u0022Speed\u0022:10,\u0022Damage\u0022:6,\u0022ComboStep\u0022:0,\u0022ComboWindow\u0022:0,\u0022AttackTimer\u0022:0,\u0022AttackKind\u0022:0,\u0022Stun\u0022:6,\u0022Invuln\u0022:0,\u0022Cooldown\u0022:0,\u0022LastSwing\u0022:19,\u0022HitFlash\u0022:4}}},{\u0022Id\u0022:10,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022enemy_w1_1\u0022},\u0022Position\u0022:{\u0022X\u0022:258,\u0022Y\u0022:118},\u0022Size\u0022:{\u0022W\u0022:10,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:3,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerFighter\u0022:{\u0022Hp\u0022:0,\u0022MaxHp\u0022:20,\u0022Team\u0022:1,\u0022Kind\u0022:1,\u0022Facing\u0022:-1,\u0022Speed\u0022:10,\u0022Damage\u0022:6,\u0022ComboStep\u0022:0,\u0022ComboWindow\u0022:0,\u0022AttackTimer\u0022:6,\u0022AttackKind\u0022:4,\u0022Stun\u0022:10,\u0022Invuln\u0022:0,\u0022Cooldown\u0022:45,\u0022LastSwing\u0022:21,\u0022HitFlash\u0022:4}}},{\u0022Id\u0022:11,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022enemy_w2_0\u0022},\u0022Position\u0022:{\u0022X\u0022:360,\u0022Y\u0022:140.59995},\u0022Size\u0022:{\u0022W\u0022:10,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:3,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerFighter\u0022:{\u0022Hp\u0022:0,\u0022MaxHp\u0022:20,\u0022Team\u0022:1,\u0022Kind\u0022:1,\u0022Facing\u0022:-1,\u0022Speed\u0022:10,\u0022Damage\u0022:6,\u0022ComboStep\u0022:0,\u0022ComboWindow\u0022:0,\u0022AttackTimer\u0022:0,\u0022AttackKind\u0022:0,\u0022Stun\u0022:10,\u0022Invuln\u0022:0,\u0022Cooldown\u0022:0,\u0022LastSwing\u0022:33,\u0022HitFlash\u0022:4}}},{\u0022Id\u0022:12,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022enemy_w2_1\u0022},\u0022Position\u0022:{\u0022X\u0022:404.19922,\u0022Y\u0022:128.99991},\u0022Size\u0022:{\u0022W\u0022:10,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:3,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerFighter\u0022:{\u0022Hp\u0022:0,\u0022MaxHp\u0022:36,\u0022Team\u0022:1,\u0022Kind\u0022:2,\u0022Facing\u0022:-1,\u0022Speed\u0022:7,\u0022Damage\u0022:10,\u0022ComboStep\u0022:0,\u0022ComboWindow\u0022:0,\u0022AttackTimer\u0022:0,\u0022AttackKind\u0022:0,\u0022Stun\u0022:6,\u0022Invuln\u0022:0,\u0022Cooldown\u0022:0,\u0022LastSwing\u0022:38,\u0022HitFlash\u0022:4}}},{\u0022Id\u0022:13,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022enemy_w2_2\u0022},\u0022Position\u0022:{\u0022X\u0022:393,\u0022Y\u0022:128.99991},\u0022Size\u0022:{\u0022W\u0022:10,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:3,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerFighter\u0022:{\u0022Hp\u0022:0,\u0022MaxHp\u0022:20,\u0022Team\u0022:1,\u0022Kind\u0022:1,\u0022Facing\u0022:-1,\u0022Speed\u0022:10,\u0022Damage\u0022:6,\u0022ComboStep\u0022:0,\u0022ComboWindow\u0022:0,\u0022AttackTimer\u0022:0,\u0022AttackKind\u0022:0,\u0022Stun\u0022:10,\u0022Invuln\u0022:0,\u0022Cooldown\u0022:0,\u0022LastSwing\u0022:36,\u0022HitFlash\u0022:4}}}],\u0022Resources\u0022:[{\u0022Name\u0022:\u0022camx\u0022,\u0022Value\u0022:226},{\u0022Name\u0022:\u0022camy\u0022,\u0022Value\u0022:0},{\u0022Name\u0022:\u0022combo\u0022,\u0022Value\u0022:3},{\u0022Name\u0022:\u0022comboHits\u0022,\u0022Value\u0022:12},{\u0022Name\u0022:\u0022dash\u0022,\u0022Value\u0022:0},{\u0022Name\u0022:\u0022dashCooldown\u0022,\u0022Value\u0022:0},{\u0022Name\u0022:\u0022enemiesAlive\u0022,\u0022Value\u0022:0},{\u0022Name\u0022:\u0022hitstop\u0022,\u0022Value\u0022:0},{\u0022Name\u0022:\u0022kills\u0022,\u0022Value\u0022:5},{\u0022Name\u0022:\u0022playerHp\u0022,\u0022Value\u0022:100},{\u0022Name\u0022:\u0022rng\u0022,\u0022Value\u0022:3326683750986383344},{\u0022Name\u0022:\u0022score\u0022,\u0022Value\u0022:2060},{\u0022Name\u0022:\u0022stage\u0022,\u0022Value\u0022:0},{\u0022Name\u0022:\u0022street\u0022,\u0022Value\u0022:{\u0022Width\u0022:40,\u0022Height\u0022:12,\u0022TileSize\u0022:16,\u0022Layers\u0022:[{\u0022Tiles\u0022:[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\u0022Collision\u0022:false},{\u0022Tiles\u0022:[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\u0022Collision\u0022:false}]}},{\u0022Name\u0022:\u0022swingId\u0022,\u0022Value\u0022:39},{\u0022Name\u0022:\u0022wave\u0022,\u0022Value\u0022:2},{\u0022Name\u0022:\u0022waveDelay\u0022,\u0022Value\u0022:8}]}"
+    },
+    {
+      "tick": 300,
+      "hash": "e1b161196c0a609d",
+      "snapshot": "{\u0022Version\u0022:1,\u0022Tick\u0022:300,\u0022RngState\u0022:0,\u0022HeldActions\u0022:[\u0022cancel\u0022,\u0022move.right\u0022],\u0022Generations\u0022:[0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\u0022Entities\u0022:[{\u0022Id\u0022:1,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022player\u0022},\u0022Position\u0022:{\u0022X\u0022:461,\u0022Y\u0022:140},\u0022Size\u0022:{\u0022W\u0022:10,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:1338243071,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerFighter\u0022:{\u0022Hp\u0022:100,\u0022MaxHp\u0022:100,\u0022Team\u0022:0,\u0022Kind\u0022:0,\u0022Facing\u0022:1,\u0022Speed\u0022:3,\u0022Damage\u0022:0,\u0022ComboStep\u0022:2,\u0022ComboWindow\u0022:14,\u0022AttackTimer\u0022:0,\u0022AttackKind\u0022:2,\u0022Stun\u0022:0,\u0022Invuln\u0022:0,\u0022Cooldown\u0022:0,\u0022LastSwing\u0022:0,\u0022HitFlash\u0022:0}}},{\u0022Id\u0022:2,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022prop.post_0\u0022},\u0022Position\u0022:{\u0022X\u0022:250,\u0022Y\u0022:98},\u0022Size\u0022:{\u0022W\u0022:8,\u0022H\u0022:30},\u0022Sprite\u0022:{\u0022Color\u0022:4291592447,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerProp\u0022:{\u0022Kind\u0022:0}}},{\u0022Id\u0022:3,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022prop.post_1\u0022},\u0022Position\u0022:{\u0022X\u0022:470,\u0022Y\u0022:98},\u0022Size\u0022:{\u0022W\u0022:8,\u0022H\u0022:30},\u0022Sprite\u0022:{\u0022Color\u0022:4291592447,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerProp\u0022:{\u0022Kind\u0022:0}}},{\u0022Id\u0022:4,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022prop.crate_0\u0022},\u0022Position\u0022:{\u0022X\u0022:330,\u0022Y\u0022:136},\u0022Size\u0022:{\u0022W\u0022:14,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:2372822015,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerProp\u0022:{\u0022Kind\u0022:1}}},{\u0022Id\u0022:5,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022prop.crate_1\u0022},\u0022Position\u0022:{\u0022X\u0022:540,\u0022Y\u0022:136},\u0022Size\u0022:{\u0022W\u0022:14,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:2372822015,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerProp\u0022:{\u0022Kind\u0022:1}}},{\u0022Id\u0022:6,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022hud_hp\u0022},\u0022Position\u0022:{\u0022X\u0022:310,\u0022Y\u0022:4},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022HP100 W3/3 K5/8 SC2060\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1}}},{\u0022Id\u0022:7,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022hud_combo\u0022},\u0022Position\u0022:{\u0022X\u0022:310,\u0022Y\u0022:12},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022C2 HITS12 STOP0 FIGHT\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1}}},{\u0022Id\u0022:8,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022hud_hint\u0022},\u0022Position\u0022:{\u0022X\u0022:310,\u0022Y\u0022:20},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022Z:PUNCH X:DASH ESC:GUARD\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1}}},{\u0022Id\u0022:9,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022enemy_w1_0\u0022},\u0022Position\u0022:{\u0022X\u0022:248,\u0022Y\u0022:118},\u0022Size\u0022:{\u0022W\u0022:10,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:3,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerFighter\u0022:{\u0022Hp\u0022:0,\u0022MaxHp\u0022:20,\u0022Team\u0022:1,\u0022Kind\u0022:1,\u0022Facing\u0022:-1,\u0022Speed\u0022:10,\u0022Damage\u0022:6,\u0022ComboStep\u0022:0,\u0022ComboWindow\u0022:0,\u0022AttackTimer\u0022:0,\u0022AttackKind\u0022:0,\u0022Stun\u0022:6,\u0022Invuln\u0022:0,\u0022Cooldown\u0022:0,\u0022LastSwing\u0022:19,\u0022HitFlash\u0022:4}}},{\u0022Id\u0022:10,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022enemy_w1_1\u0022},\u0022Position\u0022:{\u0022X\u0022:258,\u0022Y\u0022:118},\u0022Size\u0022:{\u0022W\u0022:10,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:3,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerFighter\u0022:{\u0022Hp\u0022:0,\u0022MaxHp\u0022:20,\u0022Team\u0022:1,\u0022Kind\u0022:1,\u0022Facing\u0022:-1,\u0022Speed\u0022:10,\u0022Damage\u0022:6,\u0022ComboStep\u0022:0,\u0022ComboWindow\u0022:0,\u0022AttackTimer\u0022:6,\u0022AttackKind\u0022:4,\u0022Stun\u0022:10,\u0022Invuln\u0022:0,\u0022Cooldown\u0022:45,\u0022LastSwing\u0022:21,\u0022HitFlash\u0022:4}}},{\u0022Id\u0022:11,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022enemy_w2_0\u0022},\u0022Position\u0022:{\u0022X\u0022:360,\u0022Y\u0022:140.59995},\u0022Size\u0022:{\u0022W\u0022:10,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:3,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerFighter\u0022:{\u0022Hp\u0022:0,\u0022MaxHp\u0022:20,\u0022Team\u0022:1,\u0022Kind\u0022:1,\u0022Facing\u0022:-1,\u0022Speed\u0022:10,\u0022Damage\u0022:6,\u0022ComboStep\u0022:0,\u0022ComboWindow\u0022:0,\u0022AttackTimer\u0022:0,\u0022AttackKind\u0022:0,\u0022Stun\u0022:10,\u0022Invuln\u0022:0,\u0022Cooldown\u0022:0,\u0022LastSwing\u0022:33,\u0022HitFlash\u0022:4}}},{\u0022Id\u0022:12,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022enemy_w2_1\u0022},\u0022Position\u0022:{\u0022X\u0022:404.19922,\u0022Y\u0022:128.99991},\u0022Size\u0022:{\u0022W\u0022:10,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:3,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerFighter\u0022:{\u0022Hp\u0022:0,\u0022MaxHp\u0022:36,\u0022Team\u0022:1,\u0022Kind\u0022:2,\u0022Facing\u0022:-1,\u0022Speed\u0022:7,\u0022Damage\u0022:10,\u0022ComboStep\u0022:0,\u0022ComboWindow\u0022:0,\u0022AttackTimer\u0022:0,\u0022AttackKind\u0022:0,\u0022Stun\u0022:6,\u0022Invuln\u0022:0,\u0022Cooldown\u0022:0,\u0022LastSwing\u0022:38,\u0022HitFlash\u0022:4}}},{\u0022Id\u0022:13,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022enemy_w2_2\u0022},\u0022Position\u0022:{\u0022X\u0022:393,\u0022Y\u0022:128.99991},\u0022Size\u0022:{\u0022W\u0022:10,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:3,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerFighter\u0022:{\u0022Hp\u0022:0,\u0022MaxHp\u0022:20,\u0022Team\u0022:1,\u0022Kind\u0022:1,\u0022Facing\u0022:-1,\u0022Speed\u0022:10,\u0022Damage\u0022:6,\u0022ComboStep\u0022:0,\u0022ComboWindow\u0022:0,\u0022AttackTimer\u0022:0,\u0022AttackKind\u0022:0,\u0022Stun\u0022:10,\u0022Invuln\u0022:0,\u0022Cooldown\u0022:0,\u0022LastSwing\u0022:36,\u0022HitFlash\u0022:4}}},{\u0022Id\u0022:14,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022enemy_w3_0\u0022},\u0022Position\u0022:{\u0022X\u0022:520.3994,\u0022Y\u0022:118.79993},\u0022Size\u0022:{\u0022W\u0022:10,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:2873605375,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerFighter\u0022:{\u0022Hp\u0022:36,\u0022MaxHp\u0022:36,\u0022Team\u0022:1,\u0022Kind\u0022:2,\u0022Facing\u0022:-1,\u0022Speed\u0022:7,\u0022Damage\u0022:10,\u0022ComboStep\u0022:0,\u0022ComboWindow\u0022:0,\u0022AttackTimer\u0022:0,\u0022AttackKind\u0022:0,\u0022Stun\u0022:0,\u0022Invuln\u0022:0,\u0022Cooldown\u0022:0,\u0022LastSwing\u0022:0,\u0022HitFlash\u0022:0}}},{\u0022Id\u0022:15,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022enemy_w3_1\u0022},\u0022Position\u0022:{\u0022X\u0022:522,\u0022Y\u0022:142.99997},\u0022Size\u0022:{\u0022W\u0022:10,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:4015214847,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerFighter\u0022:{\u0022Hp\u0022:20,\u0022MaxHp\u0022:20,\u0022Team\u0022:1,\u0022Kind\u0022:1,\u0022Facing\u0022:-1,\u0022Speed\u0022:10,\u0022Damage\u0022:6,\u0022ComboStep\u0022:0,\u0022ComboWindow\u0022:0,\u0022AttackTimer\u0022:0,\u0022AttackKind\u0022:0,\u0022Stun\u0022:0,\u0022Invuln\u0022:0,\u0022Cooldown\u0022:0,\u0022LastSwing\u0022:0,\u0022HitFlash\u0022:0}}},{\u0022Id\u0022:16,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022enemy_w3_2\u0022},\u0022Position\u0022:{\u0022X\u0022:546.7988,\u0022Y\u0022:118.79993},\u0022Size\u0022:{\u0022W\u0022:10,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:4289144575,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerFighter\u0022:{\u0022Hp\u0022:60,\u0022MaxHp\u0022:60,\u0022Team\u0022:1,\u0022Kind\u0022:3,\u0022Facing\u0022:-1,\u0022Speed\u0022:9,\u0022Damage\u0022:14,\u0022ComboStep\u0022:0,\u0022ComboWindow\u0022:0,\u0022AttackTimer\u0022:0,\u0022AttackKind\u0022:0,\u0022Stun\u0022:0,\u0022Invuln\u0022:0,\u0022Cooldown\u0022:0,\u0022LastSwing\u0022:0,\u0022HitFlash\u0022:0}}}],\u0022Resources\u0022:[{\u0022Name\u0022:\u0022camx\u0022,\u0022Value\u0022:306},{\u0022Name\u0022:\u0022camy\u0022,\u0022Value\u0022:0},{\u0022Name\u0022:\u0022combo\u0022,\u0022Value\u0022:2},{\u0022Name\u0022:\u0022comboHits\u0022,\u0022Value\u0022:12},{\u0022Name\u0022:\u0022dash\u0022,\u0022Value\u0022:0},{\u0022Name\u0022:\u0022dashCooldown\u0022,\u0022Value\u0022:0},{\u0022Name\u0022:\u0022enemiesAlive\u0022,\u0022Value\u0022:3},{\u0022Name\u0022:\u0022hitstop\u0022,\u0022Value\u0022:0},{\u0022Name\u0022:\u0022kills\u0022,\u0022Value\u0022:5},{\u0022Name\u0022:\u0022playerHp\u0022,\u0022Value\u0022:100},{\u0022Name\u0022:\u0022rng\u0022,\u0022Value\u0022:16390740445796919406},{\u0022Name\u0022:\u0022score\u0022,\u0022Value\u0022:2060},{\u0022Name\u0022:\u0022stage\u0022,\u0022Value\u0022:0},{\u0022Name\u0022:\u0022street\u0022,\u0022Value\u0022:{\u0022Width\u0022:40,\u0022Height\u0022:12,\u0022TileSize\u0022:16,\u0022Layers\u0022:[{\u0022Tiles\u0022:[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\u0022Collision\u0022:false},{\u0022Tiles\u0022:[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\u0022Collision\u0022:false}]}},{\u0022Name\u0022:\u0022swingId\u0022,\u0022Value\u0022:47},{\u0022Name\u0022:\u0022wave\u0022,\u0022Value\u0022:3},{\u0022Name\u0022:\u0022waveDelay\u0022,\u0022Value\u0022:0}]}"
+    },
+    {
+      "tick": 350,
+      "hash": "23946b24873434db",
+      "snapshot": "{\u0022Version\u0022:1,\u0022Tick\u0022:350,\u0022RngState\u0022:0,\u0022HeldActions\u0022:[\u0022cancel\u0022,\u0022move.right\u0022],\u0022Generations\u0022:[0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\u0022Entities\u0022:[{\u0022Id\u0022:1,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022player\u0022},\u0022Position\u0022:{\u0022X\u0022:520,\u0022Y\u0022:130},\u0022Size\u0022:{\u0022W\u0022:10,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:1338243071,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerFighter\u0022:{\u0022Hp\u0022:100,\u0022MaxHp\u0022:100,\u0022Team\u0022:0,\u0022Kind\u0022:0,\u0022Facing\u0022:1,\u0022Speed\u0022:3,\u0022Damage\u0022:0,\u0022ComboStep\u0022:3,\u0022ComboWindow\u0022:18,\u0022AttackTimer\u0022:4,\u0022AttackKind\u0022:3,\u0022Stun\u0022:0,\u0022Invuln\u0022:0,\u0022Cooldown\u0022:0,\u0022LastSwing\u0022:0,\u0022HitFlash\u0022:0}}},{\u0022Id\u0022:2,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022prop.post_0\u0022},\u0022Position\u0022:{\u0022X\u0022:250,\u0022Y\u0022:98},\u0022Size\u0022:{\u0022W\u0022:8,\u0022H\u0022:30},\u0022Sprite\u0022:{\u0022Color\u0022:4291592447,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerProp\u0022:{\u0022Kind\u0022:0}}},{\u0022Id\u0022:3,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022prop.post_1\u0022},\u0022Position\u0022:{\u0022X\u0022:470,\u0022Y\u0022:98},\u0022Size\u0022:{\u0022W\u0022:8,\u0022H\u0022:30},\u0022Sprite\u0022:{\u0022Color\u0022:4291592447,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerProp\u0022:{\u0022Kind\u0022:0}}},{\u0022Id\u0022:4,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022prop.crate_0\u0022},\u0022Position\u0022:{\u0022X\u0022:330,\u0022Y\u0022:136},\u0022Size\u0022:{\u0022W\u0022:14,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:2372822015,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerProp\u0022:{\u0022Kind\u0022:1}}},{\u0022Id\u0022:5,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022prop.crate_1\u0022},\u0022Position\u0022:{\u0022X\u0022:540,\u0022Y\u0022:136},\u0022Size\u0022:{\u0022W\u0022:14,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:2372822015,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerProp\u0022:{\u0022Kind\u0022:1}}},{\u0022Id\u0022:6,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022hud_hp\u0022},\u0022Position\u0022:{\u0022X\u0022:324,\u0022Y\u0022:4},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022HP100 W3/3 K7/8 SC3480\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1}}},{\u0022Id\u0022:7,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022hud_combo\u0022},\u0022Position\u0022:{\u0022X\u0022:324,\u0022Y\u0022:12},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022C3 HITS21 STOP1 FIGHT\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1}}},{\u0022Id\u0022:8,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022hud_hint\u0022},\u0022Position\u0022:{\u0022X\u0022:324,\u0022Y\u0022:20},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:10,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022Text\u0022:{\u0022Value\u0022:\u0022Z:PUNCH X:DASH ESC:GUARD\u0022,\u0022Color\u0022:4294967295,\u0022Alpha\u0022:1,\u0022Scale\u0022:1}}},{\u0022Id\u0022:9,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022enemy_w1_0\u0022},\u0022Position\u0022:{\u0022X\u0022:248,\u0022Y\u0022:118},\u0022Size\u0022:{\u0022W\u0022:10,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:3,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerFighter\u0022:{\u0022Hp\u0022:0,\u0022MaxHp\u0022:20,\u0022Team\u0022:1,\u0022Kind\u0022:1,\u0022Facing\u0022:-1,\u0022Speed\u0022:10,\u0022Damage\u0022:6,\u0022ComboStep\u0022:0,\u0022ComboWindow\u0022:0,\u0022AttackTimer\u0022:0,\u0022AttackKind\u0022:0,\u0022Stun\u0022:6,\u0022Invuln\u0022:0,\u0022Cooldown\u0022:0,\u0022LastSwing\u0022:19,\u0022HitFlash\u0022:4}}},{\u0022Id\u0022:10,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022enemy_w1_1\u0022},\u0022Position\u0022:{\u0022X\u0022:258,\u0022Y\u0022:118},\u0022Size\u0022:{\u0022W\u0022:10,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:3,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerFighter\u0022:{\u0022Hp\u0022:0,\u0022MaxHp\u0022:20,\u0022Team\u0022:1,\u0022Kind\u0022:1,\u0022Facing\u0022:-1,\u0022Speed\u0022:10,\u0022Damage\u0022:6,\u0022ComboStep\u0022:0,\u0022ComboWindow\u0022:0,\u0022AttackTimer\u0022:6,\u0022AttackKind\u0022:4,\u0022Stun\u0022:10,\u0022Invuln\u0022:0,\u0022Cooldown\u0022:45,\u0022LastSwing\u0022:21,\u0022HitFlash\u0022:4}}},{\u0022Id\u0022:11,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022enemy_w2_0\u0022},\u0022Position\u0022:{\u0022X\u0022:360,\u0022Y\u0022:140.59995},\u0022Size\u0022:{\u0022W\u0022:10,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:3,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerFighter\u0022:{\u0022Hp\u0022:0,\u0022MaxHp\u0022:20,\u0022Team\u0022:1,\u0022Kind\u0022:1,\u0022Facing\u0022:-1,\u0022Speed\u0022:10,\u0022Damage\u0022:6,\u0022ComboStep\u0022:0,\u0022ComboWindow\u0022:0,\u0022AttackTimer\u0022:0,\u0022AttackKind\u0022:0,\u0022Stun\u0022:10,\u0022Invuln\u0022:0,\u0022Cooldown\u0022:0,\u0022LastSwing\u0022:33,\u0022HitFlash\u0022:4}}},{\u0022Id\u0022:12,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022enemy_w2_1\u0022},\u0022Position\u0022:{\u0022X\u0022:404.19922,\u0022Y\u0022:128.99991},\u0022Size\u0022:{\u0022W\u0022:10,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:3,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerFighter\u0022:{\u0022Hp\u0022:0,\u0022MaxHp\u0022:36,\u0022Team\u0022:1,\u0022Kind\u0022:2,\u0022Facing\u0022:-1,\u0022Speed\u0022:7,\u0022Damage\u0022:10,\u0022ComboStep\u0022:0,\u0022ComboWindow\u0022:0,\u0022AttackTimer\u0022:0,\u0022AttackKind\u0022:0,\u0022Stun\u0022:6,\u0022Invuln\u0022:0,\u0022Cooldown\u0022:0,\u0022LastSwing\u0022:38,\u0022HitFlash\u0022:4}}},{\u0022Id\u0022:13,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022enemy_w2_2\u0022},\u0022Position\u0022:{\u0022X\u0022:393,\u0022Y\u0022:128.99991},\u0022Size\u0022:{\u0022W\u0022:10,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:3,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerFighter\u0022:{\u0022Hp\u0022:0,\u0022MaxHp\u0022:20,\u0022Team\u0022:1,\u0022Kind\u0022:1,\u0022Facing\u0022:-1,\u0022Speed\u0022:10,\u0022Damage\u0022:6,\u0022ComboStep\u0022:0,\u0022ComboWindow\u0022:0,\u0022AttackTimer\u0022:0,\u0022AttackKind\u0022:0,\u0022Stun\u0022:10,\u0022Invuln\u0022:0,\u0022Cooldown\u0022:0,\u0022LastSwing\u0022:36,\u0022HitFlash\u0022:4}}},{\u0022Id\u0022:14,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022enemy_w3_0\u0022},\u0022Position\u0022:{\u0022X\u0022:533.89923,\u0022Y\u0022:127.799904},\u0022Size\u0022:{\u0022W\u0022:10,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:3,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerFighter\u0022:{\u0022Hp\u0022:0,\u0022MaxHp\u0022:36,\u0022Team\u0022:1,\u0022Kind\u0022:2,\u0022Facing\u0022:-1,\u0022Speed\u0022:7,\u0022Damage\u0022:10,\u0022ComboStep\u0022:0,\u0022ComboWindow\u0022:0,\u0022AttackTimer\u0022:0,\u0022AttackKind\u0022:0,\u0022Stun\u0022:6,\u0022Invuln\u0022:0,\u0022Cooldown\u0022:0,\u0022LastSwing\u0022:53,\u0022HitFlash\u0022:4}}},{\u0022Id\u0022:15,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022enemy_w3_1\u0022},\u0022Position\u0022:{\u0022X\u0022:521,\u0022Y\u0022:142.99997},\u0022Size\u0022:{\u0022W\u0022:10,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:3,\u0022Visible\u0022:false,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerFighter\u0022:{\u0022Hp\u0022:0,\u0022MaxHp\u0022:20,\u0022Team\u0022:1,\u0022Kind\u0022:1,\u0022Facing\u0022:-1,\u0022Speed\u0022:10,\u0022Damage\u0022:6,\u0022ComboStep\u0022:0,\u0022ComboWindow\u0022:0,\u0022AttackTimer\u0022:0,\u0022AttackKind\u0022:0,\u0022Stun\u0022:10,\u0022Invuln\u0022:0,\u0022Cooldown\u0022:0,\u0022LastSwing\u0022:51,\u0022HitFlash\u0022:4}}},{\u0022Id\u0022:16,\u0022Generation\u0022:1,\u0022Components\u0022:{\u0022Name\u0022:{\u0022Value\u0022:\u0022enemy_w3_2\u0022},\u0022Position\u0022:{\u0022X\u0022:550.8983,\u0022Y\u0022:131.39993},\u0022Size\u0022:{\u0022W\u0022:10,\u0022H\u0022:14},\u0022Sprite\u0022:{\u0022Color\u0022:4294967295,\u0022Layer\u0022:3,\u0022Visible\u0022:true,\u0022Alpha\u0022:1},\u0022YSort\u0022:{\u0022Mode\u0022:0,\u0022Key\u0022:0},\u0022BrawlerFighter\u0022:{\u0022Hp\u0022:18,\u0022MaxHp\u0022:60,\u0022Team\u0022:1,\u0022Kind\u0022:3,\u0022Facing\u0022:-1,\u0022Speed\u0022:9,\u0022Damage\u0022:14,\u0022ComboStep\u0022:0,\u0022ComboWindow\u0022:0,\u0022AttackTimer\u0022:0,\u0022AttackKind\u0022:0,\u0022Stun\u0022:10,\u0022Invuln\u0022:0,\u0022Cooldown\u0022:0,\u0022LastSwing\u0022:54,\u0022HitFlash\u0022:4}}}],\u0022Resources\u0022:[{\u0022Name\u0022:\u0022camx\u0022,\u0022Value\u0022:320},{\u0022Name\u0022:\u0022camy\u0022,\u0022Value\u0022:0},{\u0022Name\u0022:\u0022combo\u0022,\u0022Value\u0022:3},{\u0022Name\u0022:\u0022comboHits\u0022,\u0022Value\u0022:21},{\u0022Name\u0022:\u0022dash\u0022,\u0022Value\u0022:0},{\u0022Name\u0022:\u0022dashCooldown\u0022,\u0022Value\u0022:0},{\u0022Name\u0022:\u0022enemiesAlive\u0022,\u0022Value\u0022:1},{\u0022Name\u0022:\u0022hitstop\u0022,\u0022Value\u0022:1},{\u0022Name\u0022:\u0022kills\u0022,\u0022Value\u0022:7},{\u0022Name\u0022:\u0022playerHp\u0022,\u0022Value\u0022:100},{\u0022Name\u0022:\u0022rng\u0022,\u0022Value\u0022:16390740445796919406},{\u0022Name\u0022:\u0022score\u0022,\u0022Value\u0022:3480},{\u0022Name\u0022:\u0022stage\u0022,\u0022Value\u0022:0},{\u0022Name\u0022:\u0022street\u0022,\u0022Value\u0022:{\u0022Width\u0022:40,\u0022Height\u0022:12,\u0022TileSize\u0022:16,\u0022Layers\u0022:[{\u0022Tiles\u0022:[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\u0022Collision\u0022:false},{\u0022Tiles\u0022:[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\u0022Collision\u0022:false}]}},{\u0022Name\u0022:\u0022swingId\u0022,\u0022Value\u0022:54},{\u0022Name\u0022:\u0022wave\u0022,\u0022Value\u0022:3},{\u0022Name\u0022:\u0022waveDelay\u0022,\u0022Value\u0022:0}]}"
+    }
+  ]
+}

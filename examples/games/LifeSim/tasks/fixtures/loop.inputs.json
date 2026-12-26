@@ -1,0 +1,204 @@
+{
+    "events":  [
+                   {
+                       "down":  true,
+                       "tick":  1,
+                       "action":  "move.down"
+                   },
+                   {
+                       "down":  false,
+                       "tick":  6,
+                       "action":  "move.down"
+                   },
+                   {
+                       "down":  true,
+                       "tick":  7,
+                       "action":  "jump"
+                   },
+                   {
+                       "down":  false,
+                       "tick":  8,
+                       "action":  "jump"
+                   },
+                   {
+                       "down":  true,
+                       "tick":  10,
+                       "action":  "jump"
+                   },
+                   {
+                       "down":  false,
+                       "tick":  11,
+                       "action":  "jump"
+                   },
+                   {
+                       "down":  true,
+                       "tick":  13,
+                       "action":  "jump"
+                   },
+                   {
+                       "down":  false,
+                       "tick":  14,
+                       "action":  "jump"
+                   },
+                   {
+                       "down":  true,
+                       "tick":  35,
+                       "action":  "jump"
+                   },
+                   {
+                       "down":  false,
+                       "tick":  36,
+                       "action":  "jump"
+                   },
+                   {
+                       "down":  true,
+                       "tick":  37,
+                       "action":  "move.right"
+                   },
+                   {
+                       "down":  false,
+                       "tick":  161,
+                       "action":  "move.right"
+                   },
+                   {
+                       "down":  true,
+                       "tick":  161,
+                       "action":  "move.down"
+                   },
+                   {
+                       "down":  false,
+                       "tick":  171,
+                       "action":  "move.down"
+                   },
+                   {
+                       "down":  true,
+                       "tick":  175,
+                       "action":  "move.down"
+                   },
+                   {
+                       "down":  false,
+                       "tick":  190,
+                       "action":  "move.down"
+                   },
+                   {
+                       "down":  true,
+                       "tick":  190,
+                       "action":  "move.right"
+                   },
+                   {
+                       "down":  false,
+                       "tick":  218,
+                       "action":  "move.right"
+                   },
+                   {
+                       "down":  true,
+                       "tick":  220,
+                       "action":  "confirm"
+                   },
+                   {
+                       "down":  false,
+                       "tick":  221,
+                       "action":  "confirm"
+                   },
+                   {
+                       "down":  true,
+                       "tick":  222,
+                       "action":  "move.right"
+                   },
+                   {
+                       "down":  false,
+                       "tick":  237,
+                       "action":  "move.right"
+                   },
+                   {
+                       "down":  true,
+                       "tick":  239,
+                       "action":  "confirm"
+                   },
+                   {
+                       "down":  false,
+                       "tick":  240,
+                       "action":  "confirm"
+                   },
+                   {
+                       "down":  true,
+                       "tick":  241,
+                       "action":  "move.right"
+                   },
+                   {
+                       "down":  false,
+                       "tick":  332,
+                       "action":  "move.right"
+                   },
+                   {
+                       "down":  true,
+                       "tick":  334,
+                       "action":  "move.down"
+                   },
+                   {
+                       "down":  false,
+                       "tick":  342,
+                       "action":  "move.down"
+                   },
+                   {
+                       "down":  true,
+                       "tick":  342,
+                       "action":  "move.right"
+                   },
+                   {
+                       "down":  false,
+                       "tick":  361,
+                       "action":  "move.right"
+                   },
+                   {
+                       "down":  true,
+                       "tick":  363,
+                       "action":  "confirm"
+                   },
+                   {
+                       "down":  false,
+                       "tick":  364,
+                       "action":  "confirm"
+                   },
+                   {
+                       "down":  true,
+                       "tick":  366,
+                       "action":  "confirm"
+                   },
+                   {
+                       "down":  false,
+                       "tick":  367,
+                       "action":  "confirm"
+                   },
+                   {
+                       "down":  true,
+                       "tick":  369,
+                       "action":  "move.down"
+                   },
+                   {
+                       "down":  false,
+                       "tick":  376,
+                       "action":  "move.down"
+                   },
+                   {
+                       "down":  true,
+                       "tick":  376,
+                       "action":  "move.left"
+                   },
+                   {
+                       "down":  false,
+                       "tick":  399,
+                       "action":  "move.left"
+                   },
+                   {
+                       "down":  true,
+                       "tick":  401,
+                       "action":  "move.left"
+                   },
+                   {
+                       "down":  false,
+                       "tick":  541,
+                       "action":  "move.left"
+                   }
+               ]
+}

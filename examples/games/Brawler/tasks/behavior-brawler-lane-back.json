@@ -1,0 +1,15 @@
+{
+  "id": "behavior-brawler-lane-back",
+  "kind": "behavior",
+  "game": "niantu.games.brawler",
+  "prompt": "lane 伪深度 + YSort 后遮挡题（seed 0，fixtures/lane-back.inputs.json，tick 66）：先上移到后 lane（脚底 Y=104）再走到路灯柱 prop.post_0（脚底 Y=128）身后重叠处，玩家脚底更靠后，因此同层按脚底 Y 排序后柱身应盖住玩家——viewport 像素 (161,101) 归属 prop.post_0，而 player 仍为 drawn（不是被剔除，而是被遮挡）。",
+  "seed": 0,
+  "untilTick": 66,
+  "inputs": "fixtures/lane-back.inputs.json",
+  "checks": [
+    { "type": "final-hash", "expect": "f36853e222f2c18c" },
+    { "type": "query", "path": "player.Position.Y", "expect": 90 },
+    { "type": "visibility", "entity": "player", "expect": "drawn" },
+    { "type": "pixel", "x": 161, "y": 101, "expect": "prop.post_0" }
+  ]
+}

@@ -5,7 +5,7 @@
 > 范围 = [scope.md](scope.md) 附录「共性缺口汇总」第 6 条：**平台运动学原语**（one-way 碰撞 +
 > 载人移动平台）。来源：2026-12-25 缺口⑧收口后按需跟进。
 >
-> 定位（2026-12-25 与用户确认）：游戏侧已实证可行（小样 `niantu-games/Platformer` 的
+> 定位（2026-12-25 与用户确认）：游戏侧已实证可行（小样 `examples/games/Platformer` 的
 > `Systems.cs`：one-way 碰撞 + 载人移动平台纯靠现有原语做出来了），引擎原语**降级为可选
 > 惯例件**——把已验证的写法沉淀进 `Niantu.Std2D`，省得下个平台游戏重抄一遍，不是新底座。
 > 组织方式：**组件标性质、纯函数管碰撞语义、系统管巡航推进；手感常量与玩法留游戏侧**。
@@ -77,4 +77,4 @@
   `AutoMover` / `MoverSystem` 平移，`Collision.OneWayLand` 更名
   `PlatformerCollision.OneWayLand`（层 2 的碰撞语义不挂层 1 的 `Collision` 门面）。
   实现逐字节平移、语义与合同零改动（codec 标识/字段序/推送规则原样）；README 示例与库表行、
-  测试调用点同步；包版本 → **0.9.0**。`niantu-games` 两个小样用的是游戏侧自写实现，不受影响。
+  测试调用点同步；包版本 → **0.9.0**。`examples/games` 两个小样用的是游戏侧自写实现，不受影响。

@@ -1,0 +1,15 @@
+{
+  "id": "creative-scenario-vn",
+  "kind": "behavior",
+  "game": "niantu.games.vn",
+  "prompt": "创作题（改场景）：视觉小说「星夜灯塔」的场景快照在 scenarios/creative-vn.json（snapshot 里每个实体的组件与资源都可改）。目标：让 tick 5 时游戏处于「选项聚焦」演出——state 实体的 VnState：Mode == 1（选项模式）、Node == 1（第一个选项节点）、Choice == 1（聚焦第 2 项「说话」），并且资源 savepoints == 2（两个存档点都已记录）。提示：VnState 在名为 state 的实体上，savepoints 是资源；EnteredNode 必须与 Node 相等，否则 tick 1 的入场效果会重放并改写 Mode/Line/Reveal。",
+  "seed": 0,
+  "untilTick": 5,
+  "scenario": "scenarios/creative-vn.json",
+  "checks": [
+    { "type": "query", "path": "state.VnState.Mode", "expect": 1 },
+    { "type": "query", "path": "state.VnState.Node", "expect": 1 },
+    { "type": "query", "path": "state.VnState.Choice", "expect": 1 },
+    { "type": "state", "path": "savepoints", "op": "==", "value": 2, "expect": true }
+  ]
+}

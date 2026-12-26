@@ -1,0 +1,30 @@
+{
+  "id": "behavior-vn-stargaze-route",
+  "kind": "behavior",
+  "game": "niantu.games.vn",
+  "prompt": "行为题（视觉小说「星夜灯塔」）：seed 0 下按脚本连按 confirm（tick 20/40/60/80/100/120/140 各点按一次，每次按下后 2 tick 松开），走观星路线：tick 80 时进入节点 1 选项模式（焦点在第 1 项『看星星』），tick 100 点按进入节点 2（观星存档点），随后两行台词放完自动进「流星」结局。验证 tick 300 时结局 == 「流星」、savepoints == 2（开头与观星两处存档点都已记录）、回看环最新两行新者在前（L1 = 结局旁白收尾行、L2 = 上一行小月台词）。",
+  "seed": 0,
+  "untilTick": 300,
+  "inputs": [
+    { "tick": 20, "action": "confirm", "down": true },
+    { "tick": 22, "action": "confirm", "down": false },
+    { "tick": 40, "action": "confirm", "down": true },
+    { "tick": 42, "action": "confirm", "down": false },
+    { "tick": 60, "action": "confirm", "down": true },
+    { "tick": 62, "action": "confirm", "down": false },
+    { "tick": 80, "action": "confirm", "down": true },
+    { "tick": 82, "action": "confirm", "down": false },
+    { "tick": 100, "action": "confirm", "down": true },
+    { "tick": 102, "action": "confirm", "down": false },
+    { "tick": 120, "action": "confirm", "down": true },
+    { "tick": 122, "action": "confirm", "down": false },
+    { "tick": 140, "action": "confirm", "down": true },
+    { "tick": 142, "action": "confirm", "down": false }
+  ],
+  "checks": [
+    { "type": "query", "path": "ending", "expect": "流星" },
+    { "type": "state", "path": "savepoints", "op": "==", "value": 2, "expect": true },
+    { "type": "query", "path": "history.VnHistory.L1", "expect": "旁白：你闭上眼，静静看着星星。" },
+    { "type": "query", "path": "history.VnHistory.L2", "expect": "小月：流星划过夜空。" }
+  ]
+}

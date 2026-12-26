@@ -1,0 +1,16 @@
+{
+  "events": [
+    { "tick": 1, "action": "move.down", "down": true },
+    { "tick": 6, "action": "move.down", "down": false },
+    { "tick": 7, "action": "jump", "down": true },
+    { "tick": 8, "action": "jump", "down": false },
+    { "tick": 10, "action": "jump", "down": true },
+    { "tick": 11, "action": "jump", "down": false },
+    { "tick": 13, "action": "jump", "down": true },
+    { "tick": 14, "action": "jump", "down": false },
+    { "tick": 37, "action": "jump", "down": true },
+    { "tick": 38, "action": "jump", "down": false },
+    { "tick": 40, "action": "cancel", "down": true },
+    { "tick": 41, "action": "cancel", "down": false }
+  ]
+}

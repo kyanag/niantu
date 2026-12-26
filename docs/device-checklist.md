@@ -51,7 +51,7 @@ niantu-play --game niantu.games.sokoban
 ```
 
 平台跳跃与 VN「星夜灯塔」两个小样已迁出仓库（docs/migration-plan.md §8），用各自的 exe 真机验
-（`F:\projects\niantu-games\{Platformer,Vn}\bin\Debug\net10.0\*.exe play`）。
+（`examples/games/{Platformer,Vn}/bin\Debug\net10.0\*.exe play`）。
 
 判据：三个内置游戏均可玩（键鼠操作与设计一致）、`niantu-play --game <id> --ticks 10 --headless --json`
 的 finalHash 与 CI 断言一致（同哈希合同延伸到真机窗口）。

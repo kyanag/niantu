@@ -1,0 +1,18 @@
+{
+  "id": "behavior-party-formation",
+  "kind": "behavior",
+  "game": "niantu.games.party",
+  "prompt": "队伍跟随与对话冻结：seed 0 + fixtures/formation.inputs.json 跑满 tick 60——对话开启时（dialog.opened=1）按住 move.right 世界冻结，玩家仍在 x=96；cancel 关闭对话（dialog.closed=1）后移动 19 tick 至 player.Position.X=172，两名队友按 12px 间距依次跟随（ally_aria.X=160、ally_boro.X=148）。",
+  "seed": 0,
+  "untilTick": 60,
+  "inputs": "fixtures/formation.inputs.json",
+  "checks": [
+    { "type": "final-hash", "expect": "df9699e9212a3454" },
+    { "type": "query", "path": "player.Position.X", "expect": 172 },
+    { "type": "query", "path": "ally_aria.Position.X", "expect": 160 },
+    { "type": "query", "path": "ally_boro.Position.X", "expect": 148 },
+    { "type": "query", "path": "dialog.PartyDialog.Mode", "expect": 3 },
+    { "type": "events", "eventType": "dialog.opened", "expect": 1 },
+    { "type": "events", "eventType": "dialog.closed", "expect": 1 }
+  ]
+}

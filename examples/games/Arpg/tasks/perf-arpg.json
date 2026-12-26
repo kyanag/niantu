@@ -1,0 +1,16 @@
+{
+  "id": "perf-arpg",
+  "kind": "behavior",
+  "game": "niantu.games.arpg",
+  "prompt": "#2 规模交叉对照（真实游戏负载 vs examples/scale-stress 合成负载）：seed 42 + fixtures/perf.inputs.json，进地牢后以 wheel.up 触发怪潮（80 怪 + 200 掉落，与 scale-stress 全上限同量级），跑满 tick 1200 并周期性攻击/走位。合同线每帧（均 tick + 帧提交合计）≤ 16.6ms（M13 起阻塞）；drawCalls 与事件总量维持回归锁。实测分项见 Arpg/README.md 基准表。",
+  "seed": 42,
+  "untilTick": 1200,
+  "inputs": "fixtures/perf.inputs.json",
+  "checks": [
+    { "type": "frame-budget", "op": "<=", "value": 16.6, "expect": true },
+    { "type": "frame-stats", "field": "drawCalls", "op": "<=", "value": 900, "expect": true },
+    { "type": "event-budget", "op": "<=", "value": 800, "expect": true },
+    { "type": "query", "path": "wave", "expect": 1 },
+    { "type": "events", "eventType": "wave.spawned", "expect": 1 }
+  ]
+}

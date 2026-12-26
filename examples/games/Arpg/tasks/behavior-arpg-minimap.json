@@ -1,0 +1,21 @@
+{
+  "id": "behavior-arpg-minimap",
+  "kind": "behavior",
+  "game": "niantu.games.arpg",
+  "prompt": "#5 小地图投影落地行为题：seed 0 + fixtures/enter_dungeon.inputs.json 跑满 tick 80，玩家已进地牢。小地图是游戏侧状态投影（房间轮廓 + 敌人点位 + 玩家点位的 HUD 精灵，非第二视口）：mm_room_0_top 与 mm_enemy_00、mm_player 均 drawn；屏幕像素 (248,8) 归属 mm_room_0_left、(249,8) 归属 mm_enemy_00、(251,10) 归属 mm_player；投影坐标由地牢状态实时算出（mm_enemy_00.Position.X=265.075、mm_player.Position.Y=96.74）。",
+  "seed": 0,
+  "untilTick": 80,
+  "inputs": "fixtures/enter_dungeon.inputs.json",
+  "checks": [
+    { "type": "final-hash", "expect": "05243f4d0e587aa8" },
+    { "type": "query", "path": "map", "expect": 1 },
+    { "type": "visibility", "entity": "mm_room_0_top", "expect": "drawn" },
+    { "type": "visibility", "entity": "mm_enemy_00", "expect": "drawn" },
+    { "type": "visibility", "entity": "mm_player", "expect": "drawn" },
+    { "type": "pixel", "x": 248, "y": 8, "expect": "mm_room_0_left" },
+    { "type": "pixel", "x": 249, "y": 8, "expect": "mm_enemy_00" },
+    { "type": "pixel", "x": 251, "y": 10, "expect": "mm_player" },
+    { "type": "query", "path": "mm_enemy_00.Position.X", "expect": 265.075 },
+    { "type": "query", "path": "mm_player.Position.Y", "expect": 96.74 }
+  ]
+}

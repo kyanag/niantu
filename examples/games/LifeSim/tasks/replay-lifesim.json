@@ -1,0 +1,9 @@
+{
+  "id": "replay-lifesim",
+  "kind": "behavior",
+  "game": "niantu.games.lifesim",
+  "prompt": "多图状态快照/回放锁（seed 0）：tasks/fixtures/lifesim.replay.json 是 niantu.games.lifesim 在完整耕种+三图往返（每 50 tick 一检查点）下的录制；重新模拟逐检查点比对哈希应全部一致——map/day/SimRng/各图安全坐标/作物/矿石资源全在快照编解码中零漂移。",
+  "checks": [
+    { "type": "replay", "path": "fixtures/lifesim.replay.json", "expect": true }
+  ]
+}

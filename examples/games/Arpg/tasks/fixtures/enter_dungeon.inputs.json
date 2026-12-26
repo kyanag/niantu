@@ -1,0 +1,6 @@
+{
+  "events": [
+    { "tick": 1, "action": "move.right", "down": true },
+    { "tick": 60, "action": "move.right", "down": false }
+  ]
+}

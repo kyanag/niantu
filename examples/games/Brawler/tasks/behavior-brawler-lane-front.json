@@ -1,0 +1,16 @@
+{
+  "id": "behavior-brawler-lane-front",
+  "kind": "behavior",
+  "game": "niantu.games.brawler",
+  "prompt": "lane 伪深度 + YSort 前遮挡题（seed 0，fixtures/lane-front.inputs.json，tick 66）：沿中 lane（脚底 Y=132）走到路灯柱 prop.post_0（World X=250，脚底 Y=128）身前重叠处，玩家脚底更靠前，因此 Layer 3 同层按脚底 Y 动态排序后玩家应盖住柱身——viewport 像素 (161,124) 归属 player，且 player 可见性为 drawn。",
+  "seed": 0,
+  "untilTick": 66,
+  "inputs": "fixtures/lane-front.inputs.json",
+  "checks": [
+    { "type": "final-hash", "expect": "d658c072798d6b3b" },
+    { "type": "query", "path": "camx", "expect": 91 },
+    { "type": "query", "path": "player.Position.Y", "expect": 118 },
+    { "type": "visibility", "entity": "player", "expect": "drawn" },
+    { "type": "pixel", "x": 161, "y": 124, "expect": "player" }
+  ]
+}

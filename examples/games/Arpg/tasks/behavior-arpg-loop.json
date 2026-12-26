@@ -1,0 +1,23 @@
+{
+  "id": "behavior-arpg-loop",
+  "kind": "behavior",
+  "game": "niantu.games.arpg",
+  "prompt": "刷宝闭环行为锁（v3-plan M14）：seed 0 + fixtures/loop.inputs.json 跑满 tick 200——城镇→地牢（map.entered）、两杀掉词缀装（monster.died / loot.dropped）、拾取鉴定比对换装（loot.picked / item.equipped，GearPower=3、AffixId=1）、回城补给（portal.used / vendor.healed）。固定哈希锁住整条因果链。",
+  "seed": 0,
+  "untilTick": 200,
+  "inputs": "fixtures/loop.inputs.json",
+  "checks": [
+    { "type": "final-hash", "expect": "0f9b374a00f44ea0" },
+    { "type": "query", "path": "map", "expect": 0 },
+    { "type": "query", "path": "kills", "expect": 2 },
+    { "type": "query", "path": "player.ArpgHero.GearPower", "expect": 3 },
+    { "type": "query", "path": "player.ArpgHero.AffixId", "expect": 1 },
+    { "type": "events", "eventType": "map.entered", "expect": 1 },
+    { "type": "events", "eventType": "monster.died", "expect": 2 },
+    { "type": "events", "eventType": "loot.dropped", "expect": 2 },
+    { "type": "events", "eventType": "loot.picked", "expect": 1 },
+    { "type": "events", "eventType": "item.equipped", "expect": 1 },
+    { "type": "events", "eventType": "portal.used", "expect": 1 },
+    { "type": "events", "eventType": "vendor.healed", "expect": 1 }
+  ]
+}

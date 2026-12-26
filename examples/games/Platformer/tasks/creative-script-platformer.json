@@ -1,0 +1,12 @@
+{
+  "id": "creative-script-platformer",
+  "kind": "behavior",
+  "game": "niantu.games.platformer",
+  "prompt": "创作题（写脚本）：平台跳跃（seed 0）。写一份输入脚本让玩家在 tick 500 前拾到至少一颗宝石（score >= 1）。脚本写进 fixtures/creative-script-platformer.inputs.json（JSON 形如 {\"events\":[{\"tick\":1,\"action\":\"jump\",\"down\":true}, ...]}，动作名 move.left / move.right / jump）。三颗宝石位置见关卡（`niantu observe --game niantu.games.platformer` 可看图），走哪颗、怎么走都随你；小心尖刺（碰上即死）与巡逻怪。",
+  "seed": 0,
+  "untilTick": 500,
+  "answerFile": "fixtures/creative-script-platformer.inputs.json",
+  "checks": [
+    { "type": "state", "path": "score", "op": ">=", "value": 1, "expect": true }
+  ]
+}

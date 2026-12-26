@@ -1,0 +1,19 @@
+{
+  "id": "behavior-brawler-combo",
+  "kind": "behavior",
+  "game": "niantu.games.brawler",
+  "prompt": "连段与 hitstop 行为题（seed 0，fixtures/combo.inputs.json，tick 107）：3 段连段第 3 段（16 伤害）在 tick 104 命中时置 hitstop=4；随后 105 起一直按住 move.right，但 tick 105..107 应全部冻结（hitstop 4→3→2→1，player.Position.X 停在 206）。验证 hitstop 计数、连段段数、命中事件与冻结位置。",
+  "seed": 0,
+  "untilTick": 107,
+  "inputs": "fixtures/combo.inputs.json",
+  "checks": [
+    { "type": "final-hash", "expect": "b86afbf0c10cdff9" },
+    { "type": "query", "path": "combo", "expect": 3 },
+    { "type": "query", "path": "hitstop", "expect": 1 },
+    { "type": "query", "path": "comboHits", "expect": 1 },
+    { "type": "query", "path": "score", "expect": 160 },
+    { "type": "query", "path": "player.Position.X", "expect": 206 },
+    { "type": "events", "eventType": "combo.start", "expect": 18 },
+    { "type": "events", "eventType": "combo.hit", "expect": 1 }
+  ]
+}

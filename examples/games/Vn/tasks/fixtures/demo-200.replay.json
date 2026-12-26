@@ -1,0 +1,40 @@
+{
+  "game": "niantu.demo.slimes",
+  "seed": 42,
+  "startTick": 0,
+  "finalTick": 200,
+  "stoppedBy": null,
+  "finalHash": "3540e32c5b1fd5ae",
+  "inputs": [
+    {
+      "tick": 1,
+      "action": "move.right",
+      "down": true
+    },
+    {
+      "tick": 10,
+      "action": "move.right",
+      "down": false
+    },
+    {
+      "tick": 10,
+      "action": "move.up",
+      "down": true
+    },
+    {
+      "tick": 30,
+      "action": "move.up",
+      "down": false
+    },
+    {
+      "tick": 30,
+      "action": "move.left",
+      "down": true
+    },
+    {
+      "tick": 60,
+      "action": "move.left",
+      "down": false
+    }
+  ]
+}
