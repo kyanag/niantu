@@ -241,8 +241,12 @@ foreach ($g in $games) {
 
     # 6) Play smoke (window-free): the real-time host bound to this game must
     #    reproduce the frozen hash for the same seed and ticks.
-    $playHash = ((& $exe play --headless --ticks 200 --seed 42 --json) | ConvertFrom-Json).finalHash
-    Check ($g.Name + ' play --headless hash ' + $playHash + ' == frozen idle-200-s42') `
+    $playOut = @(& $exe play --headless --ticks 200 --seed 42 --json 2>&1)
+    $playCode = $LASTEXITCODE
+    $playRaw = [string]::Join(' ', @($playOut))
+    $playLine = @($playOut) | Where-Object { ([string]$_) -match '^\s*\{' } | Select-Object -Last 1
+    $playHash = if ($playLine) { ($playLine | ConvertFrom-Json).finalHash } else { $null }
+    Check ($g.Name + ' play --headless hash ' + $playHash + ' == frozen idle-200-s42 (exit=' + $playCode + ', raw=' + $playRaw.Substring(0, [Math]::Min(160, $playRaw.Length)) + ')') `
         ([bool]$playHash -and $playHash -eq $g.Frozen['idle-200-s42'])
 }
 
