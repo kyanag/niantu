@@ -156,7 +156,9 @@ public static class PlayHost
         var recorder = new InputRecorder();
         var session = new HeadlessSession(world, game.CreateSchedule(), recorder.Script, startTick: 0, seed: seed);
 
-        if (headless && Environment.GetEnvironmentVariable("SDL_VIDEODRIVER") is null)
+        // Some CI runners pre-set SDL_VIDEODRIVER to an empty string; only a
+        // non-empty override should suppress the window-free dummy driver.
+        if (headless && string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("SDL_VIDEODRIVER")))
             Environment.SetEnvironmentVariable("SDL_VIDEODRIVER", "dummy");
 
         using var platform = Sdl3Platform.Create(new Sdl3PlatformOptions
