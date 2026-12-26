@@ -510,6 +510,9 @@ dotnet src\Niantu.Cli.App\bin\Debug\net10.0\niantu.dll new-game my.asteroids --e
 - **调试协议**：JSON-RPC 方法与 MCP 工具（21 个）语义稳定；
 - **输入流/回放文件**：加性扩展，旧回放永远可校验。
 
+**稳定面冻结声明（v3.0.0，2026-12-26）**：M13–M17 全程未变更快照格式 v1、回放格式、
+任务格式与调试协议；上述清单**冻结不动**（后续只做加性扩展）。
+
 明确**不承诺**：真机手感/触控/听感的体验品质（挂账清单见 [docs/device-checklist.md](docs/device-checklist.md)）。
 
 ## 已知限制（做游戏前需要知道）
@@ -553,9 +556,10 @@ dotnet src\Niantu.Cli.App\bin\Debug\net10.0\niantu.dll new-game my.asteroids --e
   实施切片与顺序见 [docs/migration-plan.md](docs/migration-plan.md)；**三件事已全部完成**
   （2026-12-24）——`Niantu.*` 全家桶 **0.1.0** 可 `dotnet pack`（本地 feed），外部模板默认走
   `PackageReference`，「快照格式 v1」冻结于 [docs/compatibility.md](docs/compatibility.md)；
-  五个小样的仓库外验证在 `F:\projects\niantu-games\`（平台跳跃 / 星夜灯塔 VN /
-  M14 刷宝 ARPG「烬火地牢」/ M15 剧情向队伍 RPG「星痕同行」/ M16 生活模拟「晴坪农场」，
-  验收线 5/6，v2.6.0；#1/#2/#3/#4/#5 差距表全部终局收口）。
+  六个小样的仓库外验证在 `F:\projects\niantu-games\`（平台跳跃 / 星夜灯塔 VN /
+  M14 刷宝 ARPG「烬火地牢」/ M15 剧情向队伍 RPG「星痕同行」/ M16 生活模拟「晴坪农场」/
+  M17 横版清版「铁巷拳影」，**验收线 6/6，v3.0.0**；#1/#2/#3/#4/#5 差距表全部终局收口，
+  稳定面冻结声明见上；整线 `verify.ps1` 132/132 全绿）。
 - **代码分层纪律（2026-12-25）**：三层结构落地（[docs/layering.md](docs/layering.md)）——
   引擎核心（层 1）/ 游戏类型通用件（层 2，`Niantu.Genres.<Genre>`）/ 游戏特化（层 3，**只以
   `examples/` 形态在库**）。内置示例游戏搬 `examples/games/`，`Niantu.Genres` 首件 = 平台运动学

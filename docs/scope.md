@@ -171,7 +171,9 @@ Niantu 是个人项目，做不到、也不打算做 Cocos/Unity 那种历史悠
 | ⑥ 刷宝 ARPG | ✅ 小样完成（2026-12-26） | `niantu.games.arpg`「烬火地牢」（`niantu new-game --external` 起手）：种子化 100×100 地牢（9 房间 + 走廊）/ 80 怪怪潮 / `SimRng` + `Niantu.Content` 词缀掉落 / 比对换装 / 城镇↔地牢双图 / HUD 状态投影小地图；参考解 200 tick 刷宝闭环；冻结哈希 idle 600t `3e5d42efac200e00`、闭环 200t `0f9b374a00f44ea0`；eval 题 6 个（闭环/小地图投影/跨图状态/规模合同/回放/问答）；真机可玩（Space 攻击、Enter 拾取、Esc 回城、滚轮上怪潮）。**验收线 3/6**，真身在 `F:\projects\niantu-games\Arpg\` |
 | ④ 剧情向队伍 RPG | ✅ 小样完成（2026-12-26） | `niantu.games.party`「星痕同行」（`niantu new-game --external` 起手）：40×24 单章 / 3 人 12px 队形跟随 / `Niantu.Content` JSON 条件对话树 / 任务状态机（接任务→杀 3 守卫→门槛分支交任务）/ 半即时战斗 / 2 字/tick 打字机 + 6 行回看环；参考解 370 tick 叙事闭环；冻结哈希 idle 600t `3dc6c9ffc74fa4a6`、闭环 370t `7fed6183a342774f`；eval 题 6 个（闭环/回看/条件分支/队形冻结/问答/回放）；真机可玩。**验收线 4/6**，真身在 `F:\projects\niantu-games\Party\`；#3/#4 上提终局结论入 `layering.md` |
 | ① 生活模拟 | ✅ 小样完成（2026-12-26） | `niantu.games.lifesim`「晴坪农场」（`niantu new-game --external` 起手）：三张 40×24 地图（农场/镇/矿洞）/ 12 地块耕种闭环（开垦→播种→浇水→20tick 成熟→收获→镇上售卖买种）/ 120tick 日循环 + Esc 入睡 / 矿洞敲矿 / `SimRng` 品质；参考解 545 tick 全闭环；冻结哈希 idle 600t `42cb3fd0cf05bf42`、闭环 545t `bab2090a6260e6b9`；eval 题 6 个（闭环/三图状态保留/作物阶段/日循环/问答/回放）；真机可玩。**验收线 5/6**，真身在 `F:\projects\niantu-games\LifeSim\`；#1 第三用户对账终局结论入 `layering.md` |
-| ② | 待做 | 排期见 [v3-plan.md](v3-plan.md)（M17 ②）；小样不承担缺口发现职责，见 [requirements-breakdown.md](requirements-breakdown.md) |
+| ② 横版清版动作 | ✅ 小样完成（2026-12-26） | `niantu.games.brawler`「铁巷拳影」（`niantu new-game --external` 起手）：640×180 卷轴街道 / 3 lane 伪深度 + `YSort` 按脚底双向遮挡实证 / 3 段近战连段 + hitstop 冻结 + `SimRng` 三波 8 敌清版 / 前冲与长按防御；参考解 365 tick 全清；冻结哈希 idle 600t `584f40e461f8d4ea`、清版 365t `0066ecece97280bb`；eval 题 6 个（问答/三波闭环+合同线/连段+hitstop/lane 前后遮挡×2/回放）；真机可玩。**验收线 6/6**，真身在 `F:\projects\niantu-games\Brawler\`；印证 §4 浅表判决「底座全备、无 ❗」，无新缺口 |
+
+小样验收线已 **6/6 收口**（v3.0.0，`verify.ps1` 132/132）；六类目标游戏小样均不承担缺口发现职责，见 [requirements-breakdown.md](requirements-breakdown.md)。
 
 小样工程教训（实证所得，后续游戏照此避坑）：碰撞解算用**最近面推出**（按速度方向推出会挤穿墙）；
 移动平台必须**单向碰撞**（下方跳穿、顶面承载）且不得压住起跳窗口；上层平台不得完全罩住目标平台。
