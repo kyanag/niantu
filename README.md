@@ -553,7 +553,9 @@ dotnet src\Niantu.Cli.App\bin\Debug\net10.0\niantu.dll new-game my.asteroids --e
   实施切片与顺序见 [docs/migration-plan.md](docs/migration-plan.md)；**三件事已全部完成**
   （2026-12-24）——`Niantu.*` 全家桶 **0.1.0** 可 `dotnet pack`（本地 feed），外部模板默认走
   `PackageReference`，「快照格式 v1」冻结于 [docs/compatibility.md](docs/compatibility.md)；
-  两个小样的仓库外验证在 `F:\projects\niantu-games\`。
+  五个小样的仓库外验证在 `F:\projects\niantu-games\`（平台跳跃 / 星夜灯塔 VN /
+  M14 刷宝 ARPG「烬火地牢」/ M15 剧情向队伍 RPG「星痕同行」/ M16 生活模拟「晴坪农场」，
+  验收线 5/6，v2.6.0；#1/#2/#3/#4/#5 差距表全部终局收口）。
 - **代码分层纪律（2026-12-25）**：三层结构落地（[docs/layering.md](docs/layering.md)）——
   引擎核心（层 1）/ 游戏类型通用件（层 2，`Niantu.Genres.<Genre>`）/ 游戏特化（层 3，**只以
   `examples/` 形态在库**）。内置示例游戏搬 `examples/games/`，`Niantu.Genres` 首件 = 平台运动学

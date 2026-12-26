@@ -168,7 +168,10 @@ Niantu 是个人项目，做不到、也不打算做 Cocos/Unity 那种历史悠
 | --- | --- | --- |
 | ③ 平台跳跃 | ✅ 小样完成（2026-12-23） | `niantu.games.platformer`（new-game 脚手架二次实战起手）：可变跳/瓦片碰撞/单向移动平台/巡逻怪/死亡因果链/宝石+终点旗。参考解 485 tick 速通全收集；冻结哈希 idle 600t `49f628000f397cde`、速通 500t `3b68128dd65bc276`；eval 题 5 个（物理 groundTruth/死亡链/电梯承载/写脚本/改关卡场景）；真机可玩（Space/Z 跳）。**已真搬迁**至 `F:\projects\niantu-games\`（§8），exe 自注册 |
 | ⑤ 视觉小说 | ✅ 小样完成（2026-12-24） | `niantu.games.vn`「星夜灯塔」：打字机对话/说话人标签/立绘/两处选项分支/四结局/回看环/存档点，全部引擎原语组合（NineSlice 对话框 + TextFont 排版 + UiLayout 选项列 + UiInteraction 焦点）。参考解速通「朋友」结局；冻结哈希 idle `d68d2746eacf0c90`、速通 `a35d8d8f94f7bf72`；eval 题 6 个（点按语义问答/打字机行为/选项导航行为/观星路线行为/写脚本/改场景）；真机可玩（Enter 推进、方向键选选项、Tab 回看）。**已真搬迁**至 `F:\projects\niantu-games\`（§8），exe 自注册 |
-| ①②④⑥ | 待做 | 时机已到：差距表 2026-12-25 收口，排期见 [v3-plan.md](v3-plan.md)（M14 ⑥ → M15 ④ → M16 ① → M17 ②）；小样不承担缺口发现职责，见 [requirements-breakdown.md](requirements-breakdown.md) |
+| ⑥ 刷宝 ARPG | ✅ 小样完成（2026-12-26） | `niantu.games.arpg`「烬火地牢」（`niantu new-game --external` 起手）：种子化 100×100 地牢（9 房间 + 走廊）/ 80 怪怪潮 / `SimRng` + `Niantu.Content` 词缀掉落 / 比对换装 / 城镇↔地牢双图 / HUD 状态投影小地图；参考解 200 tick 刷宝闭环；冻结哈希 idle 600t `3e5d42efac200e00`、闭环 200t `0f9b374a00f44ea0`；eval 题 6 个（闭环/小地图投影/跨图状态/规模合同/回放/问答）；真机可玩（Space 攻击、Enter 拾取、Esc 回城、滚轮上怪潮）。**验收线 3/6**，真身在 `F:\projects\niantu-games\Arpg\` |
+| ④ 剧情向队伍 RPG | ✅ 小样完成（2026-12-26） | `niantu.games.party`「星痕同行」（`niantu new-game --external` 起手）：40×24 单章 / 3 人 12px 队形跟随 / `Niantu.Content` JSON 条件对话树 / 任务状态机（接任务→杀 3 守卫→门槛分支交任务）/ 半即时战斗 / 2 字/tick 打字机 + 6 行回看环；参考解 370 tick 叙事闭环；冻结哈希 idle 600t `3dc6c9ffc74fa4a6`、闭环 370t `7fed6183a342774f`；eval 题 6 个（闭环/回看/条件分支/队形冻结/问答/回放）；真机可玩。**验收线 4/6**，真身在 `F:\projects\niantu-games\Party\`；#3/#4 上提终局结论入 `layering.md` |
+| ① 生活模拟 | ✅ 小样完成（2026-12-26） | `niantu.games.lifesim`「晴坪农场」（`niantu new-game --external` 起手）：三张 40×24 地图（农场/镇/矿洞）/ 12 地块耕种闭环（开垦→播种→浇水→20tick 成熟→收获→镇上售卖买种）/ 120tick 日循环 + Esc 入睡 / 矿洞敲矿 / `SimRng` 品质；参考解 545 tick 全闭环；冻结哈希 idle 600t `42cb3fd0cf05bf42`、闭环 545t `bab2090a6260e6b9`；eval 题 6 个（闭环/三图状态保留/作物阶段/日循环/问答/回放）；真机可玩。**验收线 5/6**，真身在 `F:\projects\niantu-games\LifeSim\`；#1 第三用户对账终局结论入 `layering.md` |
+| ② | 待做 | 排期见 [v3-plan.md](v3-plan.md)（M17 ②）；小样不承担缺口发现职责，见 [requirements-breakdown.md](requirements-breakdown.md) |
 
 小样工程教训（实证所得，后续游戏照此避坑）：碰撞解算用**最近面推出**（按速度方向推出会挤穿墙）；
 移动平台必须**单向碰撞**（下方跳穿、顶面承载）且不得压住起跳窗口；上层平台不得完全罩住目标平台。

@@ -70,6 +70,41 @@
 2. **层 2 → 层 1**：被两种以上类型需要、且与类型语义无关的件，下沉 `Std2D` 等层 1 工程。
 3. 每次上提都是重构：调用方同步瘦身，不留"复制一份在游戏侧"的双真身。
 
+### ⑤④ 上提评估（2026-12-26，M15，#3/#4 终局结论）
+
+第二用户规则已触发（⑤ `niantu-games/Vn`「星夜灯塔」+ ④ `niantu-games/Party`「星痕同行」），
+按上提流程对账两份游戏侧实现（完整对照表见 `niantu-games/Party/README.md`）：
+
+- **同构（最小状态核）**：Mode（reading/choosing/backlog/closed）、Line + Reveal 游标、
+  上升沿输入锁、2 字/tick 打字机 + 首击跳全句、6 行字符串回看环——约 60 行简单状态，
+  且 Reveal/L1..L6 本就是快照状态。
+- **发散（决定形态的表面）**：内容载体（⑤ C# 静态 `VnScript.Nodes` vs ④ `Niantu.Content`
+  JSON 表 + 门槛/效果字段）、分支导航（⑤ 引擎 `UiInteraction.SetFocus`/`UiLayout` vs
+  ④ 任务/flag 谓词过滤索引）、节点入场效果（⑤ 存档点/结局/立绘 vs ④ 任务阶段/flag 集）、
+  世界耦合（⑤ 独立 VN vs ④ NPC 邻近触发 + 对话期间冻结世界）、文本呈现（⑤ CJK 字库图集
+  vs ④ 8×8 位图 + 32 字截断）。
+
+**终局判决：不整体上提，维持游戏侧并留档差异（#3/#4 销账）。** 共同核不足以构成跨类型
+惯例件；真正稳定的接口在数据格式层（§6：ink/Yarn 等叙事 DSL/JSON 并存，无引擎 API 层事实标准），
+不创建空壳 `Niantu.Genres.Narrative`。若未来第三款对话密集游戏出现同一收敛形态，再按本流程
+重构上提并同步瘦身两份调用方，不留双真身。
+
+### 地图切换三用户对账（2026-12-26，M16，#1 便利件候选终局）
+
+差距表 #1 的地图切换约定已有三份真实用例：`examples/map-switch` spike（farm↔mine）、
+⑥ `niantu-games/Arpg`（town↔dungeon）、① `niantu-games/LifeSim`（farm/town/mine，完整对照表见
+`niantu-games/LifeSim/README.md`）。五条约定全部稳定成立；⑥ 记账的三处重复样板在 ① 复现且分化：
+`MapId` 过滤从机械重复转为按玩法语义分流、`map.visibility` 附加谓词从「死活/拾取」变为
+「玩家当前图标签」、相机/HUD 从「城镇固定 + 投影反算」变为「三图统一 clamp + HUD 反算」，
+且 ① 新增逐图安全返回坐标（仅非压门时记录，防出口乒乓）。
+
+**终局判决：不上提便利件，维持游戏侧并留档三用户约定与差异（#1 销账）。** 收敛核仅约 8 行
+`Sprite.Visible = (MapId == 当前图)` 同步循环与「换瓦片层 + 传送 + `map.entered`」约定；
+地图数、返回坐标策略、可见性谓词、相机策略、瓦片变更（翻地 / 程序生成 / 静态+日切复位）全部分化，
+统一成 `Niantu.Std2D` 便利件（如瓦片层偏移或 `MapScope`）需要重构四份现存代码以统一命名与谓词，
+代价大于收益，违背「立口径、惰性拆」。与 §6 外部佐证（多场景 API 形态各异、瓦片网格锚定世界原点）
+一致。若日后出现第四个同构多图游戏再按本流程评估。
+
 ## 现状与口径的已知差异（待销账）
 
 - ~~**平台运动学约定**（`OneWaySolid` / `AutoMover` / `Collision.OneWayLand` / `MoverSystem`）
